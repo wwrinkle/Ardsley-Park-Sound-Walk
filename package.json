@@ -22,7 +22,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "sideload:fetch": "bash scripts/fetch-sideloader.sh",
+    "ios:fetch-ipa": "bash scripts/fetch-ipa.sh",
+    "sideload:install": "bash scripts/sideload-install.sh"
   },
   "private": true
 }

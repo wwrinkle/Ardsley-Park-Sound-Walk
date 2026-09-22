@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# downloaded sideload tooling / build artifacts
+/build
+/sideloader-cli-x86_64-linux-gnu
