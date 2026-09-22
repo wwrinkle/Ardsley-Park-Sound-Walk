@@ -36,10 +36,11 @@ jobs:
         working-directory: ios
         run: |
           WORKSPACE=$(ls -d *.xcworkspace | head -n1)
-          SCHEME=$(xcodebuild -workspace "$WORKSPACE" -list -json | node -e "
-            const data = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-            console.log(data.workspace.schemes.find(s => !s.includes('Pods')));
-          ")
+          # The workspace's schemes list includes shared schemes from individual
+          # CocoaPods targets (e.g. Expo modules), not just the app — so pick the
+          # scheme matching the workspace's own name (the app scheme) rather than
+          # guessing from that list.
+          SCHEME="${WORKSPACE%.xcworkspace}"
           echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
           echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
 
