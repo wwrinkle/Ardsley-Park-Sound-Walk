@@ -1,0 +1,73 @@
+name: iOS unsigned build (Sideloadly)
+
+# Builds an unsigned .ipa for manual sideloading (e.g. via Sideloadly) on a real
+# device — no Apple Developer account or EAS needed. Signing happens locally when
+# you sideload, using your own Apple ID. Manual trigger only; this is for spiking
+# the real-time WorkletProcessingNode audio path (see src/audio/worklets/), not a
+# release pipeline.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Generate native iOS project
+        run: npx expo prebuild -p ios --no-install
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: pod install
+
+      - name: Discover workspace and scheme
+        id: xc
+        working-directory: ios
+        run: |
+          WORKSPACE=$(ls *.xcworkspace | head -n1)
+          SCHEME=$(xcodebuild -workspace "$WORKSPACE" -list -json | node -e "
+            const data = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            console.log(data.workspace.schemes.find(s => !s.includes('Pods')));
+          ")
+          echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+
+      - name: Build unsigned .app for a real device
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -workspace "${{ steps.xc.outputs.workspace }}" \
+            -scheme "${{ steps.xc.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package as unsigned .ipa
+        working-directory: ios
+        run: |
+          APP_PATH=$(find build/Build/Products -maxdepth 2 -name "*.app" | head -n1)
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r ../SoundWalk-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoundWalk-unsigned-ipa
+          path: SoundWalk-unsigned.ipa
+          retention-days: 14
