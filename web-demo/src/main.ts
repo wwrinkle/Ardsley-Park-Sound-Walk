@@ -1,0 +1,435 @@
+// Real browser Web Audio API — mirrors App.tsx's demo list exactly (same
+// ids/labels/params), so a listener can A/B compare the RN shim's output
+// against the real thing. compressor/feedback-delay use the browser's own
+// native DynamicsCompressorNode / a real DelayNode subclass (no worklet
+// needed for either); everything else that's not a plain built-in node
+// loads worklets/superdough-processors.js — superdough's actual processor
+// classes, not a reimplementation. See CLAUDE.md and src/audio/README.md
+// (in the parent project) for what this is validating.
+
+interface Demo {
+  id: string;
+  label: string;
+  description: string;
+  durationMs: number;
+  play: (context: AudioContext) => void;
+}
+
+// Matches superdough's feedbackdelay.mjs exactly (see the parent project's
+// src/audio/worklets/feedbackDelay.ts for the RNAA port of the same logic).
+class FeedbackDelayNode extends DelayNode {
+  feedbackGain: GainNode;
+  feedback: AudioParam;
+  delayGain: GainNode;
+
+  constructor(ac: BaseAudioContext, wet: number, time: number, feedback: number) {
+    super(ac);
+    wet = Math.abs(wet);
+    this.delayTime.value = time;
+
+    this.feedbackGain = ac.createGain();
+    this.feedbackGain.gain.value = Math.min(Math.abs(feedback), 0.995);
+    this.feedback = this.feedbackGain.gain;
+
+    this.delayGain = ac.createGain();
+    this.delayGain.gain.value = wet;
+
+    this.connect(this.feedbackGain);
+    this.connect(this.delayGain);
+    this.feedbackGain.connect(this);
+
+    this.connect = ((target: AudioNode) => this.delayGain.connect(target)) as typeof this.connect;
+  }
+}
+
+const demos: Demo[] = [
+  {
+    id: 'oscillator-gain',
+    label: 'Oscillator + Gain',
+    description: 'Plain 440Hz tone — OscillatorNode, GainNode',
+    durationMs: 1200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 440;
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1);
+    },
+  },
+  {
+    id: 'biquad-filter',
+    label: 'Biquad Lowpass',
+    description: 'Sawtooth through a swept lowpass — BiquadFilterNode',
+    durationMs: 1800,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 220;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = 8;
+      filter.frequency.setValueAtTime(200, context.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(4000, context.currentTime + 1.5);
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'delay-echo',
+    label: 'Delay + Feedback',
+    description: 'Short blip with echo repeats — DelayNode',
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 440;
+      const envelope = context.createGain();
+      envelope.gain.setValueAtTime(0.3, context.currentTime);
+      envelope.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.15);
+      const delay = context.createDelay(1);
+      delay.delayTime.value = 0.22;
+      const feedback = context.createGain();
+      feedback.gain.value = 0.45;
+      osc.connect(envelope);
+      envelope.connect(context.destination);
+      envelope.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 0.2);
+    },
+  },
+  {
+    id: 'stereo-panner',
+    label: 'Stereo Panner',
+    description: 'Tone panned hard left → right — StereoPannerNode',
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 330;
+      const panner = context.createStereoPanner();
+      panner.pan.setValueAtTime(-1, context.currentTime);
+      panner.pan.linearRampToValueAtTime(1, context.currentTime + 2);
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(panner);
+      panner.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 2);
+    },
+  },
+  {
+    id: 'crush',
+    label: 'Bitcrush',
+    description: 'Tone through crush-processor — real AudioWorkletNode',
+    durationMs: 1800,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 220;
+      const crush = new AudioWorkletNode(context, 'crush-processor');
+      crush.parameters.get('crush')!.value = 4;
+      const gain = context.createGain();
+      gain.gain.value = 0.15;
+      osc.connect(crush);
+      crush.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'ladder',
+    label: 'Ladder Filter',
+    description: 'Sawtooth through ladder-processor — real AudioWorkletNode',
+    durationMs: 1800,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 110;
+      const ladder = new AudioWorkletNode(context, 'ladder-processor');
+      ladder.parameters.get('frequency')!.value = 400;
+      ladder.parameters.get('q')!.value = 4;
+      ladder.parameters.get('drive')!.value = 1;
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(ladder);
+      ladder.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'coarse',
+    label: 'Coarse (sample & hold)',
+    description: 'Tone through coarse-processor — real AudioWorkletNode',
+    durationMs: 1800,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 220;
+      const coarse = new AudioWorkletNode(context, 'coarse-processor');
+      coarse.parameters.get('coarse')!.value = 20;
+      const gain = context.createGain();
+      gain.gain.value = 0.15;
+      osc.connect(coarse);
+      coarse.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'shape',
+    label: 'Shape (waveshaper)',
+    description: 'Tone through shape-processor — real AudioWorkletNode',
+    durationMs: 1800,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 220;
+      const shape = new AudioWorkletNode(context, 'shape-processor');
+      shape.parameters.get('shape')!.value = 0.85;
+      shape.parameters.get('postgain')!.value = 0.6;
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(shape);
+      shape.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'distort',
+    label: 'Distort (chebyshev)',
+    description: 'Tone through distort-processor — real AudioWorkletNode',
+    durationMs: 1800,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 165;
+      const distort = new AudioWorkletNode(context, 'distort-processor', {
+        processorOptions: { algorithm: 'chebyshev' },
+      });
+      distort.parameters.get('distort')!.value = 3;
+      distort.parameters.get('postgain')!.value = 0.5;
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(distort);
+      distort.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'lfo',
+    label: 'LFO (tremolo)',
+    description: "Tone with gain modulated by lfo-processor's output",
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 330;
+      const gain = context.createGain();
+      gain.gain.value = 0.1;
+      const lfo = new AudioWorkletNode(context, 'lfo-processor');
+      lfo.parameters.get('frequency')!.value = 5;
+      lfo.parameters.get('depth')!.value = 0.15;
+      lfo.parameters.get('end')!.value = 10;
+      lfo.parameters.get('shape')!.value = 1;
+      osc.connect(gain);
+      gain.connect(context.destination);
+      lfo.connect(gain.gain);
+      osc.start();
+      osc.stop(context.currentTime + 2);
+    },
+  },
+  {
+    id: 'envelope',
+    label: 'Envelope (pluck)',
+    description: "Sustained tone shaped by envelope-processor's output",
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 220;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      const envelope = new AudioWorkletNode(context, 'envelope-processor');
+      envelope.parameters.get('begin')!.value = 0.05;
+      envelope.parameters.get('end')!.value = 1.5;
+      envelope.parameters.get('attack')!.value = 0.01;
+      envelope.parameters.get('decay')!.value = 0.15;
+      envelope.parameters.get('sustain')!.value = 0.25;
+      envelope.parameters.get('release')!.value = 0.3;
+      envelope.parameters.get('depth')!.value = 0.35;
+      osc.connect(gain);
+      gain.connect(context.destination);
+      envelope.connect(gain.gain);
+      osc.start();
+      osc.stop(context.currentTime + 2);
+    },
+  },
+  {
+    id: 'transient',
+    label: 'Transient shaper',
+    description: 'Clicky burst through transient-processor',
+    durationMs: 1500,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 660;
+      const clickGain = context.createGain();
+      clickGain.gain.setValueAtTime(0, context.currentTime);
+      for (let i = 0; i < 5; i++) {
+        const t = context.currentTime + i * 0.2;
+        clickGain.gain.setValueAtTime(0.8, t);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      }
+      const transient = new AudioWorkletNode(context, 'transient-processor', {
+        processorOptions: { attack: 0.8, sustain: -0.6, sensitivity: 0.6, mix: 1 },
+      });
+      const gain = context.createGain();
+      gain.gain.value = 0.25;
+      osc.connect(clickGain);
+      clickGain.connect(transient);
+      transient.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.2);
+    },
+  },
+  {
+    id: 'pulse-oscillator',
+    label: 'Pulse Oscillator',
+    description: "pulse-oscillator's own feedback-FM tone",
+    durationMs: 1800,
+    play: (context) => {
+      const pulse = new AudioWorkletNode(context, 'pulse-oscillator');
+      pulse.parameters.get('frequency')!.value = 165;
+      pulse.parameters.get('pulsewidth')!.value = 0.3;
+      pulse.parameters.get('end')!.value = 10;
+      const gain = context.createGain();
+      gain.gain.value = 0.6;
+      pulse.connect(gain);
+      gain.connect(context.destination);
+    },
+  },
+  {
+    id: 'supersaw',
+    label: 'Supersaw Oscillator',
+    description: 'Detuned unison sawtooth stack',
+    durationMs: 1800,
+    play: (context) => {
+      const supersaw = new AudioWorkletNode(context, 'supersaw-oscillator');
+      supersaw.parameters.get('frequency')!.value = 110;
+      supersaw.parameters.get('voices')!.value = 6;
+      supersaw.parameters.get('freqspread')!.value = 0.3;
+      supersaw.parameters.get('end')!.value = 10;
+      supersaw.port.postMessage({ type: 'initialize' });
+      const gain = context.createGain();
+      gain.gain.value = 0.15;
+      supersaw.connect(gain);
+      gain.connect(context.destination);
+    },
+  },
+  {
+    id: 'compressor',
+    label: 'Dynamics Compressor',
+    description: "Loud burst through the browser's native DynamicsCompressorNode",
+    durationMs: 1500,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 220;
+      const compressor = new DynamicsCompressorNode(context, {
+        threshold: -24,
+        knee: 6,
+        ratio: 12,
+        attack: 0.003,
+        release: 0.1,
+      });
+      const gain = context.createGain();
+      gain.gain.value = 0.5;
+      osc.connect(compressor);
+      compressor.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.2);
+    },
+  },
+  {
+    id: 'feedback-delay',
+    label: 'Feedback Delay (subclass trick)',
+    description: 'Short blip with echoes via a real DelayNode subclass',
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 494;
+      const envelope = context.createGain();
+      envelope.gain.setValueAtTime(0.3, context.currentTime);
+      envelope.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.15);
+      const feedbackDelay = new FeedbackDelayNode(context, 0.5, 0.2, 0.4);
+      osc.connect(envelope);
+      envelope.connect(context.destination);
+      envelope.connect(feedbackDelay);
+      feedbackDelay.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 0.2);
+    },
+  },
+];
+
+let sharedContext: AudioContext | null = null;
+let workletModuleLoaded = false;
+
+async function getContext(): Promise<AudioContext> {
+  if (!sharedContext) {
+    sharedContext = new AudioContext();
+  }
+  if (!workletModuleLoaded) {
+    await sharedContext.audioWorklet.addModule('/worklets/superdough-processors.js');
+    workletModuleLoaded = true;
+  }
+  if (sharedContext.state === 'suspended') {
+    await sharedContext.resume();
+  }
+  return sharedContext;
+}
+
+function render(): void {
+  const container = document.getElementById('demos')!;
+  container.innerHTML = '';
+
+  for (const demo of demos) {
+    const button = document.createElement('button');
+    button.className = 'card';
+    button.innerHTML = `
+      <div class="card-header">
+        <span class="card-label">${demo.label}</span>
+        <span class="badge">web audio</span>
+      </div>
+      <div class="card-description">${demo.description}</div>
+    `;
+    button.addEventListener('click', () => {
+      void (async () => {
+        const context = await getContext();
+        demo.play(context);
+        button.classList.add('playing');
+        setTimeout(() => button.classList.remove('playing'), demo.durationMs);
+      })();
+    });
+    container.appendChild(button);
+  }
+}
+
+render();
