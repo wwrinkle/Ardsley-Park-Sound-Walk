@@ -1,57 +1,76 @@
-// Verifies (by using it, against react-native-audio-api's real DelayNode
-// and BaseAudioContext classes) the exact trick superdough's own
-// feedbackdelay.mjs relies on: subclassing a native AudioNode class and
-// monkey-patching BaseAudioContext.prototype. Flagged in the original plan
-// as "should be easy, no known blocker, just needs doing" — this is that.
-// No worklet involved at all (pure JS class mechanics over already-native
-// nodes), so none of the real-time-worklet caveats elsewhere in this
-// directory apply here.
+// FeedbackDelayNode — real-time worklet version, NOT the graph-cycle trick
+// superdough's own feedbackdelay.mjs uses. See feedbackDelayProcessor.ts's
+// header for the full finding: react-native-audio-api's native graph
+// unconditionally rejects cycles (no special case for a delay-broken one,
+// unlike real Web Audio), and silently drops the `.connect()` call that
+// would create one rather than throwing — so the original subclass-over-
+// DelayNode port here compiled and ran, but never actually produced repeat
+// echoes on-device. This file now wraps feedbackDelayProcessor.ts's
+// software delay line instead (own circular buffer, feedback mixed
+// in-process, no graph cycle at all) — same pattern as compressorNode.ts.
 //
-// Faithful copy of feedbackdelay.mjs's actual logic (node_modules/superdough
-// — same devDependency the parity tests import from), not a reinterpretation
-// — down to overriding `this.connect` as an own-property function that
-// redirects to the wet-signal tap, and the `start(t)` method that schedules
-// the wet gain's automation relative to the delay time. Not yet exercised
-// against a real device — see CLAUDE.md's checklist.
+// Public shape kept close to the original for existing call sites:
+// `new FeedbackDelayNode(context, wet, time, feedback)`, then plain
+// `.connect()`/`.disconnect()` (inherited from WorkletProcessingNode, no
+// override needed anymore — the node's own output *is* the wet signal,
+// same as before, so callers still connect the dry path separately and
+// this node's output alongside it). `.delayTime`/`.feedback`/`.wet` are
+// live AudioParam-shaped properties if you need to modulate them.
 
-import { DelayNode, BaseAudioContext, type GainNode, type AudioParam } from 'react-native-audio-api';
+import { WorkletProcessingNode, BaseAudioContext } from 'react-native-audio-api';
+import { makeMutable, type SharedValue } from 'react-native-reanimated';
+import type { ParamValues } from './types';
+import { LiveAudioParam } from './liveAudioParam';
+import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
 
-export class FeedbackDelayNode extends DelayNode {
-  readonly feedbackGain: GainNode;
-  readonly feedback: AudioParam;
-  readonly delayGain: GainNode;
+export class FeedbackDelayNode extends WorkletProcessingNode {
+  readonly delayTime: LiveAudioParam;
+  readonly feedback: LiveAudioParam;
+  readonly wet: LiveAudioParam;
 
   constructor(context: BaseAudioContext, wet: number, time: number, feedback: number) {
-    super(context);
+    const initial: ParamValues = {
+      delayTime: time,
+      feedback: Math.min(Math.abs(feedback), 0.995),
+      wet: Math.abs(wet),
+    };
 
-    wet = Math.abs(wet);
-    this.delayTime.value = time;
+    const sharedParams: Record<string, SharedValue<number>> = {};
+    const paramNames: string[] = [];
+    for (const descriptor of feedbackDelayProcessor.parameterDescriptors) {
+      sharedParams[descriptor.name] = makeMutable(initial[descriptor.name] ?? descriptor.defaultValue);
+      paramNames.push(descriptor.name);
+    }
 
-    this.feedbackGain = context.createGain();
-    this.feedbackGain.gain.value = Math.min(Math.abs(feedback), 0.995);
-    this.feedback = this.feedbackGain.gain;
+    const state = feedbackDelayProcessor.createState(context.sampleRate, undefined);
+    const process = feedbackDelayProcessor.process;
+    const sampleRate = context.sampleRate;
 
-    this.delayGain = context.createGain();
-    this.delayGain.gain.value = wet;
+    super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
+      'worklet';
 
-    this.connect(this.feedbackGain);
-    this.connect(this.delayGain);
-    this.feedbackGain.connect(this);
+      const params: ParamValues = {};
+      for (let i = 0; i < paramNames.length; i++) {
+        const name = paramNames[i];
+        params[name] = sharedParams[name].value;
+      }
 
-    // Own-property override, shadowing the inherited AudioNode.connect —
-    // downstream connections should hear the wet tap, not the raw delay
-    // output (which also feeds the feedback loop internally). Only the
-    // AudioNode-target overload is meaningful here, matching the original.
-    (this as unknown as { connect: unknown }).connect = (target: Parameters<DelayNode['connect']>[0]) =>
-      this.delayGain.connect(target as never);
-  }
+      try {
+        process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
+      } catch {
+        for (let ch = 0; ch < outputData.length; ch++) {
+          outputData[ch].fill(0);
+        }
+      }
+    });
 
-  start(t: number): void {
-    this.delayGain.gain.setValueAtTime(this.delayGain.gain.value, t + this.delayTime.value);
+    this.delayTime = new LiveAudioParam(sharedParams.delayTime);
+    this.feedback = new LiveAudioParam(sharedParams.feedback);
+    this.wet = new LiveAudioParam(sharedParams.wet);
   }
 }
 
-// Matches feedbackdelay.mjs's own top-level side effect exactly:
+// Matches feedbackdelay.mjs's own top-level side effect:
 // `BaseAudioContext.prototype.createFeedbackDelay = function(wet, time,
 // feedback) { return new FeedbackDelayNode(this, wet, time, feedback); }`.
 // Not called automatically anywhere — call once (e.g. alongside

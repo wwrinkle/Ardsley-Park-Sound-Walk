@@ -244,6 +244,58 @@ far). See `src/audio/README.md` for the per-item checklist — that file is
 now the actual source of truth for what's confirmed vs. not, this section
 is history.
 
+## The native graph rejects cycles — feedback loops need a worklet, not `.connect()` tricks
+
+**Read this before wiring up any effect that feeds its own output back into
+itself (delay, comb filter, some reverb designs) — real Web Audio allows
+this via a literal graph cycle broken by a `DelayNode`; react-native-audio-api
+does not, silently.**
+
+Confirmed on-device (2026-09-23): the mobile "Delay + Feedback" demo (plain
+`DelayNode` + `GainNode`, `delay.connect(feedback); feedback.connect(delay)`)
+played the first delayed tap but never repeated — no echoes at all, no
+error, no crash. The identical graph in `web-demo` (real browser Web Audio)
+works exactly as expected, repeats and all.
+
+Root cause, found by reading the installed native source directly (same
+standard this file has always held to — see "Why the audio engine isn't a
+drop-in" above):
+`node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/graph/HostGraph.hpp`'s
+`addEdge()` does a flat DFS reachability check and rejects **any** cycle —
+`return Res::Err(ResultError::CYCLE_DETECTED);` — with no special case for
+one broken by a `DelayNode`. That's the difference from a real Web Audio
+implementation: the spec allows cyclic graphs specifically because a delay
+in the loop guarantees at least one render quantum of latency, so there's
+no same-block ordering problem — this library's graph layer doesn't encode
+that exception at all, it just refuses the edge outright.
+
+**It's silent, not an error you can catch.** The JSI binding that exposes
+`.connect()` to JS —
+`common/cpp/audioapi/HostObjects/AudioNodeHostObject.cpp`'s
+`JSI_HOST_FUNCTION_IMPL(AudioNodeHostObject, connect)` — calls
+`node_->connect(...)` and discards the returned `Res` entirely. `.connect()`
+returns `undefined` and throws nothing whether the edge was actually added
+or not. There is no way to detect this from JS short of noticing the audio
+doesn't do what you expected.
+
+**Fix**: don't build feedback loops as native graph cycles on this library.
+Write the whole effect as a single stateful real-time worklet instead — own
+circular buffer, feedback mixed in software inside one `process()` call, no
+`.connect()`-based cycle anywhere. `src/audio/worklets/processors/
+feedbackDelayProcessor.ts` is the reference implementation (replaced an
+earlier `feedbackDelay.ts` that used the cycle trick and turned out to be
+silently non-functional on-device). This is the same "keep it inside one
+self-contained `process()`" discipline the crash section above already
+established, applied to a different failure mode (silent no-op instead of
+`abort()`).
+
+**Practical implication for Strudel integration later**: any superdough
+effect that relies on a literal graph cycle for feedback (delay-style
+effects are the obvious case, worth auditing others too) will need this
+same treatment — a worklet re-expression, not a direct port — before it'll
+actually work on-device, even though the unmodified source would run
+without any JS-visible error at all.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.
@@ -256,9 +308,10 @@ picking up testing or further porting.**
 - `src/audio/dsp/types.ts`, `crush.ts`, `ladder.ts`, `compressor.ts` — one-shot-renderer-shaped DSP ports, written for the now-superseded pre-render plan (see "The chosen architecture" above). Superseded in shape by `src/audio/worklets/processors/*.ts` (see below), kept only as reusable math reference — not deleted, but not what the shim uses.
 - `src/audio/worklets/liveCrush.ts` — the original reference real-time worklet implementation. **Confirmed working through a real screen-lock test on-device.**
 - `src/audio/worklets/webAudioShim.ts` — the `AudioWorkletNode`-shaped shim, matching superdough's `getWorklet()` contract exactly. Now supports both effect-style (`WorkletProcessingNode`) and source-style (`WorkletSourceNode`, auto-`.start()`ed) processors via a `kind` field per module, `.port.postMessage` via a SharedValue-backed mailbox, and `processorOptions` reaching `createState()`. The constructor returns the real constructed node (not `this`) with a `Symbol.hasInstance` override so `instanceof AudioWorkletNode` still works — see the file's header comment for why. Registry: `crush-processor`, `ladder-processor` (**both confirmed working on-device**, audibly, crash-free), plus `coarse-processor`, `shape-processor`, `distort-processor`, `lfo-processor`, `envelope-processor`, `transient-processor`, `pulse-oscillator`, `supersaw-oscillator` (all built + parity-tested, **not yet device-tested** — see checklist). **Read the section above before touching this.**
-- `src/audio/worklets/compressorNode.ts` (`DynamicsCompressorNode`) and `src/audio/worklets/feedbackDelay.ts` (`FeedbackDelayNode` + the `BaseAudioContext.prototype.createFeedbackDelay` patch) — both built, neither device-tested yet.
-- Jest configured (`jest.config.js`, extends `jest-expo`'s preset with an added `.mjs` transform — the preset only handles `.ts`/`.tsx` by default, which broke importing superdough's real `.mjs` source for parity tests; `jest.setup.js` fakes `AudioWorkletProcessor`/`registerProcessor`/`sampleRate`/`currentTime` as globals). Every processor except the compressor (no upstream to compare against — its test instead checks the per-block port matches the whole-buffer `dsp/compressor.ts` version it was re-expressed from) has a parity test against superdough's actual unmodified processor class. `npm test` runs all of them (11 suites, 39 tests as of this handoff).
-- `App.tsx` — a Web Audio API demo harness (not the real app, still deferred), one button per node/processor built so far (16 total), labeled native (`react-native-audio-api`'s own) vs. built here (this shim).
+- `src/audio/worklets/compressorNode.ts` (`DynamicsCompressorNode`) — built, not device-tested yet.
+- `src/audio/worklets/feedbackDelay.ts` (`FeedbackDelayNode`) + `src/audio/worklets/processors/feedbackDelayProcessor.ts` — **rewritten 2026-09-23**. The original DelayNode-subclass + graph-cycle version was device-tested and found silently non-functional (no repeats at all) — see "The native graph rejects cycles" section above for why. Now a from-scratch real-time delay line (own circular buffer, no graph cycle). Not yet device-tested itself.
+- Jest configured (`jest.config.js`, extends `jest-expo`'s preset with an added `.mjs` transform — the preset only handles `.ts`/`.tsx` by default, which broke importing superdough's real `.mjs` source for parity tests; `jest.setup.js` fakes `AudioWorkletProcessor`/`registerProcessor`/`sampleRate`/`currentTime` as globals). Every processor except the compressor and feedback-delay (no upstream to compare against for either — compressor's test checks the per-block port matches the whole-buffer `dsp/compressor.ts` version it was re-expressed from, feedback-delay's test verifies its impulse response) has a parity test against superdough's actual unmodified processor class. `npm test` runs all of them (12 suites, 43 tests as of this handoff).
+- `App.tsx` — a Web Audio API demo harness (not the real app, still deferred), one button per node/processor built so far (16 playable + 4 disabled placeholders for unported processors, see `src/audio/README.md`), labeled native (`react-native-audio-api`'s own) vs. built here (this shim). `web-demo/` mirrors the same 20 entries.
 - `web-demo/` — a separate, local-only (not deployed) Vite + TS web app mirroring `App.tsx`'s demo list exactly, using the *real* browser Web Audio API — for worklet-based effects, superdough's actual processor classes copied verbatim into `web-demo/public/worklets/superdough-processors.js` and loaded as genuine `AudioWorkletProcessor`s. Lets you A/B listen to the shim's output against the real reference implementation. `cd web-demo && npm install && npm run dev`.
 - `.github/workflows/ios-sideload-build.yml` + `scripts/{fetch-ipa,fetch-sideloader,sideload-install}.sh` (+ matching `npm run` scripts) — unsigned iOS build via a GitHub Actions macOS runner, signed/installed locally via `Dadoum/Sideloader`'s CLI over USB. No Apple Developer account or EAS needed; this machine is Linux, no local Xcode. Mirrors `Sound_Walk_capacitor/scripts/` exactly. Two gotchas hit and fixed here, worth knowing if this workflow needs touching again: `ls *.xcworkspace` lists the bundle's *contents* (it's a directory) not its own name — use `ls -d`; and the workspace's `xcodebuild -list` schemes array includes shared schemes from individual CocoaPods/Expo-module targets (e.g. `EXConstants`) — don't pick "first non-Pods entry," derive the scheme from the workspace's own name instead.
 - Device diagnostics on this (Linux) machine: `pymobiledevice3` is installed and works for both crash log retrieval (`pymobiledevice3 crash ls` / `crash pull . -m "<AppName>.*"`) and live syslog (`pymobiledevice3 syslog live --process-name <AppName>` — note the flag is `--process-name`, not `--process`). Used this session to diagnose the worklet crash above without a Mac.

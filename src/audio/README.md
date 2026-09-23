@@ -96,13 +96,32 @@ correctly on-device for each one — that's what this checklist is for.
       `getWorklet()`). Confirm it doesn't crash *and* that it audibly
       reduces gain on a loud signal (the Jest test only proves the math;
       real-time behavior on real hardware is untested).
-- [ ] **Feedback Delay** (`feedbackDelay.ts`'s `FeedbackDelayNode`) — no
-      worklet involved at all (pure JS class subclassing + prototype
-      patching over already-native `DelayNode`), so this is really testing
-      "does `class X extends DelayNode` and reassigning `this.connect` as
-      an own property work correctly against react-native-audio-api's real
-      classes" — expected to be low-risk (flagged in the original plan as
-      "should be easy") but never actually run until now.
+- [ ] **Feedback Delay** (`feedbackDelay.ts`'s `FeedbackDelayNode`) —
+      **rewritten (2026-09-23), the original design was confirmed broken.**
+      It was originally the DelayNode-subclass + graph-cycle trick, matching
+      superdough's real `feedbackdelay.mjs` — "should be easy" per the
+      original plan. On-device testing found it produced no repeats at all
+      (single tap only). Root cause, confirmed by reading
+      `node_modules/react-native-audio-api/common/cpp/.../graph/
+      HostGraph.hpp`: `addEdge()` rejects **any** graph cycle outright, with
+      no special case for one broken by a `DelayNode` (which is what makes
+      cyclic graphs spec-legal in real Web Audio). Worse,
+      `AudioNodeHostObject.cpp`'s `connect()` JSI binding discards the
+      error — `.connect()` "succeeds" from JS with no exception, the edge
+      is just silently never added. This is a real, confirmed native
+      library limitation, not something fixable from this side — see
+      CLAUDE.md for the full finding. `FeedbackDelayNode` now wraps
+      `feedbackDelayProcessor.ts`, a from-scratch real-time delay line
+      (own circular buffer, feedback mixed in software) with no graph
+      cycle at all — same pattern as every other stateful processor here.
+      Parity-tested via impulse response (no upstream to compare against,
+      since this isn't a port). **Still needs on-device confirmation** —
+      the rewrite hasn't been built/run on hardware yet, only the original
+      broken version was. The plain native "Delay + Feedback" demo (uses
+      raw `DelayNode`+`GainNode` directly, no shim) still hits the same
+      graph-cycle limitation and is expected to stay single-tap-only on
+      mobile — that's demonstrating the library's own behavior, not
+      something this project can fix.
 
 ## Explicitly not ported this pass — real blockers, not oversights
 

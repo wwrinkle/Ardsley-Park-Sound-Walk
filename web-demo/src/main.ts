@@ -12,7 +12,13 @@ interface Demo {
   label: string;
   description: string;
   durationMs: number;
-  play: (context: AudioContext) => void;
+  // Absent for disabled entries — nothing to play yet, see reason below.
+  play?: (context: AudioContext) => void;
+  // Disabled entries only: why this processor isn't ported, mirroring
+  // App.tsx's 'planned' entries and src/audio/README.md's "Explicitly not
+  // ported this pass" section — kept visible in the app itself, not just
+  // the doc.
+  reason?: string;
 }
 
 // Matches superdough's feedbackdelay.mjs exactly (see the parent project's
@@ -85,7 +91,8 @@ const demos: Demo[] = [
   {
     id: 'delay-echo',
     label: 'Delay + Feedback',
-    description: 'Short blip with echo repeats — DelayNode',
+    description:
+      'Short blip with echo repeats — DelayNode. Real browsers allow this feedback→delay graph cycle; react-native-audio-api does not (see CLAUDE.md), so the mobile app’s same-named demo is single-tap only.',
     durationMs: 2200,
     play: (context) => {
       const osc = context.createOscillator();
@@ -383,8 +390,9 @@ const demos: Demo[] = [
   },
   {
     id: 'feedback-delay',
-    label: 'Feedback Delay (subclass trick)',
-    description: 'Short blip with echoes via a real DelayNode subclass',
+    label: 'Feedback Delay',
+    description:
+      "Short blip with echoes via a real DelayNode subclass (the graph-cycle trick, matching superdough's own feedbackdelay.mjs) — works fine here since real browsers allow the cycle. The mobile app's same-named demo instead uses its own delay-line worklet, since react-native-audio-api doesn't.",
     durationMs: 2200,
     play: (context) => {
       const osc = context.createOscillator();
@@ -401,6 +409,38 @@ const demos: Demo[] = [
       osc.start();
       osc.stop(context.currentTime + 0.2);
     },
+  },
+  {
+    id: 'wavetable-oscillator',
+    label: 'Wavetable Oscillator',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      "Needs external wavetable sample data (options.frames, sent via .port.postMessage) that this project doesn't source yet, plus ~18 phase-warp modes (worklets.mjs's WarpMode enum) — a data dependency, not just a math port.",
+  },
+  {
+    id: 'byte-beat-processor',
+    label: 'Byte Beat',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      'The original evaluates user-supplied "bytebeat" expression code via new Function(...) per sample. Hermes (the mobile shim’s target) doesn’t reliably support dynamic code evaluation — would need a real expression parser/interpreter instead of a port.',
+  },
+  {
+    id: 'generic-processor',
+    label: 'Generic Processor',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      "Same new Function(...) problem as Byte Beat, plus it instantiates a whole separate synthesis system (@kabelsalat/lib's UGEN graph) dynamically — out of scope by a wide margin.",
+  },
+  {
+    id: 'phase-vocoder-processor',
+    label: 'Phase Vocoder',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      'Extends OLAProcessor (an overlap-add framework) and uses fft.js for FFT-based time-stretch/pitch-shift — a substantial, self-contained DSP subsystem not attempted this pass.',
   },
 ];
 
@@ -426,23 +466,27 @@ function render(): void {
   container.innerHTML = '';
 
   for (const demo of demos) {
+    const planned = !demo.play;
     const button = document.createElement('button');
-    button.className = 'card';
+    button.className = planned ? 'card planned' : 'card';
+    button.disabled = planned;
     button.innerHTML = `
       <div class="card-header">
         <span class="card-label">${demo.label}</span>
-        <span class="badge">web audio</span>
+        <span class="badge${planned ? ' badge-planned' : ''}">${planned ? 'not built' : 'web audio'}</span>
       </div>
-      <div class="card-description">${demo.description}</div>
+      <div class="card-description">${planned ? demo.reason : demo.description}</div>
     `;
-    button.addEventListener('click', () => {
-      void (async () => {
-        const context = await getContext();
-        demo.play(context);
-        button.classList.add('playing');
-        setTimeout(() => button.classList.remove('playing'), demo.durationMs);
-      })();
-    });
+    if (!planned) {
+      button.addEventListener('click', () => {
+        void (async () => {
+          const context = await getContext();
+          demo.play!(context);
+          button.classList.add('playing');
+          setTimeout(() => button.classList.remove('playing'), demo.durationMs);
+        })();
+      });
+    }
     container.appendChild(button);
   }
 }

@@ -18,7 +18,7 @@ import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 
-type Source = 'native' | 'shim';
+type Source = 'native' | 'shim' | 'planned';
 
 interface Demo {
   id: string;
@@ -26,7 +26,11 @@ interface Demo {
   source: Source;
   description: string;
   durationMs: number;
-  play: (context: AudioContext) => void;
+  // Absent for 'planned' entries — nothing to play yet, see reason below.
+  play?: (context: AudioContext) => void;
+  // 'planned' entries only: why this processor isn't ported, so the gap is
+  // visible in the app itself, not just src/audio/README.md.
+  reason?: string;
 }
 
 const demos: Demo[] = [
@@ -80,7 +84,8 @@ const demos: Demo[] = [
     id: 'delay-echo',
     label: 'Delay + Feedback',
     source: 'native',
-    description: 'Short blip with echo repeats — DelayNode',
+    description:
+      'Single delayed tap only, no repeats — react-native-audio-api rejects the feedback→delay graph cycle this needs (see CLAUDE.md). Compare against "Feedback Delay" below, which sidesteps it with its own delay line.',
     durationMs: 2200,
     play: (context) => {
       const osc = context.createOscillator();
@@ -432,9 +437,10 @@ const demos: Demo[] = [
   },
   {
     id: 'feedback-delay',
-    label: 'Feedback Delay (subclass trick)',
+    label: 'Feedback Delay',
     source: 'shim',
-    description: 'Short blip with echoes via FeedbackDelayNode — DelayNode subclass + prototype patch',
+    description:
+      'Short blip with real repeating echoes — its own real-time delay line (circular buffer), not a native graph cycle, since react-native-audio-api rejects those (see the "Delay + Feedback" demo above).',
     durationMs: 2200,
     play: (context) => {
       const osc = context.createOscillator();
@@ -456,6 +462,42 @@ const demos: Demo[] = [
       osc.stop(context.currentTime + 0.2);
     },
   },
+  {
+    id: 'wavetable-oscillator',
+    label: 'Wavetable Oscillator',
+    source: 'planned',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      'Needs external wavetable sample data (options.frames, sent via .port.postMessage) that this project doesn’t source yet, plus ~18 phase-warp modes (worklets.mjs’s WarpMode enum) — a data dependency, not just a math port.',
+  },
+  {
+    id: 'byte-beat-processor',
+    label: 'Byte Beat',
+    source: 'planned',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      'The original evaluates user-supplied "bytebeat" expression code via new Function(...) per sample. Hermes doesn’t reliably support dynamic code evaluation — would need a real expression parser/interpreter instead of a port.',
+  },
+  {
+    id: 'generic-processor',
+    label: 'Generic Processor',
+    source: 'planned',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      'Same new Function(...) problem as Byte Beat, plus it instantiates a whole separate synthesis system (@kabelsalat/lib’s UGEN graph) dynamically — out of scope by a wide margin.',
+  },
+  {
+    id: 'phase-vocoder-processor',
+    label: 'Phase Vocoder',
+    source: 'planned',
+    description: 'Not built yet',
+    durationMs: 0,
+    reason:
+      'Extends OLAProcessor (an overlap-add framework) and uses fft.js for FFT-based time-stretch/pitch-shift — a substantial, self-contained DSP subsystem not attempted this pass.',
+  },
 ];
 
 export default function App() {
@@ -463,6 +505,8 @@ export default function App() {
   const contextRef = useRef<AudioContext | null>(null);
 
   const run = (demo: Demo) => {
+    if (!demo.play) return;
+
     contextRef.current?.close();
 
     const context = new AudioContext();
@@ -486,16 +530,32 @@ export default function App() {
         ListHeaderComponent={<Text style={styles.title}>Web Audio API demo</Text>}
         renderItem={({ item }) => (
           <Pressable
-            style={[styles.card, playingId === item.id && styles.cardPlaying]}
+            style={[
+              styles.card,
+              playingId === item.id && styles.cardPlaying,
+              item.source === 'planned' && styles.cardPlanned,
+            ]}
+            disabled={item.source === 'planned'}
             onPress={() => run(item)}
           >
             <View style={styles.cardHeader}>
-              <Text style={styles.cardLabel}>{item.label}</Text>
-              <Text style={[styles.badge, item.source === 'native' ? styles.badgeNative : styles.badgeShim]}>
-                {item.source === 'native' ? 'native' : 'built here'}
+              <Text style={[styles.cardLabel, item.source === 'planned' && styles.cardLabelPlanned]}>
+                {item.label}
+              </Text>
+              <Text
+                style={[
+                  styles.badge,
+                  item.source === 'native'
+                    ? styles.badgeNative
+                    : item.source === 'shim'
+                      ? styles.badgeShim
+                      : styles.badgePlanned,
+                ]}
+              >
+                {item.source === 'native' ? 'native' : item.source === 'shim' ? 'built here' : 'not built'}
               </Text>
             </View>
-            <Text style={styles.cardDescription}>{item.description}</Text>
+            <Text style={styles.cardDescription}>{item.source === 'planned' ? item.reason : item.description}</Text>
           </Pressable>
         )}
       />
@@ -527,6 +587,10 @@ const styles = StyleSheet.create({
   cardPlaying: {
     backgroundColor: '#dbeafe',
   },
+  cardPlanned: {
+    backgroundColor: '#f8f8f8',
+    opacity: 0.6,
+  },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -535,6 +599,9 @@ const styles = StyleSheet.create({
   cardLabel: {
     fontSize: 17,
     fontWeight: '600',
+  },
+  cardLabelPlanned: {
+    color: '#888',
   },
   cardDescription: {
     marginTop: 4,
@@ -557,5 +624,9 @@ const styles = StyleSheet.create({
   badgeShim: {
     backgroundColor: '#dcfce7',
     color: '#166534',
+  },
+  badgePlanned: {
+    backgroundColor: '#e5e5e5',
+    color: '#6b6b6b',
   },
 });
