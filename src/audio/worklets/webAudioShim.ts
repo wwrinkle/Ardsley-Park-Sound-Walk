@@ -124,26 +124,15 @@ export class AudioWorkletNode extends WorkletProcessingNode {
         params[name] = sharedParams[name].value;
       }
 
-      try {
-        process(state, inputData, outputData, params, framesToProcess, sampleRate);
-      } catch {
-        // An uncaught exception here crashes the entire app (this runs on
-        // the real-time audio thread's unguarded call path — see the
-        // DEVICE-VERIFIED FINDING above). Keep going rather than take the
-        // whole app down over one bad block.
-        //
-        // TEMPORARY DIAGNOSTIC (remove once ladder's silence is explained):
-        // fill with an obvious buzz instead of silence, so "still throwing
-        // every block" (audible buzz) is distinguishable by ear from
-        // "process() ran fine but computed genuine zero" (true silence) —
-        // no Metro/console access in a release build to tell otherwise.
-        for (let ch = 0; ch < outputData.length; ch++) {
-          const out = outputData[ch];
-          for (let n = 0; n < out.length; n++) {
-            out[n] = n % 2 === 0 ? 0.5 : -0.5;
-          }
-        }
-      }
+      // TEMPORARY DIAGNOSTIC: try/catch removed for this build only. The
+      // "buzz instead of silence" signal turned out ambiguous in practice —
+      // a resonant ladder filter legitimately sounds buzzy, so "I hear a
+      // low buzzy tone" couldn't distinguish "still throwing" from "working
+      // correctly." Crash vs. no-crash can't be confused with anything.
+      // Restore the try/catch (see git history) once this is answered —
+      // permanently needed, an uncaught exception here takes the whole app
+      // down (see the DEVICE-VERIFIED FINDING above).
+      process(state, inputData, outputData, params, framesToProcess, sampleRate);
     });
 
     this.parameters = new Map();
