@@ -129,10 +129,19 @@ export class AudioWorkletNode extends WorkletProcessingNode {
       } catch {
         // An uncaught exception here crashes the entire app (this runs on
         // the real-time audio thread's unguarded call path — see the
-        // DEVICE-VERIFIED FINDING above). Silence this block and keep
-        // going rather than take the whole app down over one bad block.
+        // DEVICE-VERIFIED FINDING above). Keep going rather than take the
+        // whole app down over one bad block.
+        //
+        // TEMPORARY DIAGNOSTIC (remove once ladder's silence is explained):
+        // fill with an obvious buzz instead of silence, so "still throwing
+        // every block" (audible buzz) is distinguishable by ear from
+        // "process() ran fine but computed genuine zero" (true silence) —
+        // no Metro/console access in a release build to tell otherwise.
         for (let ch = 0; ch < outputData.length; ch++) {
-          outputData[ch].fill(0);
+          const out = outputData[ch];
+          for (let n = 0; n < out.length; n++) {
+            out[n] = n % 2 === 0 ? 0.5 : -0.5;
+          }
         }
       }
     });
