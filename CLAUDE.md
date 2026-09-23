@@ -202,20 +202,45 @@ body (a nested function, part of the same AST subtree, not a separate
 top-level binding), `TWO_PI` and `clamp` are inlined as local expressions.
 Same pattern crush already had, now applied consistently.
 
-**Status of the fix**: pushed, passes `tsc`/lint/Jest (parity tests
-unaffected — same math, just relocated), **not yet re-confirmed on-device**.
-Given iteration 1 also looked fixed until actually tested, don't trust this
-one either until it's produced audible sound on a real device. If this
-*still* doesn't produce sound, the next thing to check is whether crush
-itself is actually audible (it's only been confirmed as "doesn't crash," not
-explicitly confirmed as "produces sound") — if crush is also silent, the
-cross-module `process` reference itself (captured into `webAudioShim.ts`'s
-closure as `module.process`) would become the more likely suspect instead.
+**CONFIRMED FIXED, on-device (2026-09-22).** Iteration 2's fix (self-contained
+`process`) was actually correct — but the *diagnostic method* used to check
+it wasn't reliable, and cost an extra round of confusion worth recording so
+it doesn't happen again:
+
+After iteration 2 shipped, the report was "no audible sound" from ladder.
+That got misread as "still throwing, caught and silenced" without
+confirming it. A "make the catch block buzz instead of silence" diagnostic
+was added to make throwing audible — but a resonant Moog-style ladder
+filter *legitimately sounds buzzy*, so "I hear a low buzzy tone" from
+ladder's actual button was indistinguishable from "the error-buzz is
+playing." Two isolating test processors (3-params-no-state,
+1-param-growing-state) were built to narrow it down further, and *those
+also* produced ambiguous "clear low tone" reports — which, in hindsight,
+was just their correctly-computed plain oscillator passthrough (entirely
+expected, not evidence of anything broken).
+
+**The actual resolving test**: temporarily deleted the try/catch entirely
+for one build. Crash vs. no-crash can't be confused with anything. It
+didn't crash, everything played cleanly — proving iteration 2's fix had
+been correct all along; the ambiguity was in the *measurement*, not the
+code. Try/catch was restored immediately after (it's permanently needed
+regardless of this specific bug) and the two isolating test processors were
+removed from `App.tsx`.
+
+**Lesson for next time a worklet bug needs on-device diagnosis**: don't
+infer "still throwing" from a vague audio description (buzzy/harsh/clean
+are all things a *working* audio effect can legitimately sound like).
+Either get an unambiguous binary signal (crash vs. no-crash, by temporarily
+removing error handling) or get real data (a debug counter surfaced in the
+UI, not just changing what plays through the speaker).
 
 **Implication for the remaining 12 processors**: several are stateful
 (`lfo`, `envelope-processor`, `wavetable-oscillator`, `phase-vocoder`, ...).
-Port them using the `createState`/`process` shape from `ladderProcessor.ts`,
-not the old closure-factory shape — and don't skip the try/catch.
+Port them using the `createState`/`process` shape from `ladderProcessor.ts`
+— confirmed working — not the old closure-factory shape, and keep `process`
+self-contained (only `Math.*`/true globals and its own arguments/locals —
+no references to sibling module-level `const`s/functions, inline or nest
+them instead, as `ladderProcessor.ts` now does). Don't skip the try/catch.
 
 ## Status (as of this handoff, 2026-09-22)
 
@@ -224,16 +249,15 @@ not the old closure-factory shape — and don't skip the try/catch.
 - GitHub repo split: old Capacitor prototype renamed to `wwrinkle/Sound_Walk_capacitor`; this rewrite pushed to a newly-created `wwrinkle/Sound_Walk` (both private). Local `origin` points at the new one.
 - `src/audio/dsp/types.ts`, `crush.ts`, `ladder.ts`, `compressor.ts` — one-shot-renderer-shaped DSP ports, written for the now-superseded pre-render plan (see "The chosen architecture" above). Superseded in shape by `src/audio/worklets/processors/*.ts` (see below), kept only as reusable math reference — not deleted, but not what the shim uses.
 - `src/audio/worklets/liveCrush.ts` — the original reference real-time worklet implementation. **Confirmed working through a real screen-lock test on-device.**
-- `src/audio/worklets/webAudioShim.ts` — the `AudioWorkletNode`-shaped shim, matching superdough's `getWorklet()` contract exactly, subclassing the real `WorkletProcessingNode` directly (so `.connect()` is native — the old pre-render plan's interception problem doesn't apply). Processor registry currently holds `crush-processor` and `ladder-processor` (`src/audio/worklets/processors/*.ts`). **Read the section above before touching this.**
+- `src/audio/worklets/webAudioShim.ts` — the `AudioWorkletNode`-shaped shim, matching superdough's `getWorklet()` contract exactly, subclassing the real `WorkletProcessingNode` directly (so `.connect()` is native — the old pre-render plan's interception problem doesn't apply). Processor registry currently holds `crush-processor` and `ladder-processor` (`src/audio/worklets/processors/*.ts`), **both confirmed working on-device**, audibly, crash-free. **Read the section above before touching this.**
 - Jest configured (`jest.config.js`, extends `jest-expo`'s preset with an added `.mjs` transform — the preset only handles `.ts`/`.tsx` by default, which broke importing superdough's real `.mjs` source for parity tests). `crushProcessor.test.ts` and `ladderProcessor.test.ts` compare against superdough's actual unmodified `CrushProcessor`/`LadderProcessor` classes (not a reimplementation compared to itself) — crush bit-exact, ladder matching to 10 decimal places across 5 consecutive stateful blocks. `npm test` runs them.
 - `App.tsx` — a Web Audio API demo harness (not the real app, still deferred), one button per node type built so far, labeled native (`react-native-audio-api`'s own: oscillator, gain, biquad filter, delay+feedback, stereo panner) vs. built here (the shim: crush, ladder).
 - `.github/workflows/ios-sideload-build.yml` + `scripts/{fetch-ipa,fetch-sideloader,sideload-install}.sh` (+ matching `npm run` scripts) — unsigned iOS build via a GitHub Actions macOS runner, signed/installed locally via `Dadoum/Sideloader`'s CLI over USB. No Apple Developer account or EAS needed; this machine is Linux, no local Xcode. Mirrors `Sound_Walk_capacitor/scripts/` exactly. Two gotchas hit and fixed here, worth knowing if this workflow needs touching again: `ls *.xcworkspace` lists the bundle's *contents* (it's a directory) not its own name — use `ls -d`; and the workspace's `xcodebuild -list` schemes array includes shared schemes from individual CocoaPods/Expo-module targets (e.g. `EXConstants`) — don't pick "first non-Pods entry," derive the scheme from the workspace's own name instead.
 - Device diagnostics on this (Linux) machine: `pymobiledevice3` is installed and works for both crash log retrieval (`pymobiledevice3 crash ls` / `crash pull . -m "<AppName>.*"`) and live syslog (`pymobiledevice3 syslog live --process-name <AppName>` — note the flag is `--process-name`, not `--process`). Used this session to diagnose the worklet crash above without a Mac.
 
 **Not started:**
-- Re-confirming the worklet-crash fix on-device (see above — this is the immediate next step, not optional).
-- Porting the remaining 12 processors (`lfo`, `coarse`, `shape`, `distort`, `supersaw-oscillator`, `phase-vocoder`, `pulse-oscillator`, `byte-beat`, `envelope-processor`, `wavetable-oscillator`, `transient`, `generic-processor`) using the `createState`/`process` shape.
-- Stress-testing under heavier per-block DSP load than ladder (still relatively cheap) once the crash fix is confirmed.
+- Porting the remaining 12 processors (`lfo`, `coarse`, `shape`, `distort`, `supersaw-oscillator`, `phase-vocoder`, `pulse-oscillator`, `byte-beat`, `envelope-processor`, `wavetable-oscillator`, `transient`, `generic-processor`) using the `createState`/`process` shape — confirmed working for crush and ladder now.
+- Stress-testing under heavier per-block DSP load than ladder (still relatively cheap).
 - `dsp/compressor.ts` (`DynamicsCompressorNode`-equivalent) re-expressed in the new worklet shape.
 - `__tests__/delaySubclass.test.ts` — verify `class FeedbackDelayNode extends DelayNode` and `BaseAudioContext.prototype.createFeedbackDelay = ...` (tricks superdough's `feedbackdelay.mjs` relies on) actually work against `react-native-audio-api`'s real classes. Not written.
 - `src/audio/README.md` — the porting pattern + checklist. Not written.
