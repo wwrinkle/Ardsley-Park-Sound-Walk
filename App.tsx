@@ -10,7 +10,59 @@ import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
-import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
+import { AudioWorkletNode, registerWorkletProcessor } from './src/audio/worklets/webAudioShim';
+
+// TEMPORARY DIAGNOSTIC — isolating why ladder-processor still throws (caught
+// by webAudioShim's try/catch, heard as a buzz) even after its process()
+// was made fully self-contained. crush-processor (1 param, state = null)
+// works; ladder-processor (3 params, state = a mutable array grown via
+// .push() during the worklet's own execution) doesn't. These two test
+// processors isolate which of those two differences actually matters,
+// rather than guessing again. Remove once diagnosed — see CLAUDE.md.
+
+registerWorkletProcessor<null>('test-three-params', {
+  parameterDescriptors: [
+    { name: 'frequency', defaultValue: 500 },
+    { name: 'q', defaultValue: 1 },
+    { name: 'drive', defaultValue: 0.69 },
+  ],
+  createState: () => null,
+  process: (_state, input, output, params, framesToProcess) => {
+    'worklet';
+    // Trivial: scale input by drive. No state at all — isolates "3 params"
+    // as a variable independent of ladder's mutable-array state.
+    for (let ch = 0; ch < output.length; ch++) {
+      for (let n = 0; n < framesToProcess; n++) {
+        output[ch][n] = input[ch][n] * params.drive;
+      }
+    }
+  },
+});
+
+interface GrowingStageStub {
+  gain: number;
+}
+
+registerWorkletProcessor<GrowingStageStub[]>('test-growing-state', {
+  parameterDescriptors: [{ name: 'crush', defaultValue: 0 }],
+  createState: () => [],
+  process: (stages, input, output, params, framesToProcess) => {
+    'worklet';
+    // Same "grow an array of plain objects via push() during the worklet's
+    // own execution" pattern ladder used, but with only 1 param (like
+    // crush) and trivial math — isolates "mutable growing state" as a
+    // variable independent of ladder's param count.
+    while (stages.length < output.length) {
+      stages.push({ gain: 1 });
+    }
+    for (let ch = 0; ch < output.length; ch++) {
+      const stage = stages[ch];
+      for (let n = 0; n < framesToProcess; n++) {
+        output[ch][n] = input[ch][n] * stage.gain * Math.max(1, params.crush);
+      }
+    }
+  },
+});
 
 type Source = 'native' | 'shim';
 
@@ -173,6 +225,51 @@ const demos: Demo[] = [
       gain.connect(context.destination);
       osc.start();
       osc.stop(context.currentTime + 1.5);
+    },
+  },
+  {
+    id: 'test-three-params',
+    label: '[debug] 3-param passthrough',
+    source: 'shim',
+    description: 'Isolates whether 3 params (vs crush\'s 1) alone triggers the throw',
+    durationMs: 1500,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 220;
+
+      const node = new AudioWorkletNode(context, 'test-three-params');
+      node.parameters.get('drive')!.value = 1;
+
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+
+      osc.connect(node);
+      node.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.2);
+    },
+  },
+  {
+    id: 'test-growing-state',
+    label: '[debug] growing-array passthrough',
+    source: 'shim',
+    description: 'Isolates whether a state array grown via .push() (like ladder) alone triggers the throw',
+    durationMs: 1500,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.frequency.value = 220;
+
+      const node = new AudioWorkletNode(context, 'test-growing-state');
+
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+
+      osc.connect(node);
+      node.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 1.2);
     },
   },
 ];
