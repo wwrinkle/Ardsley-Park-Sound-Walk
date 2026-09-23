@@ -79,7 +79,15 @@ correctly on-device for each one — that's what this checklist is for.
       stateful (per-voice phase array). Also the only processor in this
       pass that uses `.port.postMessage()` — confirms the SharedValue-backed
       mailbox in `webAudioShim.ts` actually works on-device, not just in
-      the constructed-but-never-called sense.
+      the constructed-but-never-called sense. Real superdough constructs
+      this node with `{ outputChannelCount: [2] }` (stereo L/R written
+      separately); `react-native-audio-api`'s `createWorkletSourceNode`
+      has no equivalent option in its public API (checked
+      `BaseAudioContext.ts` — no channel-count param at all), so
+      `supersawOscillatorProcessor.ts` defensively collapses to mono
+      (`output.length > 1 ? output[1] : output[0]`) when only one channel
+      is provided. Expect it to sound narrower/more mono on-device than in
+      `web-demo` — that's a real library gap, not a bug to chase.
 - [ ] **Dynamics Compressor** (`compressorNode.ts`'s `DynamicsCompressorNode`)
       — not registered through the `AudioWorkletNode` registry at all; its
       own dedicated class with named `.threshold`/`.ratio`/`.knee`/

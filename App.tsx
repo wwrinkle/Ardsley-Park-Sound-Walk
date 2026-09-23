@@ -296,8 +296,9 @@ const demos: Demo[] = [
       gain.gain.value = 0;
 
       const envelope = new AudioWorkletNode(context, 'envelope-processor');
-      envelope.parameters.get('begin')!.value = 0.05;
-      envelope.parameters.get('end')!.value = 1.5;
+      const envelopeT0 = context.currentTime;
+      envelope.parameters.get('begin')!.value = envelopeT0 + 0.05;
+      envelope.parameters.get('end')!.value = envelopeT0 + 1.5;
       envelope.parameters.get('attack')!.value = 0.01;
       envelope.parameters.get('decay')!.value = 0.15;
       envelope.parameters.get('sustain')!.value = 0.25;
@@ -334,7 +335,14 @@ const demos: Demo[] = [
       }
 
       const transient = new AudioWorkletNode(context, 'transient-processor', {
-        processorOptions: { attack: 0.8, sustain: -0.6, sensitivity: 0.6, mix: 1 },
+        processorOptions: {
+          attack: 0.8,
+          sustain: -0.6,
+          sensitivity: 0.6,
+          mix: 1,
+          begin: context.currentTime,
+          end: context.currentTime + 1.2,
+        },
       });
 
       const gain = context.createGain();
@@ -358,7 +366,7 @@ const demos: Demo[] = [
       const pulse = new AudioWorkletNode(context, 'pulse-oscillator');
       pulse.parameters.get('frequency')!.value = 165;
       pulse.parameters.get('pulsewidth')!.value = 0.3;
-      pulse.parameters.get('end')!.value = 10;
+      pulse.parameters.get('end')!.value = context.currentTime + 10;
 
       const gain = context.createGain();
       gain.gain.value = 0.6;
@@ -372,13 +380,16 @@ const demos: Demo[] = [
     label: 'Supersaw Oscillator',
     source: 'shim',
     description: 'Detuned unison sawtooth stack — a source-style node with .port.postMessage reset',
-    durationMs: 1800,
+    durationMs: 3000,
     play: (context) => {
       const supersaw = new AudioWorkletNode(context, 'supersaw-oscillator');
       supersaw.parameters.get('frequency')!.value = 110;
       supersaw.parameters.get('voices')!.value = 6;
       supersaw.parameters.get('freqspread')!.value = 0.3;
-      supersaw.parameters.get('end')!.value = 10;
+      // begin/end default to -1 ("undefined") — without an explicit begin,
+      // the processor's `!beginDefined` guard keeps it silent forever.
+      supersaw.parameters.get('begin')!.value = context.currentTime;
+      supersaw.parameters.get('end')!.value = context.currentTime + 3;
       // Exercises the .port mailbox — superdough sends this before reusing
       // a pooled node for a new note.
       supersaw.port.postMessage({ type: 'initialize' });
