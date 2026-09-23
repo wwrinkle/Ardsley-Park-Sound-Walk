@@ -3,8 +3,8 @@
 // consecutive blocks through both, not just one — ladder is stateful (the
 // four filter stages persist across blocks), so a single-block test
 // wouldn't exercise the part most likely to drift: state carried between
-// createProcessBlock() calls to process(). See crushProcessor.test.ts and
-// jest.setup.js for the shared mocking approach.
+// consecutive process() calls. See crushProcessor.test.ts and jest.setup.js
+// for the shared mocking approach.
 
 import { ladderProcessor } from '../ladderProcessor';
 
@@ -52,7 +52,7 @@ describe('ladderProcessor parity with superdough LadderProcessor', () => {
     const drive32 = Math.fround(drive);
 
     const real = new LadderProcessor() as unknown as RealLadderInstance;
-    const processBlock = ladderProcessor.createProcessBlock(sampleRate);
+    const state = ladderProcessor.createState();
 
     for (let b = 0; b < blockCount; b++) {
       const input = makeBlock(b);
@@ -69,7 +69,14 @@ describe('ladderProcessor parity with superdough LadderProcessor', () => {
       );
 
       const ourOutput = new Float32Array(blockSize);
-      processBlock([input], [ourOutput], { frequency: freq32, q: q32, drive: drive32 }, blockSize);
+      ladderProcessor.process(
+        state,
+        [input],
+        [ourOutput],
+        { frequency: freq32, q: q32, drive: drive32 },
+        blockSize,
+        sampleRate
+      );
 
       const real64 = Array.from(realOutput);
       const our64 = Array.from(ourOutput);

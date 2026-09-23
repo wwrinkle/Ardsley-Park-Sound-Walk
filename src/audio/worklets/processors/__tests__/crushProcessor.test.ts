@@ -38,9 +38,9 @@ describe('crushProcessor parity with superdough CrushProcessor', () => {
     real.process([[input]], [[realOutput]], { crush: new Float32Array([crushAmount]) });
 
     // Our port.
-    const processBlock = crushProcessor.createProcessBlock(44100);
+    const state = crushProcessor.createState();
     const ourOutput = new Float32Array(blockSize);
-    processBlock([input], [ourOutput], { crush: crushAmount }, blockSize);
+    crushProcessor.process(state, [input], [ourOutput], { crush: crushAmount }, blockSize, 44100);
 
     expect(Array.from(ourOutput)).toEqual(Array.from(realOutput));
   });

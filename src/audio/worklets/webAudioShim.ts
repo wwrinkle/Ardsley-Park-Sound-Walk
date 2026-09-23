@@ -15,14 +15,24 @@
 // This class is usable directly by app code in the meantime, the same way
 // liveCrush.ts was used in the spike.
 //
-// OPEN QUESTION, not yet device-verified: crushProcessor.ts and
-// ladderProcessor.ts define their per-block functions in a separate module
-// from where they're installed into the worklet callback below — each is
-// marked 'worklet' at its own definition site (the standard pattern for
-// shared worklet utilities), but that specific cross-module composition
-// hasn't been through the same device test the inline liveCrush.ts spike
-// had. Verify via the sideload CI pipeline (see CLAUDE.md) before trusting
-// this for the full 12-processor port.
+// DEVICE-VERIFIED FINDING (2026-09-22): an earlier version of this file had
+// each registered module return its per-block function from a factory
+// (`createProcessBlock()`), closing over its own per-instance state (e.g.
+// ladder's filter stages). That crashed the app on-device — SIGABRT via
+// std::terminate, an uncaught exception on the real-time audio thread's
+// unguarded call path (WorkletsRunner::executeOnRuntimeUnsafe has no JS
+// error reporting at all, so nothing reached any log; diagnosed from the
+// native crash report's call stack instead). crushProcessor (no per-
+// instance state) worked; ladderProcessor (stateful) didn't — the
+// suspected culprit is a worklet-tagged function whose own closure holds
+// mutable state, captured as a value inside ANOTHER worklet function's
+// closure. Fixed by threading state through explicitly instead (see
+// types.ts and processors/ladderProcessor.ts) — process() is now always a
+// plain, already-existing module-level function with no per-node closure
+// of its own, the same shape crush already had. Also wrapped the actual
+// per-block call in try/catch below regardless: an uncaught exception here
+// crashes the WHOLE APP with no error output, so that's worth guarding
+// against unconditionally, not just for this specific bug.
 //
 // KNOWN GAP: real Web Audio's AudioWorkletNode unifies source-style
 // processors (no input, e.g. superdough's supersaw-oscillator,
@@ -41,14 +51,17 @@ import type { ParamValues, WorkletProcessorModule } from './types';
 import { crushProcessor } from './processors/crushProcessor';
 import { ladderProcessor } from './processors/ladderProcessor';
 
-const registry = new Map<string, WorkletProcessorModule>([
+// The registry is intentionally heterogeneous (each module's State type
+// differs and is only known where it's registered); `any` here is the
+// type-erasure boundary, not a leak into calling code.
+const registry = new Map<string, WorkletProcessorModule<any>>([
   ['crush-processor', crushProcessor],
   ['ladder-processor', ladderProcessor],
 ]);
 
 // For processors not yet ported (or app-specific ones) to add themselves
 // without editing this file.
-export function registerWorkletProcessor(name: string, module: WorkletProcessorModule): void {
+export function registerWorkletProcessor<State>(name: string, module: WorkletProcessorModule<State>): void {
   registry.set(name, module);
 }
 
@@ -98,7 +111,9 @@ export class AudioWorkletNode extends WorkletProcessingNode {
       paramNames.push(descriptor.name);
     }
 
-    const processBlock = module.createProcessBlock(context.sampleRate);
+    const state = module.createState();
+    const process = module.process;
+    const sampleRate = context.sampleRate;
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess) => {
       'worklet';
@@ -109,7 +124,17 @@ export class AudioWorkletNode extends WorkletProcessingNode {
         params[name] = sharedParams[name].value;
       }
 
-      processBlock(inputData, outputData, params, framesToProcess);
+      try {
+        process(state, inputData, outputData, params, framesToProcess, sampleRate);
+      } catch {
+        // An uncaught exception here crashes the entire app (this runs on
+        // the real-time audio thread's unguarded call path — see the
+        // DEVICE-VERIFIED FINDING above). Silence this block and keep
+        // going rather than take the whole app down over one bad block.
+        for (let ch = 0; ch < outputData.length; ch++) {
+          outputData[ch].fill(0);
+        }
+      }
     });
 
     this.parameters = new Map();
