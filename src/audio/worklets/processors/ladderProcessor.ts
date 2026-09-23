@@ -43,6 +43,7 @@ interface LadderStage {
 }
 
 export const ladderProcessor: WorkletProcessorModule<LadderStage[]> = {
+  kind: 'effect',
   parameterDescriptors: [
     { name: 'frequency', defaultValue: 500 },
     { name: 'q', defaultValue: 1 },
@@ -51,7 +52,7 @@ export const ladderProcessor: WorkletProcessorModule<LadderStage[]> = {
 
   createState: () => [],
 
-  process: (channels, input, output, params, framesToProcess, sampleRate) => {
+  process: (channels, input, output, params, framesToProcess, sampleRate, _currentTime) => {
     'worklet';
 
     // Cheap tanh approximation, same as the original processor (exact form

@@ -12,11 +12,12 @@
 import type { WorkletProcessorModule } from '../types';
 
 export const crushProcessor: WorkletProcessorModule<null> = {
+  kind: 'effect',
   parameterDescriptors: [{ name: 'crush', defaultValue: 0 }],
 
   createState: () => null,
 
-  process: (_state, input, output, params, framesToProcess, _sampleRate) => {
+  process: (_state, input, output, params, framesToProcess, _sampleRate, _currentTime) => {
     'worklet';
 
     const crush = Math.max(1, params.crush ?? 8);

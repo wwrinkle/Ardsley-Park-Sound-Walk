@@ -1,55 +1,52 @@
 // The AudioWorkletNode-shaped shim matching superdough's getWorklet() call
 // contract (helpers.mjs): `new AudioWorkletNode(ac, processorName, config)`,
 // then `node.parameters.get(key).value = value` for each param. Backed by
-// react-native-audio-api's real-time WorkletProcessingNode — see CLAUDE.md's
-// "chosen architecture" section for why this replaces the earlier
-// pre-render + OfflineAudioContext plan. The underlying mechanism (a plain
-// bitcrush, inline in one function) is confirmed working through a real
-// screen-lock test — see ./liveCrush.ts. This file generalizes that into a
-// registry so each processor lives in its own module.
+// react-native-audio-api's real-time WorkletProcessingNode/WorkletSourceNode
+// — see CLAUDE.md's "chosen architecture" section for why this replaces the
+// earlier pre-render + OfflineAudioContext plan, and its "real-time
+// worklets" section for a hard-won crash lesson: `process()` must be fully
+// self-contained (no references to sibling module-level bindings from
+// inside it) or it silently throws on the real-time audio thread.
 //
 // Not yet wired up as a global: superdough's own unmodified source would
 // need `globalThis.AudioWorkletNode = AudioWorkletNode` and a stubbed
-// `context.audioWorklet.addModule()` before it runs, plus Strudel/superdough
-// actually integrated into the app (still not done — see CLAUDE.md Status).
-// This class is usable directly by app code in the meantime, the same way
-// liveCrush.ts was used in the spike.
+// `context.audioWorklet.addModule()` before it runs (see installWebAudioShim
+// below, which does exactly that — not yet called anywhere, since actual
+// Strudel/superdough integration is still out of scope for this pass, see
+// CLAUDE.md Status). This class is usable directly by app code in the
+// meantime, the same way liveCrush.ts was used in the spike.
 //
-// DEVICE-VERIFIED FINDING (2026-09-22): an earlier version of this file had
-// each registered module return its per-block function from a factory
-// (`createProcessBlock()`), closing over its own per-instance state (e.g.
-// ladder's filter stages). That crashed the app on-device — SIGABRT via
-// std::terminate, an uncaught exception on the real-time audio thread's
-// unguarded call path (WorkletsRunner::executeOnRuntimeUnsafe has no JS
-// error reporting at all, so nothing reached any log; diagnosed from the
-// native crash report's call stack instead). crushProcessor (no per-
-// instance state) worked; ladderProcessor (stateful) didn't — the
-// suspected culprit is a worklet-tagged function whose own closure holds
-// mutable state, captured as a value inside ANOTHER worklet function's
-// closure. Fixed by threading state through explicitly instead (see
-// types.ts and processors/ladderProcessor.ts) — process() is now always a
-// plain, already-existing module-level function with no per-node closure
-// of its own, the same shape crush already had. Also wrapped the actual
-// per-block call in try/catch below regardless: an uncaught exception here
-// crashes the WHOLE APP with no error output, so that's worth guarding
-// against unconditionally, not just for this specific bug.
-//
-// KNOWN GAP: real Web Audio's AudioWorkletNode unifies source-style
-// processors (no input, e.g. superdough's supersaw-oscillator,
-// byte-beat-processor) and effect-style ones (has input, e.g. crush,
-// ladder) under one API. react-native-audio-api splits these into
-// WorkletProcessingNode (effect-style, used here) and WorkletSourceNode
-// (source-style, extends AudioScheduledSourceNode with explicit
-// .start()/.stop() — a real AudioWorkletNode source needs no such call).
-// This shim only covers the effect-style case; the 4 source-style
-// processors among the still-unported 12 will need a second shim class or a
-// reconciled design, not solved here.
+// SOURCE vs EFFECT: real Web Audio's AudioWorkletNode unifies source-style
+// processors (no input, e.g. lfo, envelope, oscillators) and effect-style
+// ones (has input, e.g. crush, ladder) under one API — a source-style node
+// needs no explicit start, it just runs once connected. react-native-
+// audio-api splits these into WorkletProcessingNode (effect) and
+// WorkletSourceNode (source, extends AudioScheduledSourceNode, needs an
+// explicit .start()). This constructor picks the right one per the
+// registered module's `kind` and calls .start() automatically for source
+// nodes, so callers (and eventually superdough) never see that difference.
+// The constructor returns that real underlying node (not `this`) — a legal
+// JS pattern (a class constructor that returns an object overrides the
+// default `this`) — so `.connect()` etc. are the library's own native
+// implementation, not proxied. That means the returned value isn't
+// literally `instanceof AudioWorkletNode` via the normal prototype chain;
+// `static [Symbol.hasInstance]` below fixes that by tracking constructed
+// instances directly, which matters for superdough's own `node instanceof
+// AudioWorkletNode` check (helpers.mjs).
 
-import { WorkletProcessingNode, type BaseAudioContext } from 'react-native-audio-api';
+import { type AudioNode, type BaseAudioContext } from 'react-native-audio-api';
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import type { ParamValues, WorkletProcessorModule } from './types';
 import { crushProcessor } from './processors/crushProcessor';
 import { ladderProcessor } from './processors/ladderProcessor';
+import { coarseProcessor } from './processors/coarseProcessor';
+import { shapeProcessor } from './processors/shapeProcessor';
+import { distortProcessor } from './processors/distortProcessor';
+import { lfoProcessor } from './processors/lfoProcessor';
+import { envelopeProcessor } from './processors/envelopeProcessor';
+import { transientProcessor } from './processors/transientProcessor';
+import { pulseOscillatorProcessor } from './processors/pulseOscillatorProcessor';
+import { supersawOscillatorProcessor } from './processors/supersawOscillatorProcessor';
 
 // The registry is intentionally heterogeneous (each module's State type
 // differs and is only known where it's registered); `any` here is the
@@ -57,6 +54,14 @@ import { ladderProcessor } from './processors/ladderProcessor';
 const registry = new Map<string, WorkletProcessorModule<any>>([
   ['crush-processor', crushProcessor],
   ['ladder-processor', ladderProcessor],
+  ['coarse-processor', coarseProcessor],
+  ['shape-processor', shapeProcessor],
+  ['distort-processor', distortProcessor],
+  ['lfo-processor', lfoProcessor],
+  ['envelope-processor', envelopeProcessor],
+  ['transient-processor', transientProcessor],
+  ['pulse-oscillator', pulseOscillatorProcessor],
+  ['supersaw-oscillator', supersawOscillatorProcessor],
 ]);
 
 // For processors not yet ported (or app-specific ones) to add themselves
@@ -65,7 +70,7 @@ export function registerWorkletProcessor<State>(name: string, module: WorkletPro
   registry.set(name, module);
 }
 
-interface AudioWorkletNodeOptions {
+export interface AudioWorkletNodeOptions {
   processorOptions?: Record<string, unknown>;
 }
 
@@ -90,10 +95,47 @@ class LiveAudioParam {
   }
 }
 
-export class AudioWorkletNode extends WorkletProcessingNode {
-  readonly parameters: Map<string, LiveAudioParam>;
+// Matches the JS-thread-facing shape of superdough's `node.port.postMessage`
+// usage (e.g. supersaw-oscillator's pooled-node reset). Transport is a
+// SharedValue-backed mailbox: postMessage JSON-stringifies the payload into
+// one SharedValue and bumps a generation counter in another; the worklet
+// side (webAudioShim's own wrapper, see below) checks the counter each
+// block and calls the module's onMessage when it changes. Only the JS ->
+// worklet direction is implemented — nothing in scope for this pass needs
+// the reverse (worklet -> JS), so `onmessage` is a inert placeholder, not a
+// real delivery path.
+class WorkletPort {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
 
-  constructor(context: BaseAudioContext, processorName: string, _options?: AudioWorkletNodeOptions) {
+  constructor(
+    private readonly outbox: SharedValue<string>,
+    private readonly generation: SharedValue<number>
+  ) {}
+
+  postMessage(data: unknown): void {
+    this.outbox.value = JSON.stringify(data);
+    this.generation.value = this.generation.value + 1;
+  }
+}
+
+const constructedNodes = new WeakSet<object>();
+
+// Declaration merging: the constructor below returns a real AudioNode
+// subclass instance, not `this` (see the file header comment on why), so
+// TypeScript's normal inference from the class body alone wouldn't know
+// `.connect()` etc. exist on it. This interface + the class of the same
+// name merge into one type that includes both.
+export interface AudioWorkletNode extends AudioNode {
+  readonly parameters: Map<string, LiveAudioParam>;
+  readonly port: WorkletPort;
+}
+
+export class AudioWorkletNode {
+  static [Symbol.hasInstance](instance: unknown): boolean {
+    return typeof instance === 'object' && instance !== null && constructedNodes.has(instance);
+  }
+
+  constructor(context: BaseAudioContext, processorName: string, options?: AudioWorkletNodeOptions) {
     const module = registry.get(processorName);
     if (!module) {
       throw new Error(`No worklet processor registered for "${processorName}"`);
@@ -111,35 +153,100 @@ export class AudioWorkletNode extends WorkletProcessingNode {
       paramNames.push(descriptor.name);
     }
 
-    const state = module.createState();
+    const state = module.createState(context.sampleRate, options?.processorOptions);
     const process = module.process;
+    const onMessage = module.onMessage;
     const sampleRate = context.sampleRate;
+    const portOutbox = makeMutable('');
+    const portGeneration = makeMutable(0);
 
-    super(context, 'AudioRuntime', (inputData, outputData, framesToProcess) => {
-      'worklet';
+    let node: AudioNode;
 
-      const params: ParamValues = {};
-      for (let i = 0; i < paramNames.length; i++) {
-        const name = paramNames[i];
-        params[name] = sharedParams[name].value;
-      }
+    if (module.kind === 'source') {
+      const sourceNode = context.createWorkletSourceNode((audioData, framesToProcess, currentTime) => {
+        'worklet';
 
-      try {
-        process(state, inputData, outputData, params, framesToProcess, sampleRate);
-      } catch {
-        // An uncaught exception here crashes the entire app (this runs on
-        // the real-time audio thread's unguarded call path — see the
-        // DEVICE-VERIFIED FINDING above). Silence this block and keep going
-        // rather than take the whole app down over one bad block.
-        for (let ch = 0; ch < outputData.length; ch++) {
-          outputData[ch].fill(0);
+        const params: ParamValues = {};
+        for (let i = 0; i < paramNames.length; i++) {
+          const name = paramNames[i];
+          params[name] = sharedParams[name].value;
         }
-      }
-    });
 
-    this.parameters = new Map();
-    for (const name of paramNames) {
-      this.parameters.set(name, new LiveAudioParam(sharedParams[name]));
+        try {
+          if (onMessage) {
+            const generation = portGeneration.value;
+            if (generation !== 0) {
+              onMessage(state, JSON.parse(portOutbox.value));
+              portGeneration.value = 0;
+            }
+          }
+          process(state, [], audioData, params, framesToProcess, sampleRate, currentTime);
+        } catch {
+          // See the DEVICE-VERIFIED FINDING in CLAUDE.md: an uncaught
+          // exception here crashes the entire app. Silence this block and
+          // keep going rather than take the whole app down over one bad
+          // block.
+          for (let ch = 0; ch < audioData.length; ch++) {
+            audioData[ch].fill(0);
+          }
+        }
+      }, 'AudioRuntime');
+      sourceNode.start();
+      node = sourceNode;
+    } else {
+      node = context.createWorkletProcessingNode((inputData, outputData, framesToProcess, currentTime) => {
+        'worklet';
+
+        const params: ParamValues = {};
+        for (let i = 0; i < paramNames.length; i++) {
+          const name = paramNames[i];
+          params[name] = sharedParams[name].value;
+        }
+
+        try {
+          if (onMessage) {
+            const generation = portGeneration.value;
+            if (generation !== 0) {
+              onMessage(state, JSON.parse(portOutbox.value));
+              portGeneration.value = 0;
+            }
+          }
+          process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
+        } catch {
+          for (let ch = 0; ch < outputData.length; ch++) {
+            outputData[ch].fill(0);
+          }
+        }
+      }, 'AudioRuntime');
     }
+
+    const parameters = new Map<string, LiveAudioParam>();
+    for (const name of paramNames) {
+      parameters.set(name, new LiveAudioParam(sharedParams[name]));
+    }
+
+    const port = new WorkletPort(portOutbox, portGeneration);
+
+    Object.assign(node, { parameters, port });
+    constructedNodes.add(node);
+
+    // Deliberate: see the file header comment on why this constructor
+    // returns the real underlying node instead of `this`.
+    return node as unknown as AudioWorkletNode;
   }
+}
+
+// Wires superdough's own unmodified source up to this shim: assigns the
+// global AudioWorkletNode constructor superdough's `new AudioWorkletNode(...)`
+// call sites resolve, and stubs `context.audioWorklet.addModule()` (a no-op
+// — our processors are pre-registered TS modules, not loaded from a URL).
+// Not called anywhere yet — Strudel/superdough integration is still out of
+// scope for this pass (see CLAUDE.md Status). Safe to call once that starts.
+export function installWebAudioShim(context: BaseAudioContext): void {
+  (globalThis as Record<string, unknown>).AudioWorkletNode = AudioWorkletNode;
+  Object.assign(context, {
+    audioWorklet: {
+      addModule: async () => {},
+    },
+  });
 }

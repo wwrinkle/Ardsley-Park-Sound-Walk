@@ -52,7 +52,7 @@ describe('ladderProcessor parity with superdough LadderProcessor', () => {
     const drive32 = Math.fround(drive);
 
     const real = new LadderProcessor() as unknown as RealLadderInstance;
-    const state = ladderProcessor.createState();
+    const state = ladderProcessor.createState(sampleRate, undefined);
 
     for (let b = 0; b < blockCount; b++) {
       const input = makeBlock(b);
@@ -75,7 +75,8 @@ describe('ladderProcessor parity with superdough LadderProcessor', () => {
         [ourOutput],
         { frequency: freq32, q: q32, drive: drive32 },
         blockSize,
-        sampleRate
+        sampleRate,
+        0
       );
 
       const real64 = Array.from(realOutput);
