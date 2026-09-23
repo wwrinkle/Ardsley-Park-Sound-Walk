@@ -163,20 +163,18 @@ report off-device (`pymobiledevice3 crash pull . -m "SoundWalk.*"`) and
 reading its native call stack — the JS error's own message never reached
 any log, only the native frames leading to `abort()` did.
 
-**What tripped it**: an earlier version of `crushProcessor.ts`/
+**Two iterations so far, both from the same underlying cause: `process`
+referencing something outside its own function body that the worklet babel
+transform doesn't carry across the runtime boundary correctly.**
+
+**Iteration 1 — the crash itself.** An earlier version of `crushProcessor.ts`/
 `ladderProcessor.ts` had each module return its per-block function from a
 factory (`createProcessBlock()`), closing over its own per-instance state
 (ladder's filter stages). crush (stateless) worked; ladder (stateful)
-crashed on the real device the first time its button was pressed in the demo
-app. Suspected root cause: a worklet-tagged function whose *own* closure
-holds mutable state, captured as a *value* inside a *different* worklet
-function's closure — nested worklet composition with real per-instance
-state, not just referencing shared module-level constants (which crush's
-`process` already did fine, and still does).
-
-**Fix applied**: `WorkletProcessorModule` (`src/audio/worklets/types.ts`)
-now threads state through explicitly — `createState()` returns per-node
-state once (JS thread, setup time, not itself a worklet), and `process(state,
+crashed the app the first time its button was pressed in the demo app.
+**Fix**: `WorkletProcessorModule` (`src/audio/worklets/types.ts`) now
+threads state through explicitly — `createState()` returns per-node state
+once (JS thread, setup time, not itself a worklet), and `process(state,
 input, output, params, framesToProcess, sampleRate)` is always a plain,
 already-existing module-level function with no per-node closure of its own.
 `webAudioShim.ts`'s constructor also now wraps every `process()` call in
@@ -185,10 +183,34 @@ exception on this call path is catastrophic enough that guarding against it
 isn't optional. On catch, the block is silenced (output zeroed) rather than
 propagating.
 
-**Status of the fix**: pushed, passes `tsc`/lint/Jest, **not yet
-re-confirmed on-device** — the crash happened, the redesign directly targets
-the suspected cause, but it hasn't been re-tested against the real crash
-scenario yet. Don't treat this as closed until that happens.
+**Iteration 2 — no more crash, but also no sound.** That fix removed the
+crash (confirmed on-device), but ladder's button then produced silence —
+meaning `process` was *still* throwing every block, just getting caught and
+silenced now instead of taking the app down. Re-examined `ladderProcessor.ts`
+and found the real difference from `crushProcessor.ts`: crush's `process`
+only ever references `Math.*` (true globals) and its own
+arguments/locals — nothing else. Ladder's `process` referenced `TWO_PI`,
+`fastTanh`, `clamp`, and `makeStage` as *separate module-level bindings*
+defined elsewhere in the same file. The worklet babel transform operates on
+one function's own AST; a reference to a sibling top-level `const`/function
+in the same module is a fundamentally different kind of "free variable" than
+a value closed over from an *enclosing* scope (which is the well-supported,
+confirmed-working case — see the SharedValue/params handling in
+`webAudioShim.ts`) or a true global like `Math`. **Fix**: made `process`
+fully self-contained — `fastTanh` is now declared *inside* `process`'s own
+body (a nested function, part of the same AST subtree, not a separate
+top-level binding), `TWO_PI` and `clamp` are inlined as local expressions.
+Same pattern crush already had, now applied consistently.
+
+**Status of the fix**: pushed, passes `tsc`/lint/Jest (parity tests
+unaffected — same math, just relocated), **not yet re-confirmed on-device**.
+Given iteration 1 also looked fixed until actually tested, don't trust this
+one either until it's produced audible sound on a real device. If this
+*still* doesn't produce sound, the next thing to check is whether crush
+itself is actually audible (it's only been confirmed as "doesn't crash," not
+explicitly confirmed as "produces sound") — if crush is also silent, the
+cross-module `process` reference itself (captured into `webAudioShim.ts`'s
+closure as `module.process`) would become the more likely suspect instead.
 
 **Implication for the remaining 12 processors**: several are stateful
 (`lfo`, `envelope-processor`, `wavetable-oscillator`, `phase-vocoder`, ...).

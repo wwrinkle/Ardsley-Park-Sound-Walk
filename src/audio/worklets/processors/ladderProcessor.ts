@@ -10,29 +10,27 @@
 // state never leaks between notes. Channel count isn't known until the
 // first process call, so the array grows lazily to match.
 //
-// State is threaded through as an explicit argument, NOT closed over inside
-// `process` — an earlier version had `process` returned from a factory
-// closing over its own `channels` array, and that crashed on-device: a
-// worklet-tagged function whose own closure holds mutable per-instance
-// state, captured as a value inside webAudioShim's outer worklet closure,
-// threw an uncaught exception on the real-time audio thread (SIGABRT via
-// std::terminate — see git history for the crash report). `process` here
-// only closes over module-level constants (TWO_PI, fastTanh, clamp), the
-// same shape crushProcessor.ts already had confirmed working — all
-// per-instance state lives in the `state` argument instead.
+// `process` is fully self-contained: every helper (fastTanh, the stage
+// shape) is declared INSIDE the function body, not as a module-level const
+// referenced from it. Two device-crash iterations got here:
+//   1. An early version returned `process` from a factory closing over its
+//      own mutable `channels` state — crashed on-device (uncaught exception
+//      on WorkletProcessingNode's real-time call path -> std::terminate,
+//      see webAudioShim.ts and CLAUDE.md). Fixed by threading state through
+//      as an explicit argument instead (this file's current shape).
+//   2. That fix stopped the crash (try/catch in webAudioShim.ts now catches
+//      it) but the block was still silently failing every call — no sound
+//      at all. crushProcessor.ts's `process` only ever referenced Math.*
+//      globals; this file's `process` referenced TWO_PI/fastTanh/clamp/
+//      makeStage as SEPARATE module-level bindings, which the worklet
+//      babel transform (operating on this one function's own AST) has no
+//      obvious way to pull in as a "free variable" of a different function
+//      — Math.* works because it's a true global, not a module import.
+//      Inlining everything into process's own body removes that class of
+//      reference entirely, matching crush's confirmed-working shape. Not
+//      yet re-verified on-device as of this pass — see CLAUDE.md.
 
 import type { WorkletProcessorModule } from '../types';
-
-const TWO_PI = 2 * Math.PI;
-
-// Cheap tanh approximation, same as the original processor (exact form
-// matters for matching its output, not just "some" saturation curve).
-const fastTanh = (x: number): number => {
-  const x2 = x ** 2;
-  return (x * (27.0 + x2)) / (27.0 + 9.0 * x2);
-};
-
-const clamp = (num: number, min: number, max: number): number => Math.min(Math.max(num, min), max);
 
 interface LadderStage {
   p0: number;
@@ -43,8 +41,6 @@ interface LadderStage {
   p33: number;
   p34: number;
 }
-
-const makeStage = (): LadderStage => ({ p0: 0, p1: 0, p2: 0, p3: 0, p32: 0, p33: 0, p34: 0 });
 
 export const ladderProcessor: WorkletProcessorModule<LadderStage[]> = {
   parameterDescriptors: [
@@ -58,14 +54,21 @@ export const ladderProcessor: WorkletProcessorModule<LadderStage[]> = {
   process: (channels, input, output, params, framesToProcess, sampleRate) => {
     'worklet';
 
+    // Cheap tanh approximation, same as the original processor (exact form
+    // matters for matching its output, not just "some" saturation curve).
+    const fastTanh = (x: number): number => {
+      const x2 = x ** 2;
+      return (x * (27.0 + x2)) / (27.0 + 9.0 * x2);
+    };
+
     while (channels.length < output.length) {
-      channels.push(makeStage());
+      channels.push({ p0: 0, p1: 0, p2: 0, p3: 0, p32: 0, p33: 0, p34: 0 });
     }
 
     const resonance = params.q;
-    const drive = clamp(Math.exp(params.drive), 0.1, 2000);
+    const drive = Math.min(Math.max(Math.exp(params.drive), 0.1), 2000);
 
-    let cutoff = params.frequency * TWO_PI * (1 / sampleRate);
+    let cutoff = params.frequency * (2 * Math.PI) * (1 / sampleRate);
     cutoff = cutoff > 1 ? 1 : cutoff;
 
     const k = Math.min(8, resonance * 0.13);
