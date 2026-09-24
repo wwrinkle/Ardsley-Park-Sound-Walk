@@ -407,7 +407,17 @@ math is wrong.
 confirmed working on-device — read that, not just this summary, before
 picking up testing or further porting.**
 
-**Done:**
+**Update (2026-09-24) — the biggest open risk just resolved favorably:**
+sample playback (`context.decodeAudioData()` + `createBufferSource()`) is
+**confirmed working on-device, natively, with zero shim code needed**. Real
+Strudel/superdough usage is mostly sample-based (`s("bd sn")` style), not
+synth-based, so this was the single largest unknown standing between the
+current shim and a real pattern actually playing — see `src/audio/
+README.md`'s "Sample Playback" entry. Everything below this note in this
+section is the older, more pessimistic 2026-09-22 snapshot (registry
+statuses especially are stale — most of what's listed as "not yet
+device-tested" here has since been confirmed, see README.md) — kept for
+history, not current status.
 - Repo scaffolded (`npx create-expo-app`, TypeScript template), `react-native-audio-api@^0.13.5`, `react-native-worklets@0.10.1`, and `react-native-reanimated@4.5.1` installed as normal dependencies with their Expo config plugins (`iosBackgroundMode` defaults to `true` — no manual Info.plist work needed, unlike the Capacitor version; Reanimated's babel plugin is auto-configured by `babel-preset-expo`, no `babel.config.js` needed).
 - GitHub repo split: old Capacitor prototype renamed to `wwrinkle/Sound_Walk_capacitor`; this rewrite pushed to a newly-created `wwrinkle/Sound_Walk` (both private). Local `origin` points at the new one.
 - `src/audio/dsp/types.ts`, `crush.ts`, `ladder.ts`, `compressor.ts` — one-shot-renderer-shaped DSP ports, written for the now-superseded pre-render plan (see "The chosen architecture" above). Superseded in shape by `src/audio/worklets/processors/*.ts` (see below), kept only as reusable math reference — not deleted, but not what the shim uses.
