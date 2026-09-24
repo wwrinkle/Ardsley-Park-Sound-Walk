@@ -958,6 +958,24 @@ blocked** rather than continuing to debug it from this side. Worth
 revisiting once `react-native-audio-api` ships a release containing
 #1308/#1309 (or their eventual merged equivalents).
 
+**How likely is this to land soon? Checked the actual PR/commit activity,
+not just guessed:** both PRs were opened the same day as this diagnosis
+(2026-09-24, 11:19/11:37 UTC) and last updated a few hours later (14:45
+UTC) — active, same-day work, not a stale branch. The author, `mdydek`,
+merged **4 other PRs to this repo that same day**, including two more
+`fix:` commits — looks like a maintainer in the middle of a focused push
+on Web Platform Test audio-node correctness specifically that day, not a
+one-off. PR #1308 (the Nyquist/FFT fix) isn't a draft and its CI was just
+running (`mergeable_state: unstable`, not blocked) — close to landing.
+PR #1309 (the channel-count fix) is earlier-stage — literally marked "NOT
+FINISHED" in its own description — so likely slower. The package also
+ships frequently: three patch releases in the week before this diagnosis
+(`0.13.4`/`0.13.5`/`0.13.6`). **Reasonable expectation: #1308 lands within
+days, a release containing it not long after; #1309 less certain but
+clearly active, not shelved.** Worth just re-testing `.room()` again in a
+week or two rather than treating this as indefinitely blocked — don't let
+it get lost in the shuffle of everything else in this file.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.
