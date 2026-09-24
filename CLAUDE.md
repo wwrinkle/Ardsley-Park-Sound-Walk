@@ -296,6 +296,67 @@ same treatment — a worklet re-expression, not a direct port — before it'll
 actually work on-device, even though the unmodified source would run
 without any JS-visible error at all.
 
+## No tail-time: a node's downstream chain stops being scheduled once its upstream source stops
+
+**A second, independent finding from the same feedback-delay investigation,
+confirmed 2026-09-24 with real device logs — read this before building any
+effect that needs to keep producing sound after its input goes silent
+(delay, reverb, release tails, anything with "ring out" behavior).**
+
+Even after `feedbackDelayProcessor.ts` was rewritten to use its own
+circular buffer (no graph cycle, see the section above), the demo still
+produced no audible echoes — first a single barely-there blip, then, once
+the demo's delay time was lengthened slightly, total silence. The `[FBDELAY]`
+console diagnostics (`App.tsx`'s temporary logging, `feedbackDelay.ts`'s
+debug `SharedValue`s, read live over USB via `pymobiledevice3 syslog
+live --process-name SoundWalk`) showed the actual cause:
+
+```
+calls=76 ... writeIndex=9728 ...   (frozen — identical on every single run)
+```
+
+`76 × 128 samples = 9728 samples ≈ 0.203s at 48kHz` — almost exactly the
+demo's `osc.stop(context.currentTime + 0.2)` time. **The worklet's
+`process()` callback simply stops being invoked shortly after the
+oscillator feeding it stops**, regardless of the delay line's own internal
+state or how much decaying content it still has queued in its buffer.
+There is no return-value convention (like real `AudioWorkletProcessor
+.process()`'s `return true`/`false`) or any other mechanism to tell
+react-native-audio-api "keep calling me, I still have output coming" —
+once every upstream source in a subgraph has stopped, the engine appears
+to just stop scheduling everything downstream of it.
+
+This retroactively explains every earlier reading in this debugging
+session: at `delayTime=0.2s` (9600 samples), the delay length just barely
+fit inside the 9728-sample window before cutoff — one echo, landing right
+at the edge, perceived as "a very short attack, too short to
+characterize." At `delayTime=0.25s` (12000 samples), the delay is *longer*
+than the node's entire scheduled lifetime — the first echo could
+mathematically never occur. Total silence. Neither was a bug in the delay
+math (which the Jest impulse-response tests already proved correct) or in
+the buffer-allocation fix from the previous iteration — both of those were
+real, necessary fixes, just not sufficient on their own.
+
+**Workaround**: keep *something* upstream actively scheduled (not
+`.stop()`'d) for at least as long as the effect's tail needs to ring out.
+The demo's click oscillator is already inaudible after its envelope's
+0.15s decay — extending `osc.stop()` to run for the full demo duration
+costs nothing audibly, it just keeps the engine's scheduler from
+considering the subgraph "finished." Both `App.tsx` demos that route
+through a delay (`delay-echo`, `feedback-delay`) now do this. **Not yet
+re-confirmed on-device as of this writing** — the fix is applied but the
+next build needs to actually prove echoes now ring out over multiple
+repeats, not just stop crashing/erroring.
+
+This is a real, load-bearing react-native-audio-api limitation, not
+something fixable from application code beyond the workaround above — the
+same category of finding as the graph-cycle rejection, and worth checking
+for whenever building anything with a decay/release tail: a `GainNode`'s
+`exponentialRampToValueAtTime` release, a reverb, a compressor's release
+curve interacting with a stopped source, etc. If a future effect's tail
+gets cut short unexpectedly, check this before assuming the effect's own
+math is wrong.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

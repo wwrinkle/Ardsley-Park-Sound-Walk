@@ -123,7 +123,13 @@ const demos: Demo[] = [
       delay.connect(context.destination);
 
       osc.start();
-      osc.stop(context.currentTime + 0.2);
+      // NOT stopped early on purpose — react-native-audio-api stops
+      // scheduling a node's downstream chain shortly after its upstream
+      // source stops, even if downstream nodes still have content queued
+      // (no tail-time/keep-alive mechanism). The oscillator is already
+      // inaudible after the envelope's 0.15s decay; this just keeps the
+      // engine actively processing for the delay's tail. See CLAUDE.md.
+      osc.stop(context.currentTime + 2);
     },
   },
   {
@@ -472,7 +478,14 @@ const demos: Demo[] = [
       feedbackDelay.connect(context.destination);
 
       osc.start();
-      osc.stop(context.currentTime + 0.2);
+      // NOT stopped early on purpose — see the 'delay-echo' demo above and
+      // CLAUDE.md: react-native-audio-api stops scheduling a node's
+      // downstream chain shortly after its upstream source stops, with no
+      // tail-time/keep-alive mechanism. This is very likely THE root cause
+      // of the feedback-delay silent-echo bug, not the delay-line math —
+      // debug logs show calls/writeIndex freezing at exactly the same
+      // sample count every run, matching osc.stop() timing almost exactly.
+      osc.stop(context.currentTime + 3.3);
     },
   },
   {
