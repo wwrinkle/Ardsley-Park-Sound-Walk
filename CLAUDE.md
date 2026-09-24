@@ -522,6 +522,92 @@ elsewhere in this doc, but whether Hermes on this project's RN/Expo
 version actually supports `WeakRef`/`FinalizationRegistry` hasn't been
 checked. Worth a quick confirmation before real pooling is wired up.
 
+## Real Strudel integration: first attempt, both platforms (2026-09-24)
+
+**Package landscape** (confirmed via `npm view`/`npm pack`, not guessed):
+`@strudel/core` (pattern engine), `@strudel/mini` (mini-notation parser for
+bare strings like `"bd sn"`), `@strudel/webaudio` ("a thin binding to
+superdough" per its own README — the layer that actually schedules haps
+and calls into superdough). Minimal wiring is exactly what
+`@strudel/webaudio`'s README shows:
+```js
+import { repl, note } from "@strudel/core";
+import { initAudioOnFirstClick, getAudioContext, webaudioOutput } from "@strudel/webaudio";
+const { scheduler } = repl({ defaultOutput: webaudioOutput, getTime: () => ctx.currentTime });
+scheduler.setPattern(pattern); scheduler.start();
+```
+
+**`supradough` is a red herring for this integration, but worth knowing
+about.** It's a from-scratch, architecturally different rewrite of
+superdough — one single monolithic `AudioWorkletProcessor`
+(`dough-processor`) running an entire internal JS synthesis engine
+(`Dough`, ~1100 lines), driven by `.port.postMessage({spawn: ...})`
+instead of composing many Web Audio nodes per sound. `@strudel/webaudio`
+depends on both packages and does reference supradough
+(`registerWorklet(workletUrl)` at module top level), but tracing the
+actual code confirmed this is exclusively for a separate, niche, opt-in
+live-coding feature (`dough()` — type raw DSP code, it gets dynamically
+compiled via `new Function`/`audioWorklet.addModule(dataURL)`, and relies
+on literal browser `window.postMessage`). Normal patterns
+(`s(...)`/`note(...).s(...)`, all the standard effects) go through
+`superdoughTrigger`/`superdough()` — the classic per-effect-worklet path,
+i.e. exactly what this whole project has been building. `dough()` can be
+deferred alongside byte-beat/generic-processor (same dynamic-eval
+blocker anyway, and it needs real browser `window`, which doesn't exist
+in RN).
+
+**Web validated first** (`web-demo/src/strudelTest.ts`, real unmodified
+packages, real browser, no RN shim involved) — deliberately isolates "is
+our usage correct" from "does the RN shim integration work." One real bug
+found this way: `.s("sawtooth")` (and every basic waveform name) throws
+`sound sawtooth not found! Is it loaded?` unless `registerSynthSounds()`
+(exported from `superdough`) is called first — the README's own minimal
+example omits this step. Confirmed working after adding it: a real
+`note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)` pattern, scheduled and
+played by real, unmodified Strudel + superdough.
+
+**React Native needs several things the browser gives for free** — all
+found by reading superdough's actual source before writing any RN
+integration code, avoiding a wasted build cycle:
+- `initAudioOnFirstClick()` (what the README recommends) calls
+  `document.addEventListener(...)` directly — a literal DOM API, doesn't
+  exist in RN. Bypassed entirely; call `initAudio(options)` directly from
+  a real button press instead (same "needs a user gesture" requirement,
+  satisfied differently).
+- `initAudio()` itself has `if (typeof window === 'undefined') return;`
+  — silently skips its *entire* setup (including loading worklets), no
+  error at all, since `window` doesn't exist in RN by default. Polyfilled
+  defensively: `globalThis.window = globalThis` before calling it.
+- That same function's resume-on-start logic evaluates `(!audioCtx)
+  instanceof OfflineAudioContext` — always `false` (likely an upstream
+  bug, `!audioCtx` is a boolean; not ours to fix), but evaluating the
+  expression at all requires `OfflineAudioContext` to be a *resolvable
+  global*, which it isn't in RN by default even though
+  `react-native-audio-api` exports it as a named export. Polyfilled:
+  `globalThis.OfflineAudioContext = OfflineAudioContext` (from
+  `react-native-audio-api`) before calling `initAudio()`.
+- `getAudioContext()`/`setAudioContext()` (`superdough/audioContext.mjs`)
+  give a clean injection point: call `setAudioContext(ourContext)` before
+  anything else needs one, so superdough never tries `new
+  AudioContext()` itself (which would resolve to whatever the real global
+  `AudioContext` is, not our shimmed one).
+- Confirmed nothing in superdough references `AudioWorkletNode`/
+  `audioWorklet` at module-import time — `registerWorklet(url)` just
+  pushes the URL into an array; the actual `audioWorklet.addModule()`
+  call only happens lazily inside `loadWorklets()`, itself only reachable
+  from `initAudio()`. So `installWebAudioShim()` just needs to run before
+  the first real pattern trigger, not before any import resolves — the
+  install-order concern is real (see `installFeedbackDelay()`'s note
+  above) but less strict than initially feared for this specific call.
+
+All of this is implemented in `src/audio/strudelSetup.ts`
+(`toggleStrudelProofOfLife()`), wired into `App.tsx` as a standalone
+footer button (doesn't fit the existing `Demo[]`/fresh-context-per-press
+shape, same reasoning as `web-demo`'s separate `strudelTest.ts`). Confirms
+via a local Metro bundle export (`npx expo export --platform ios`, 1057
+modules, no resolution errors) that everything actually bundles — **not
+yet run on a real device**, that's the next step.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

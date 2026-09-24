@@ -25,6 +25,7 @@ import {
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
+import { toggleStrudelProofOfLife } from './src/audio/strudelSetup';
 
 type Source = 'native' | 'shim' | 'planned';
 
@@ -585,6 +586,19 @@ const demos: Demo[] = [
 export default function App() {
   const [playingId, setPlayingId] = useState<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
+  const [strudelPlaying, setStrudelPlaying] = useState(false);
+  const [strudelBusy, setStrudelBusy] = useState(false);
+
+  const onStrudelPress = () => {
+    if (strudelBusy) return;
+    setStrudelBusy(true);
+    toggleStrudelProofOfLife()
+      .then((isPlaying) => setStrudelPlaying(isPlaying))
+      .catch((err) => {
+        console.log('[STRUDEL] error', err);
+      })
+      .finally(() => setStrudelBusy(false));
+  };
 
   const run = (demo: Demo) => {
     if (!demo.play) return;
@@ -666,6 +680,23 @@ export default function App() {
             <Text style={styles.cardDescription}>{item.source === 'planned' ? item.reason : item.description}</Text>
           </Pressable>
         )}
+        ListFooterComponent={
+          <Pressable
+            style={[styles.card, strudelPlaying && styles.cardPlaying]}
+            disabled={strudelBusy}
+            onPress={onStrudelPress}
+          >
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardLabel}>Real Strudel Pattern (proof of life)</Text>
+              <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
+            </View>
+            <Text style={styles.cardDescription}>
+              {strudelBusy
+                ? 'starting…'
+                : 'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800) — real @strudel/core + @strudel/webaudio + superdough, unmodified, running against webAudioShim.ts. Tap again to stop.'}
+            </Text>
+          </Pressable>
+        }
       />
     </View>
   );
