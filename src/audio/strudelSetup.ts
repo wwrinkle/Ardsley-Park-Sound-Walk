@@ -86,9 +86,16 @@ export async function toggleStrudelProofOfLife(): Promise<boolean> {
   }
 
   if (!started) {
-    const pattern = (note('c3 eb3 g3 c4') as { s: (s: string) => { cutoff: (n: number) => unknown } })
+    // .room(0.6) added specifically to exercise the AudioContext/reverb
+    // polyfill fix on-device — see rnGlobalPolyfills.ts and CLAUDE.md.
+    const pattern = (
+      note('c3 eb3 g3 c4') as {
+        s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
+      }
+    )
       .s('sawtooth')
-      .cutoff(800);
+      .cutoff(800)
+      .room(0.6);
     scheduler.setPattern(pattern);
     scheduler.start();
     started = true;

@@ -869,7 +869,46 @@ a second, real pattern this codebase's own `installFeedbackDelay()` uses
 deliberately and superdough uses too. A thorough sweep needs both grep
 shapes, not just one.
 
-Not yet re-confirmed on-device as of this writing.
+**CONFIRMED WORKING, on-device, end-to-end (2026-09-24).** Fresh install,
+tailed syslog started and confirmed connected *before* asking for the
+relaunch (per the lesson above), caught the whole startup cleanly:
+`@strudel/core loaded` → `Running "main"` (React mounted, no white
+screen) → `[superdough] AudioWorklets loaded` → `[superdough] ready` →
+`[cyclist] start`, no errors. Real, unmodified `@strudel/core` +
+`@strudel/mini` + `@strudel/webaudio` + `superdough` parsing a mini-notation
+pattern, scheduling it, and rendering actual sound through
+`webAudioShim.ts`/`react-native-audio-api` on a real device — the
+proof-of-life button in `App.tsx` works. This is the first time the full
+integration has worked end-to-end; the compat-layer work from earlier in
+this file (worklets, `LiveAudioParam`, the channel-routing shim, the
+global polyfill sweep) is what made it possible.
+
+**Confirmed screen-lock survival for a real Strudel pattern (2026-09-24).**
+User report: "the pattern is running with the screen locked." This is the
+core architectural bet this entire rewrite was made for (see "Why the
+rewrite" at the top of this file) — a real, unmodified Strudel pattern,
+scheduled by `@strudel/core`'s own `Cyclist`, kept playing audibly under
+screen lock, the exact failure mode that killed the Capacitor prototype.
+Not a rigorous syslog-traced test like the original Capacitor diagnosis —
+an informal by-ear confirmation — but a strong signal the bet paid off.
+
+**Gap found and fixed: reverb (`.room()`) was silently dead
+(2026-09-24).** `superdough/reverb.mjs` gates its entire effect behind
+`if (typeof AudioContext !== 'undefined')` — a plain feature-detection
+guard. An earlier pass through this file deliberately left `AudioContext`
+unpolyfilled, reasoning correctly that `getAudioContext()`'s own fallback-
+construction path should never fire (since `strudelSetup.ts` always
+injects a real context first) — but that reasoning was about a different
+code path than reverb.mjs's guard, and had the unintended side effect of
+disabling reverb entirely, no error at all. Swept the actual bundled
+`superdough/dist/index.mjs` (not the loose source files — Metro resolves
+the bundle) for every bare `AudioContext` reference and confirmed exactly
+3 total: two lazy fallback-constructors (unaffected, since they still
+only fire if nothing was injected) and this one guard — so polyfilling
+`AudioContext` in `rnGlobalPolyfills.ts` only unlocks reverb, nothing else
+was silently gated on it. Added `.room(0.6)` to the proof-of-life pattern
+in `strudelSetup.ts` specifically to exercise this on the next on-device
+test. Not yet device-confirmed as of this writing.
 
 ## Status (as of this handoff, 2026-09-22)
 

@@ -25,6 +25,7 @@
 import {
   OfflineAudioContext,
   BaseAudioContext,
+  AudioContext,
   GainNode,
   ConstantSourceNode,
   StereoPannerNode,
@@ -96,12 +97,7 @@ setGlobalIfMissing('ChannelSplitterNode', ChannelSplitterNode);
 // GainNode/ConstantSourceNode/StereoPannerNode/WaveShaperNode are all real
 // react-native-audio-api exports, just not globals; DynamicsCompressorNode
 // is our own shim (compressorNode.ts — react-native-audio-api has no
-// compressor node at all, see CLAUDE.md). `AudioContext` itself is
-// deliberately NOT polyfilled here — superdough's own
-// getAudioContext()/setAudioContext() (audioContext.mjs) only fall back to
-// `new AudioContext()` if nothing was injected first, and strudelSetup.ts
-// always calls `setAudioContext(ourContext)` before anything else runs, so
-// that fallback path should never actually execute.
+// compressor node at all, see CLAUDE.md).
 setGlobalIfMissing('GainNode', GainNode);
 setGlobalIfMissing('ConstantSourceNode', ConstantSourceNode);
 setGlobalIfMissing('StereoPannerNode', StereoPannerNode);
@@ -130,6 +126,28 @@ setGlobalIfMissing('DynamicsCompressorNode', DynamicsCompressorNode);
 // this fixes all three regardless of whether those specific guards ever
 // pass.
 setGlobalIfMissing('BaseAudioContext', BaseAudioContext);
+
+// DEVICE-CONFIRMED-WORKING SESSION FOUND THIS GAP (2026-09-24), NOT YET
+// DEVICE-TESTED: `superdough/reverb.mjs` gates its ENTIRE effect (both
+// `adjustLength` and `createReverb`, i.e. all of `.room()`) behind
+// `if (typeof AudioContext !== 'undefined')` — a plain feature-detection
+// guard, unrelated to the two lazy fallback-constructors below. An earlier
+// version of this file deliberately left `AudioContext` unpolyfilled,
+// reasoning that those fallbacks (superdough's own `getAudioContext()`,
+// and `reverbGen.generateReverb()`'s own `e.audioContext || new
+// AudioContext()`) should never fire since strudelSetup.ts always injects
+// our real context first — true, but that reasoning was about a DIFFERENT
+// code path than this one, and had the unintended side effect of silently
+// disabling reverb entirely (no error at all, the whole block just never
+// runs). Swept the full reachable bundle
+// (`grep -noE '\btypeof AudioContext\b|AudioContext\.prototype\.|new
+// AudioContext\(' node_modules/superdough/dist/index.mjs`, the actual
+// bundle Metro resolves, not the loose source files) and confirmed exactly
+// 3 bare `AudioContext` references total: the two fallback-constructors
+// (unaffected by this change, since they only fire if nothing was
+// injected, which still shouldn't happen) and this one guard — so
+// polyfilling it only unlocks reverb, nothing else is gated on it.
+setGlobalIfMissing('AudioContext', AudioContext);
 
 // Minimal no-op DOM stub — not a real document, just enough surface area
 // to stop code that assumes "window exists => document exists" (true in
