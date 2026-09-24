@@ -44,6 +44,27 @@ app exercises them for contrast against the shim-built ones.
       fixed a real crash + a real silent-failure bug along the way — see
       CLAUDE.md's "real-time worklets" section before touching this one or
       porting a new stateful processor; the lessons there apply generally.
+- [x] **Feedback Delay** (`feedbackDelay.ts`'s `FeedbackDelayNode`) —
+      confirmed working, full decaying repeat train, matching `web-demo`'s
+      real Web Audio reference closely enough to be indistinguishable by
+      ear (same params: `wet=1.0, delay=0.22s, feedback=0.45`). Two real
+      bugs found and fixed along the way, both documented in CLAUDE.md:
+      (1) the original design used a native `DelayNode`+`GainNode` graph
+      cycle, which `react-native-audio-api` silently rejects — see "The
+      native graph rejects cycles"; rewritten as a from-scratch real-time
+      delay line with its own circular buffer instead. (2) Even after
+      that, it stayed silent/single-tap — turned out
+      `react-native-audio-api` stops invoking a node's callback shortly
+      after its upstream source stops, with no tail-time/keep-alive
+      mechanism, so any caller using this node (or any effect with a
+      decay tail) must keep an upstream source scheduled for as long as
+      the tail needs to ring out — see "No tail-time". **The plain native
+      "Delay + Feedback" demo stays single-tap-only on mobile
+      permanently** — that's the library's own graph-cycle limitation,
+      not fixable from here, and not what real delay usage should route
+      through; `FeedbackDelayNode` is the one meant to actually be used
+      (and is designed to transparently override superdough's own broken
+      version via `installFeedbackDelay()` once that's wired up).
 
 ## Shim-built: implemented, parity-tested against superdough's real source, NOT yet device-tested
 
@@ -96,33 +117,6 @@ correctly on-device for each one — that's what this checklist is for.
       `getWorklet()`). Confirm it doesn't crash *and* that it audibly
       reduces gain on a loud signal (the Jest test only proves the math;
       real-time behavior on real hardware is untested).
-- [ ] **Feedback Delay** (`feedbackDelay.ts`'s `FeedbackDelayNode`) —
-      **rewritten (2026-09-23), the original design was confirmed broken.**
-      It was originally the DelayNode-subclass + graph-cycle trick, matching
-      superdough's real `feedbackdelay.mjs` — "should be easy" per the
-      original plan. On-device testing found it produced no repeats at all
-      (single tap only). Root cause, confirmed by reading
-      `node_modules/react-native-audio-api/common/cpp/.../graph/
-      HostGraph.hpp`: `addEdge()` rejects **any** graph cycle outright, with
-      no special case for one broken by a `DelayNode` (which is what makes
-      cyclic graphs spec-legal in real Web Audio). Worse,
-      `AudioNodeHostObject.cpp`'s `connect()` JSI binding discards the
-      error — `.connect()` "succeeds" from JS with no exception, the edge
-      is just silently never added. This is a real, confirmed native
-      library limitation, not something fixable from this side — see
-      CLAUDE.md for the full finding. `FeedbackDelayNode` now wraps
-      `feedbackDelayProcessor.ts`, a from-scratch real-time delay line
-      (own circular buffer, feedback mixed in software) with no graph
-      cycle at all — same pattern as every other stateful processor here.
-      Parity-tested via impulse response (no upstream to compare against,
-      since this isn't a port). **Still needs on-device confirmation** —
-      the rewrite hasn't been built/run on hardware yet, only the original
-      broken version was. The plain native "Delay + Feedback" demo (uses
-      raw `DelayNode`+`GainNode` directly, no shim) still hits the same
-      graph-cycle limitation and is expected to stay single-tap-only on
-      mobile — that's demonstrating the library's own behavior, not
-      something this project can fix.
-
 ## Explicitly not ported this pass — real blockers, not oversights
 
 - **`wavetable-oscillator-processor`** — needs actual wavetable sample

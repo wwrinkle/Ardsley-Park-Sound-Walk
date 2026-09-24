@@ -296,6 +296,24 @@ same treatment — a worklet re-expression, not a direct port — before it'll
 actually work on-device, even though the unmodified source would run
 without any JS-visible error at all.
 
+**Call this out clearly, since it's easy to assume "native" means
+"correct":** the plain native `DelayNode`+`GainNode` graph-cycle approach
+— what `App.tsx`'s "Delay + Feedback" demo exists to demonstrate, and what
+superdough's own real `feedbackdelay.mjs` does — is **permanently** broken
+for repeats on `react-native-audio-api`, not broken-for-now or
+demo-specific. It is not a fallback or an alternative implementation
+choice on mobile; it's a dead end there. `src/audio/worklets/
+feedbackDelay.ts`'s `FeedbackDelayNode` (the worklet-based rewrite) is the
+one actually meant to be used going forward, and per the install-order
+note below, it's designed to **overwrite** superdough's own broken version
+at `BaseAudioContext.prototype.createFeedbackDelay` once
+`installFeedbackDelay()` runs — so superdough's own unmodified delay code
+will transparently end up calling our version instead of its own, not
+the other way around. Keep the native demo around for contrast/education
+(and because `web-demo`'s identically-shaped version is the correct,
+working reference on that platform), but never treat it as something to
+wire real delay usage through on mobile.
+
 ## No tail-time: a node's downstream chain stops being scheduled once its upstream source stops
 
 **A second, independent finding from the same feedback-delay investigation,
@@ -343,10 +361,19 @@ The demo's click oscillator is already inaudible after its envelope's
 0.15s decay — extending `osc.stop()` to run for the full demo duration
 costs nothing audibly, it just keeps the engine's scheduler from
 considering the subgraph "finished." Both `App.tsx` demos that route
-through a delay (`delay-echo`, `feedback-delay`) now do this. **Not yet
-re-confirmed on-device as of this writing** — the fix is applied but the
-next build needs to actually prove echoes now ring out over multiple
-repeats, not just stop crashing/erroring.
+through a delay (`delay-echo`, `feedback-delay`) now do this.
+
+**CONFIRMED FIXED, on-device (2026-09-24).** With the oscillator kept
+scheduled, `feedback-delay` now produces a full decaying repeat train,
+matching `web-demo`'s real Web Audio reference (same params: `wet=1.0,
+delay=0.22s, feedback=0.45`) closely enough to be indistinguishable by
+ear. The earlier "coarser"-sounding report during debugging was just
+`feedback-delay`'s params being temporarily cranked (`feedback=0.75,
+delay=0.25s`) for an unmissable test signal, not a real quality
+difference — once both demos use the same numbers, they sound the same.
+The temporary `[FBDELAY]` console/SharedValue diagnostics have been
+removed from `feedbackDelay.ts`/`App.tsx` now that the cause is known;
+this section stays as the permanent record of the finding.
 
 This is a real, load-bearing react-native-audio-api limitation, not
 something fixable from application code beyond the workaround above — the
@@ -370,7 +397,7 @@ picking up testing or further porting.**
 - `src/audio/worklets/liveCrush.ts` — the original reference real-time worklet implementation. **Confirmed working through a real screen-lock test on-device.**
 - `src/audio/worklets/webAudioShim.ts` — the `AudioWorkletNode`-shaped shim, matching superdough's `getWorklet()` contract exactly. Now supports both effect-style (`WorkletProcessingNode`) and source-style (`WorkletSourceNode`, auto-`.start()`ed) processors via a `kind` field per module, `.port.postMessage` via a SharedValue-backed mailbox, and `processorOptions` reaching `createState()`. The constructor returns the real constructed node (not `this`) with a `Symbol.hasInstance` override so `instanceof AudioWorkletNode` still works — see the file's header comment for why. Registry: `crush-processor`, `ladder-processor` (**both confirmed working on-device**, audibly, crash-free), plus `coarse-processor`, `shape-processor`, `distort-processor`, `lfo-processor`, `envelope-processor`, `transient-processor`, `pulse-oscillator`, `supersaw-oscillator` (all built + parity-tested, **not yet device-tested** — see checklist). **Read the section above before touching this.**
 - `src/audio/worklets/compressorNode.ts` (`DynamicsCompressorNode`) — built, not device-tested yet.
-- `src/audio/worklets/feedbackDelay.ts` (`FeedbackDelayNode`) + `src/audio/worklets/processors/feedbackDelayProcessor.ts` — **rewritten 2026-09-23**. The original DelayNode-subclass + graph-cycle version was device-tested and found silently non-functional (no repeats at all) — see "The native graph rejects cycles" section above for why. Now a from-scratch real-time delay line (own circular buffer, no graph cycle). Not yet device-tested itself.
+- `src/audio/worklets/feedbackDelay.ts` (`FeedbackDelayNode`) + `src/audio/worklets/processors/feedbackDelayProcessor.ts` — **rewritten 2026-09-23, confirmed working on-device 2026-09-24.** The original DelayNode-subclass + graph-cycle version was device-tested and found silently non-functional (no repeats at all) — see "The native graph rejects cycles" section above for why. Now a from-scratch real-time delay line (own circular buffer, no graph cycle), plus needed the "No tail-time" fix (keep an upstream source scheduled for the tail) — see that section. Produces a full decaying repeat train matching the real Web Audio reference.
 - Jest configured (`jest.config.js`, extends `jest-expo`'s preset with an added `.mjs` transform — the preset only handles `.ts`/`.tsx` by default, which broke importing superdough's real `.mjs` source for parity tests; `jest.setup.js` fakes `AudioWorkletProcessor`/`registerProcessor`/`sampleRate`/`currentTime` as globals). Every processor except the compressor and feedback-delay (no upstream to compare against for either — compressor's test checks the per-block port matches the whole-buffer `dsp/compressor.ts` version it was re-expressed from, feedback-delay's test verifies its impulse response) has a parity test against superdough's actual unmodified processor class. `npm test` runs all of them (12 suites, 43 tests as of this handoff).
 - `App.tsx` — a Web Audio API demo harness (not the real app, still deferred), one button per node/processor built so far (16 playable + 4 disabled placeholders for unported processors, see `src/audio/README.md`), labeled native (`react-native-audio-api`'s own) vs. built here (this shim). `web-demo/` mirrors the same 20 entries.
 - `web-demo/` — a separate, local-only (not deployed) Vite + TS web app mirroring `App.tsx`'s demo list exactly, using the *real* browser Web Audio API — for worklet-based effects, superdough's actual processor classes copied verbatim into `web-demo/public/worklets/superdough-processors.js` and loaded as genuine `AudioWorkletProcessor`s. Lets you A/B listen to the shim's output against the real reference implementation. `cd web-demo && npm install && npm run dev`.

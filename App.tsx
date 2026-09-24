@@ -16,20 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
 import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
-import {
-  FeedbackDelayNode,
-  feedbackDelayDebugCallCount,
-  feedbackDelayDebugErrorCount,
-  feedbackDelayDebugLastOutputSample,
-  feedbackDelayDebugDelaySamples,
-  feedbackDelayDebugBlockOutputPeak,
-  feedbackDelayDebugBlockInputPeak,
-  feedbackDelayDebugInputChannels,
-  feedbackDelayDebugWriteIndex,
-  feedbackDelayDebugParamWet,
-  feedbackDelayDebugParamFeedback,
-  feedbackDelayDebugParamDelayTime,
-} from './src/audio/worklets/feedbackDelay';
+import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 
 type Source = 'native' | 'shim' | 'planned';
 
@@ -459,33 +446,32 @@ const demos: Demo[] = [
     label: 'Feedback Delay',
     source: 'shim',
     description:
-      'Short blip with real repeating echoes — its own real-time delay line (circular buffer), not a native graph cycle, since react-native-audio-api rejects those (see the "Delay + Feedback" demo above). TEMPORARILY cranked (wet=1.0, feedback=0.75, delay=0.25s) to make repeats unmistakable while debugging — see CLAUDE.md.',
-    durationMs: 3500,
+      'Short blip with real repeating echoes — its own real-time delay line (circular buffer), not a native graph cycle, since react-native-audio-api rejects those (see the "Delay + Feedback" demo above). Confirmed working on-device: full decaying repeat train, matching the real Web Audio reference in web-demo. Same params as "Delay + Feedback" for a direct A/B.',
+    durationMs: 2200,
     play: (context) => {
       const osc = context.createOscillator();
       osc.type = 'square';
-      osc.frequency.value = 494;
+      osc.frequency.value = 440;
 
       const envelope = context.createGain();
       envelope.gain.setValueAtTime(0.3, context.currentTime);
       envelope.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.15);
 
-      const feedbackDelay = new FeedbackDelayNode(context, 1.0, 0.25, 0.75);
+      const feedbackDelay = new FeedbackDelayNode(context, 1.0, 0.22, 0.45);
 
       osc.connect(envelope);
       envelope.connect(context.destination); // dry
-      envelope.connect(feedbackDelay); // wet, via the overridden .connect() tap
+      envelope.connect(feedbackDelay); // wet
       feedbackDelay.connect(context.destination);
 
       osc.start();
       // NOT stopped early on purpose — see the 'delay-echo' demo above and
-      // CLAUDE.md: react-native-audio-api stops scheduling a node's
-      // downstream chain shortly after its upstream source stops, with no
-      // tail-time/keep-alive mechanism. This is very likely THE root cause
-      // of the feedback-delay silent-echo bug, not the delay-line math —
-      // debug logs show calls/writeIndex freezing at exactly the same
-      // sample count every run, matching osc.stop() timing almost exactly.
-      osc.stop(context.currentTime + 3.3);
+      // CLAUDE.md's "No tail-time" section: react-native-audio-api stops
+      // invoking a node's callback shortly after its upstream source
+      // stops, with no tail-time/keep-alive mechanism, so the oscillator
+      // has to stay scheduled for the whole tail even though it's already
+      // inaudible after the envelope's 0.15s decay.
+      osc.stop(context.currentTime + 2);
     },
   },
   {
@@ -528,7 +514,6 @@ const demos: Demo[] = [
 
 export default function App() {
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [debugText, setDebugText] = useState<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
 
   const run = (demo: Demo) => {
@@ -538,65 +523,18 @@ export default function App() {
 
     const context = new AudioContext();
     contextRef.current = context;
-
-    // TEMPORARY diagnostic for the feedback-delay silent-echo bug — see
-    // feedbackDelay.ts. Polls the worklet's own SharedValue state on a
-    // regular JS-thread interval (NOT inside the worklet itself — console
-    // may not even exist in that isolated runtime, and this polling
-    // pattern is already proven to cross the boundary reliably) and
-    // console.logs a structured line, readable live over USB via
-    // `pymobiledevice3 syslog live --process-name SoundWalk`. Also mirrors
-    // to the on-screen banner as a fallback. Remove once resolved.
-    let debugInterval: ReturnType<typeof setInterval> | null = null;
-    if (demo.id === 'feedback-delay') {
-      feedbackDelayDebugCallCount.value = 0;
-      feedbackDelayDebugErrorCount.value = 0;
-      feedbackDelayDebugLastOutputSample.value = -999;
-      feedbackDelayDebugDelaySamples.value = -1;
-      feedbackDelayDebugBlockOutputPeak.value = -1;
-      feedbackDelayDebugBlockInputPeak.value = -1;
-      feedbackDelayDebugInputChannels.value = -1;
-      feedbackDelayDebugWriteIndex.value = -1;
-      feedbackDelayDebugParamWet.value = -999;
-      feedbackDelayDebugParamFeedback.value = -999;
-      feedbackDelayDebugParamDelayTime.value = -999;
-      const startedAt = Date.now();
-      setDebugText('see console: [FBDELAY] lines');
-      console.log('[FBDELAY] === feedback-delay demo started ===');
-      debugInterval = setInterval(() => {
-        const line =
-          `[FBDELAY] t=${((Date.now() - startedAt) / 1000).toFixed(2)}s ` +
-          `calls=${feedbackDelayDebugCallCount.value} errors=${feedbackDelayDebugErrorCount.value} ` +
-          `inCh=${feedbackDelayDebugInputChannels.value} inPeak=${feedbackDelayDebugBlockInputPeak.value.toFixed(4)} ` +
-          `outPeak=${feedbackDelayDebugBlockOutputPeak.value.toFixed(4)} lastOut=${feedbackDelayDebugLastOutputSample.value.toFixed(4)} ` +
-          `writeIndex=${feedbackDelayDebugWriteIndex.value} delaySamples=${feedbackDelayDebugDelaySamples.value} ` +
-          `wet=${feedbackDelayDebugParamWet.value.toFixed(4)} feedback=${feedbackDelayDebugParamFeedback.value.toFixed(4)} delayTime=${feedbackDelayDebugParamDelayTime.value.toFixed(4)}`;
-        console.log(line);
-        setDebugText(line);
-      }, 100);
-    }
-
     demo.play(context);
 
     setPlayingId(demo.id);
     setTimeout(() => {
       context.close();
       setPlayingId((current) => (current === demo.id ? null : current));
-      if (debugInterval) {
-        clearInterval(debugInterval);
-        console.log('[FBDELAY] === feedback-delay demo ended ===');
-      }
     }, demo.durationMs);
   };
 
   return (
     <View style={styles.container}>
       <StatusBar style="auto" />
-      {debugText && (
-        <View style={styles.debugBanner}>
-          <Text style={styles.debugText}>{debugText}</Text>
-        </View>
-      )}
       <FlatList
         contentContainerStyle={styles.list}
         data={demos}
@@ -642,16 +580,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     paddingTop: 60,
-  },
-  debugBanner: {
-    backgroundColor: '#111',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-  },
-  debugText: {
-    color: '#0f0',
-    fontFamily: 'Courier',
-    fontSize: 13,
   },
   list: {
     paddingHorizontal: 16,
