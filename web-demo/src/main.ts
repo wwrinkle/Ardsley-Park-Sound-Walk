@@ -7,6 +7,8 @@
 // classes, not a reimplementation. See CLAUDE.md and src/audio/README.md
 // (in the parent project) for what this is validating.
 
+import { createTestWavArrayBuffer } from './testWav';
+
 interface Demo {
   id: string;
   label: string;
@@ -133,6 +135,30 @@ const demos: Demo[] = [
       gain.connect(context.destination);
       osc.start();
       osc.stop(context.currentTime + 2);
+    },
+  },
+  {
+    id: 'sample-playback',
+    label: 'Sample Playback',
+    description:
+      'A synthesized "sample" WAV, decoded and played via context.decodeAudioData() + AudioBufferSourceNode at 1.4x playbackRate — the real pathway superdough uses for drum/instrument samples.',
+    durationMs: 1200,
+    play: (context) => {
+      void (async () => {
+        const wavBytes = createTestWavArrayBuffer(context.sampleRate);
+        const buffer = await context.decodeAudioData(wavBytes);
+
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = 1.4;
+
+        const gain = context.createGain();
+        gain.gain.value = 0.5;
+
+        source.connect(gain);
+        gain.connect(context.destination);
+        source.start();
+      })();
     },
   },
   {

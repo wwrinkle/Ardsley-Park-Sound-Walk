@@ -40,6 +40,21 @@ app exercises them for contrast against the shim-built ones.
       single phone speaker a left→right pan is heard as a volume
       fade, which is the expected/correct result of one channel
       attenuating, not a separate bug)
+- [ ] **Sample Playback** (`context.decodeAudioData()` + `createBufferSource()`)
+      — brand new, never exercised anywhere in this project before. Tests
+      the real pathway superdough uses for every drum/instrument sample
+      (`sampler.mjs`: `fetch(url)` → `ArrayBuffer` → `ac.decodeAudioData()`
+      → `ac.createBufferSource()` → `.buffer =` / `.playbackRate.value =`
+      → `.start()`) — all of which read as fully spec-shaped in
+      `react-native-audio-api`'s source (`AudioBufferSourceNode.ts`,
+      `AudioBufferBaseSourceNode.ts`, `AudioDecoder.ts`), but none of it
+      had ever actually been run. The demo decodes a small WAV
+      synthesized in pure JS (`src/audio/testWav.ts` — no bundled asset,
+      no network fetch, isolates the native decoder itself) and plays it
+      at `playbackRate = 1.4` to confirm that control works too. If this
+      works, real sample-based patterns (the majority of typical Strudel
+      usage) may need little to no shim work at all — this is the most
+      important open question in the whole checklist right now.
 
 ## Shim-built: confirmed working on-device
 

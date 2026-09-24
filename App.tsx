@@ -17,6 +17,7 @@ import { AudioContext } from 'react-native-audio-api';
 import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
+import { createTestWavArrayBuffer } from './src/audio/testWav';
 
 type Source = 'native' | 'shim' | 'planned';
 
@@ -141,6 +142,31 @@ const demos: Demo[] = [
       gain.connect(context.destination);
       osc.start();
       osc.stop(context.currentTime + 2);
+    },
+  },
+  {
+    id: 'sample-playback',
+    label: 'Sample Playback',
+    source: 'native',
+    description:
+      'A synthesized "sample" WAV, decoded and played via context.decodeAudioData() + AudioBufferSourceNode at 1.4x playbackRate — the real pathway superdough uses for drum/instrument samples (fetch → ArrayBuffer → decodeAudioData), not tested anywhere in this project until now.',
+    durationMs: 1200,
+    play: (context) => {
+      void (async () => {
+        const wavBytes = createTestWavArrayBuffer(context.sampleRate);
+        const buffer = await context.decodeAudioData(wavBytes);
+
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = 1.4;
+
+        const gain = context.createGain();
+        gain.gain.value = 0.5;
+
+        source.connect(gain);
+        gain.connect(context.destination);
+        source.start();
+      })();
     },
   },
   {
