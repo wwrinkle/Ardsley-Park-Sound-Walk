@@ -19,6 +19,27 @@
 // (crush/ladder/etc.). Registered as its own dedicated node
 // (feedbackDelayNode.ts), matching compressorProcessor.ts's approach for
 // the same reason: not something superdough constructs via getWorklet().
+//
+// Buffers are pre-allocated in createState() (JS thread, setup time), NOT
+// lazily inside process() the way an earlier version of this file did.
+// That earlier version device-tested as silent (only the dry signal
+// audible, no wet tap at all) despite passing Jest parity tests — this is
+// the only processor in this directory that ever called `new
+// Float32Array(...)` from inside a 'worklet'-tagged function; every other
+// processor only reads/writes typed arrays handed in from outside, or
+// grows plain-object arrays via .push() (ladder). Root cause not fully
+// confirmed (no console/crash-log signal from this call path either — see
+// CLAUDE.md's "uncaught exception" section), but constructing a new typed
+// array from inside the worklet runtime is the one thing this file did
+// that nothing else here had ever exercised, so it's the leading
+// suspect. Pre-allocating up front avoids the question entirely. If a
+// future processor needs to allocate per-channel buffers and the channel
+// count truly isn't knowable until process() sees real input, that's a
+// case worth device-testing in isolation before trusting it.
+//
+// Channel count also isn't known until the first process() call, so
+// maxChannels here is a fixed, generous guess (2 — nothing in this
+// project uses more than stereo) rather than something discovered lazily.
 
 import type { WorkletProcessorModule } from '../types';
 
@@ -27,6 +48,8 @@ interface FeedbackDelayState {
   writeIndex: number;
   maxDelaySamples: number;
 }
+
+const MAX_CHANNELS = 2;
 
 export const feedbackDelayProcessor: WorkletProcessorModule<FeedbackDelayState> = {
   kind: 'effect',
@@ -41,8 +64,12 @@ export const feedbackDelayProcessor: WorkletProcessorModule<FeedbackDelayState> 
   createState: (sampleRate, processorOptions) => {
     const maxDelaySeconds = (processorOptions?.maxDelayTime as number | undefined) ?? 2;
     const maxDelaySamples = Math.max(2, Math.ceil(maxDelaySeconds * sampleRate));
+    const buffers: Float32Array[] = [];
+    for (let ch = 0; ch < MAX_CHANNELS; ch++) {
+      buffers.push(new Float32Array(maxDelaySamples));
+    }
     return {
-      buffers: [],
+      buffers,
       writeIndex: 0,
       maxDelaySamples,
     };
@@ -51,14 +78,8 @@ export const feedbackDelayProcessor: WorkletProcessorModule<FeedbackDelayState> 
   process: (state, input, output, params, framesToProcess, sampleRate) => {
     'worklet';
 
-    const channelCount = output.length;
+    const channelCount = Math.min(output.length, state.buffers.length);
     const maxDelaySamples = state.maxDelaySamples;
-
-    for (let ch = 0; ch < channelCount; ch++) {
-      if (state.buffers[ch] === undefined) {
-        state.buffers[ch] = new Float32Array(maxDelaySamples);
-      }
-    }
 
     let delaySamples = Math.floor(params.delayTime * sampleRate);
     if (delaySamples < 1) delaySamples = 1;
@@ -86,5 +107,12 @@ export const feedbackDelayProcessor: WorkletProcessorModule<FeedbackDelayState> 
     }
 
     state.writeIndex = writeIndex;
+
+    // Beyond MAX_CHANNELS (shouldn't happen in practice — nothing here
+    // exceeds stereo) there's no delay buffer to read from; leave silence
+    // rather than reading past state.buffers.
+    for (let ch = channelCount; ch < output.length; ch++) {
+      output[ch].fill(0);
+    }
   },
 };
