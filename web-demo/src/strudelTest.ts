@@ -8,10 +8,10 @@
 // Minimal wiring taken directly from @strudel/webaudio's own README
 // example, not guessed at.
 
-import { repl, note } from '@strudel/core';
+import { repl, note, s as sound } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { initAudioOnFirstClick, getAudioContext, webaudioOutput } from '@strudel/webaudio';
-import { registerSynthSounds } from 'superdough';
+import { registerSynthSounds, samples } from 'superdough';
 
 miniAllStrings();
 // Without this, .s("sawtooth") (and every other basic waveform name) throws
@@ -21,7 +21,33 @@ miniAllStrings();
 // didn't include it, since the README skips this step too.
 registerSynthSounds();
 
-let started = false;
+interface StrudelScheduler {
+  setPattern: (pattern: unknown) => void;
+  start: () => void;
+  stop: () => void;
+}
+
+// One shared scheduler across both demo buttons — see strudelSetup.ts's
+// matching comment for why (real Strudel usage is one engine with a
+// switchable pattern, not one engine per pattern).
+let scheduler: StrudelScheduler | null = null;
+let activeDemo: 'synth' | 'sample' | null = null;
+let sampleBankLoaded = false;
+
+function ensureScheduler(): StrudelScheduler {
+  initAudioOnFirstClick();
+  const ctx = getAudioContext();
+
+  if (!scheduler) {
+    const { scheduler: s } = repl({
+      defaultOutput: webaudioOutput,
+      getTime: () => ctx.currentTime,
+    });
+    scheduler = s as StrudelScheduler;
+  }
+
+  return scheduler;
+}
 
 export function setupStrudelTest(): void {
   const button = document.createElement('button');
@@ -36,36 +62,76 @@ export function setupStrudelTest(): void {
 
   button.addEventListener('click', () => {
     void (async () => {
-      initAudioOnFirstClick();
-      const ctx = getAudioContext();
+      const s = ensureScheduler();
 
-      if (!started) {
-        started = true;
-        const { scheduler } = repl({
-          defaultOutput: webaudioOutput,
-          getTime: () => ctx.currentTime,
-        });
-
-        (window as unknown as { __strudelScheduler: unknown }).__strudelScheduler = scheduler;
-
-        const pattern = (
-          note('c3 eb3 g3 c4') as {
-            s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
-          }
-        )
-          .s('sawtooth')
-          .cutoff(800)
-          .room(0.6);
-
-        (scheduler as { setPattern: (p: unknown) => void }).setPattern(pattern);
-        (scheduler as { start: () => void }).start();
-        button.classList.add('playing');
-      } else {
-        const scheduler = (window as unknown as { __strudelScheduler: { stop: () => void } }).__strudelScheduler;
-        scheduler.stop();
-        started = false;
+      if (activeDemo === 'synth') {
+        s.stop();
+        activeDemo = null;
         button.classList.remove('playing');
+        return;
       }
+
+      const pattern = (
+        note('c3 eb3 g3 c4') as {
+          s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
+        }
+      )
+        .s('sawtooth')
+        .cutoff(800)
+        .room(0.6);
+
+      s.setPattern(pattern);
+      s.start();
+      activeDemo = 'synth';
+      button.classList.add('playing');
+    })();
+  });
+
+  const container = document.getElementById('demos')!;
+  container.appendChild(button);
+}
+
+export function setupStrudelSampleTest(): void {
+  const button = document.createElement('button');
+  button.className = 'card';
+  button.innerHTML = `
+    <div class="card-header">
+      <span class="card-label">Real Strudel Sample Pattern</span>
+      <span class="badge">strudel</span>
+    </div>
+    <div class="card-description">s("bd sd") — real @strudel/core + superdough sample loading (the same 6-manifest default sample set strudel.cc itself loads). Click again to stop.</div>
+  `;
+
+  button.addEventListener('click', () => {
+    void (async () => {
+      const s = ensureScheduler();
+
+      if (activeDemo === 'sample') {
+        s.stop();
+        activeDemo = null;
+        button.classList.remove('playing');
+        return;
+      }
+
+      if (!sampleBankLoaded) {
+        // The REAL default sample set strudel.cc itself loads — see
+        // strudelSetup.ts's matching comment for the full trace (wrong
+        // bank + wrong sample name were both bugs in the earlier version
+        // of this demo).
+        const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
+        await Promise.all(
+          ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json'].map(
+            (manifest) => samples(`${doughSamplesBase}${manifest}`)
+          )
+        );
+        sampleBankLoaded = true;
+      }
+
+      const pattern = sound('bd sd') as unknown;
+      s.setPattern(pattern);
+      s.start();
+      activeDemo = 'sample';
+      button.classList.add('playing');
     })();
   });
 

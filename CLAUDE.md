@@ -976,6 +976,85 @@ clearly active, not shelved.** Worth just re-testing `.room()` again in a
 week or two rather than treating this as indefinitely blocked — don't let
 it get lost in the shuffle of everything else in this file.
 
+## Real sample-based patterns (`s("bd sd")` etc.) — first attempt (2026-09-24)
+
+Added a second demo button (`toggleStrudelSamplePattern()` in
+`strudelSetup.ts`, mirrored in `web-demo/src/strudelTest.ts`) exercising
+superdough's *sample* trigger path (`sampler.mjs`) rather than the synth
+path the first proof-of-life button uses — flagged earlier in this file
+as the biggest untested gap, since real-world Strudel usage skews
+sample-based. Refactored both files to share one lazy-initialized
+scheduler/`AudioContext` across both demo buttons (`ensureSchedulerReady()`
+/ `ensureScheduler()`), tracking which pattern is active via a single
+`activeDemo` variable instead of one boolean per button — real Strudel
+usage is one engine with a switchable pattern, not one engine per pattern,
+and standing up a second `AudioContext` + a second `repl()` per demo
+button would double the audio engine for no reason.
+
+Swept `sampler.mjs`/`util.mjs` (its only local import) for the same class
+of bare-global bugs found throughout this integration
+(`new SomeCapitalizedName(...)`, `SomeCapitalizedName.prototype.`,
+`typeof SomeCapitalizedName`) before writing any code, to avoid a wasted
+build cycle: clean — only `new Error(...)` (universal) and `new URL(...)`,
+and confirmed `URL` is already a real RN-core global
+(`react-native/Libraries/Core/setUpXHR.js` calls
+`polyfillGlobal('URL', ...)` unconditionally), not something this project
+needs to add. `fetch` is likewise already a standard RN global. No new
+polyfills needed for sample loading at all.
+
+**Confirmed working on web first** (same "isolate our usage from the RN
+shim" methodology that caught the missing `registerSynthSounds()` bug
+earlier) — real network fetch + `decodeAudioData` against a real GitHub-
+hosted sample bank, `s("bd sn")` audible. **But the snare sounded
+noticeably worse than real strudel.cc's own defaults** — investigated and
+found two compounding, genuine bugs in this demo, not a real "sample
+quality is just worse" issue:
+
+1. **Wrong bank.** Only loaded `github:tidalcycles/dirt-samples`
+   (borrowed from a JSDoc `@example` in `sampler.mjs`'s own source,
+   which is a valid usage example but not what strudel.cc itself
+   actually defaults to). Confirmed strudel.cc's real default init
+   (`felixroos/dough-samples`'s own README, which documents exactly
+   this) loads **six** manifests from
+   `https://raw.githubusercontent.com/felixroos/dough-samples/main/`:
+   `tidal-drum-machines.json`, `piano.json`, `Dirt-Samples.json`,
+   `EmuSP12.json`, `vcsl.json`, `mridangam.json`.
+2. **Wrong sample name.** Used `s("bd sn")` — but `sn` and `sd` are
+   genuinely different entries in dirt-samples, confirmed by fetching its
+   `strudel.json` manifest directly: `sn` resolves to
+   `sn/ST0T0S0.wav` (looks like a raw synth-patch preset, not a real
+   drum recording), `sd` resolves to `sd/rytm-00-hard.wav` (an actual
+   Elektron Analog Rytm drum-machine sample). Should have been `sd`
+   (matching `sampler.mjs`'s own JSDoc example pattern, which uses `sd`
+   — this demo just typed `sn` instead, a genuine copy error, not a
+   deliberate choice).
+
+Also confirmed `tidal-drum-machines.json` alone has **no** plain `bd`/
+`sd` keys — fetched it directly, 684 keys total, all machine-prefixed
+(`AkaiLinn_bd`, `AJKPercusyn_sd`, etc., matching the docs' explanation of
+`.bank("RolandTR909")`-style selection). So a plain `s("bd sd")` still
+resolves through `Dirt-Samples.json` regardless of loading
+`tidal-drum-machines.json` too — but loading the full default set matters
+for any future pattern using named drum machines or the other instrument
+categories (piano, EmuSP12, vcsl, mridangam), which is the actual point
+of matching strudel.cc's real defaults rather than an arbitrary single
+bank. Each `samples()` call only fetches a small JSON manifest and
+registers names — actual audio files fetch+decode lazily per-sample on
+first trigger (`sampler.mjs`'s own `loadBuffer`/`loadCache`) — so loading
+all six is cheap, not six times the audio-loading cost.
+
+Fixed in both `strudelSetup.ts` and `web-demo/src/strudelTest.ts`: load
+the real 6-manifest default set, pattern changed to `s("bd sd")`.
+**Re-tested on web after the fix — not yet re-confirmed, and not yet
+tested on-device (mobile) at all for the sample pathway.** Given
+`react-native-audio-api`'s `decodeAudioData` has already been proven to
+work with a plain synthesized WAV (`testWav.ts`) but never yet with a
+*real, network-fetched, third-party* WAV file, and given the reverb
+`ConvolverNode` precedent this session (a correctly-wired code path that
+still hit a native-implementation bug), don't assume the mobile sample
+path is bug-free just because it's the same superdough code that worked
+on web — device-test it before considering this done.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

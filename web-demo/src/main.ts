@@ -8,7 +8,7 @@
 // (in the parent project) for what this is validating.
 
 import { createTestWavArrayBuffer } from './testWav';
-import { setupStrudelTest } from './strudelTest';
+import { setupStrudelTest, setupStrudelSampleTest } from './strudelTest';
 
 interface Demo {
   id: string;
@@ -547,3 +547,4 @@ function render(): void {
 
 render();
 setupStrudelTest();
+setupStrudelSampleTest();

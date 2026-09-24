@@ -46,10 +46,10 @@ import './rnGlobalPolyfills';
 import { AudioContext } from 'react-native-audio-api';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
-import { repl, note } from '@strudel/core';
+import { repl, note, s as sound } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { webaudioOutput } from '@strudel/webaudio';
-import { registerSynthSounds, setAudioContext, initAudio } from 'superdough';
+import { registerSynthSounds, setAudioContext, initAudio, samples } from 'superdough';
 
 interface StrudelScheduler {
   setPattern: (pattern: unknown) => void;
@@ -57,55 +57,120 @@ interface StrudelScheduler {
   stop: () => void;
 }
 
+// One shared scheduler/AudioContext for every demo button in this file —
+// real Strudel usage is one engine with a switchable pattern, not one
+// engine per pattern, and standing up a second AudioContext + a second
+// repl() just to demo a second pattern would double the audio engine load
+// for no reason. `activeDemo` tracks which demo's pattern is the one
+// currently playing (or null if stopped), since `started` alone can't
+// distinguish "the synth demo is playing" from "the sample demo is
+// playing" once there's more than one.
 let scheduler: StrudelScheduler | null = null;
-let started = false;
+let context: AudioContext | null = null;
+let activeDemo: 'synth' | 'sample' | null = null;
+let sampleBankLoaded = false;
+
+async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; context: AudioContext }> {
+  if (scheduler && context) {
+    return { scheduler, context };
+  }
+
+  const ctx = new AudioContext();
+  context = ctx;
+
+  installWebAudioShim(ctx);
+  // Per CLAUDE.md's install-order note: must run after superdough's own
+  // modules have evaluated. Already true here — this is the first
+  // statement in this module's own body, after every import above has
+  // already resolved — so this patch wins over superdough's own broken
+  // feedbackdelay.mjs version, not the other way around.
+  installFeedbackDelay();
+
+  setAudioContext(ctx);
+  miniAllStrings();
+  registerSynthSounds();
+
+  await initAudio({ disableWorklets: false });
+
+  const { scheduler: s } = repl({
+    defaultOutput: webaudioOutput,
+    getTime: () => ctx.currentTime,
+  }) as { scheduler: StrudelScheduler };
+  scheduler = s;
+
+  return { scheduler: s, context: ctx };
+}
 
 export async function toggleStrudelProofOfLife(): Promise<boolean> {
-  if (!scheduler) {
-    const context = new AudioContext();
+  const { scheduler: s } = await ensureSchedulerReady();
 
-    installWebAudioShim(context);
-    // Per CLAUDE.md's install-order note: must run after superdough's own
-    // modules have evaluated. Already true here — this is the first
-    // statement in this module's own body, after every import above has
-    // already resolved — so this patch wins over superdough's own broken
-    // feedbackdelay.mjs version, not the other way around.
-    installFeedbackDelay();
-
-    setAudioContext(context);
-    miniAllStrings();
-    registerSynthSounds();
-
-    await initAudio({ disableWorklets: false });
-
-    const { scheduler: s } = repl({
-      defaultOutput: webaudioOutput,
-      getTime: () => context.currentTime,
-    }) as { scheduler: StrudelScheduler };
-    scheduler = s;
+  if (activeDemo === 'synth') {
+    s.stop();
+    activeDemo = null;
+    return false;
   }
 
-  if (!started) {
-    // .room(0.6) — currently a known no-op on mobile (react-native-audio-
-    // api's ConvolverNode has open upstream bugs; the AudioContext
-    // polyfill this needed is correct, reverb itself isn't). Left in so
-    // it's trivial to re-check once upstream ships a fix — see
-    // rnGlobalPolyfills.ts and CLAUDE.md.
-    const pattern = (
-      note('c3 eb3 g3 c4') as {
-        s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
-      }
-    )
-      .s('sawtooth')
-      .cutoff(800)
-      .room(0.6);
-    scheduler.setPattern(pattern);
-    scheduler.start();
-    started = true;
-  } else {
-    scheduler.stop();
-    started = false;
+  // .room(0.6) — currently a known no-op on mobile (react-native-audio-
+  // api's ConvolverNode has open upstream bugs; the AudioContext polyfill
+  // this needed is correct, reverb itself isn't). Left in so it's trivial
+  // to re-check once upstream ships a fix — see rnGlobalPolyfills.ts and
+  // CLAUDE.md.
+  const pattern = (
+    note('c3 eb3 g3 c4') as {
+      s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
+    }
+  )
+    .s('sawtooth')
+    .cutoff(800)
+    .room(0.6);
+  s.setPattern(pattern);
+  s.start();
+  activeDemo = 'synth';
+  return true;
+}
+
+export async function toggleStrudelSamplePattern(): Promise<boolean> {
+  const { scheduler: s } = await ensureSchedulerReady();
+
+  if (activeDemo === 'sample') {
+    s.stop();
+    activeDemo = null;
+    return false;
   }
 
-  return started;
+  if (!sampleBankLoaded) {
+    // The REAL default sample set strudel.cc itself loads — confirmed via
+    // felixroos/dough-samples' own README, not guessed. An earlier version
+    // of this demo only loaded `github:tidalcycles/dirt-samples`, which is
+    // NOT what strudel.cc actually defaults to (that's just one of six);
+    // it also used `s("bd sn")`, where "sn" and "sd" are genuinely
+    // different dirt-samples entries — "sn" resolves to a raw synth-patch
+    // preset (`sn/ST0T0S0.wav`), "sd" to an actual Elektron Analog Rytm
+    // drum-machine recording (`sd/rytm-00-hard.wav`) — confirmed by
+    // fetching dirt-samples' own strudel.json manifest directly. Both
+    // bugs compounded into a much worse-sounding snare than real
+    // strudel.cc. `tidal-drum-machines.json` alone has no plain "bd"/"sd"
+    // keys (684 keys, all machine-prefixed like "AkaiLinn_bd" — confirmed
+    // by fetching it), so a plain `s("bd sd")` still resolves through
+    // Dirt-Samples.json regardless, but loading the full default set
+    // matters for anything using named drum machines or other categories
+    // (piano, EmuSP12, vcsl, mridangam). Each `samples()` call here only
+    // fetches a small JSON manifest and registers names — actual audio
+    // files are fetched+decoded lazily on first trigger (sampler.mjs's
+    // own loadBuffer/loadCache) — so loading all six is cheap, not six
+    // times the audio-loading cost.
+    const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
+    await Promise.all(
+      ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json'].map(
+        (manifest) => samples(`${doughSamplesBase}${manifest}`)
+      )
+    );
+    sampleBankLoaded = true;
+  }
+
+  const pattern = sound('bd sd') as unknown;
+  s.setPattern(pattern);
+  s.start();
+  activeDemo = 'sample';
+  return true;
 }

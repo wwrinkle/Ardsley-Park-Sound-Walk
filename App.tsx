@@ -25,7 +25,7 @@ import {
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
-import { toggleStrudelProofOfLife } from './src/audio/strudelSetup';
+import { toggleStrudelProofOfLife, toggleStrudelSamplePattern } from './src/audio/strudelSetup';
 
 type Source = 'native' | 'shim' | 'planned';
 
@@ -588,6 +588,8 @@ export default function App() {
   const contextRef = useRef<AudioContext | null>(null);
   const [strudelPlaying, setStrudelPlaying] = useState(false);
   const [strudelBusy, setStrudelBusy] = useState(false);
+  const [strudelSamplePlaying, setStrudelSamplePlaying] = useState(false);
+  const [strudelSampleBusy, setStrudelSampleBusy] = useState(false);
 
   const onStrudelPress = () => {
     if (strudelBusy) return;
@@ -598,6 +600,17 @@ export default function App() {
         console.log('[STRUDEL] error', err);
       })
       .finally(() => setStrudelBusy(false));
+  };
+
+  const onStrudelSamplePress = () => {
+    if (strudelSampleBusy) return;
+    setStrudelSampleBusy(true);
+    toggleStrudelSamplePattern()
+      .then((isPlaying) => setStrudelSamplePlaying(isPlaying))
+      .catch((err) => {
+        console.log('[STRUDEL-SAMPLE] error', err);
+      })
+      .finally(() => setStrudelSampleBusy(false));
   };
 
   const run = (demo: Demo) => {
@@ -681,21 +694,38 @@ export default function App() {
           </Pressable>
         )}
         ListFooterComponent={
-          <Pressable
-            style={[styles.card, strudelPlaying && styles.cardPlaying]}
-            disabled={strudelBusy}
-            onPress={onStrudelPress}
-          >
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardLabel}>Real Strudel Pattern (proof of life)</Text>
-              <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
-            </View>
-            <Text style={styles.cardDescription}>
-              {strudelBusy
-                ? 'starting…'
-                : 'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800) — real @strudel/core + @strudel/webaudio + superdough, unmodified, running against webAudioShim.ts. Tap again to stop.'}
-            </Text>
-          </Pressable>
+          <View>
+            <Pressable
+              style={[styles.card, strudelPlaying && styles.cardPlaying]}
+              disabled={strudelBusy}
+              onPress={onStrudelPress}
+            >
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>Real Strudel Pattern (proof of life)</Text>
+                <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
+              </View>
+              <Text style={styles.cardDescription}>
+                {strudelBusy
+                  ? 'starting…'
+                  : 'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800).room(0.6) — real @strudel/core + @strudel/webaudio + superdough, unmodified, running against webAudioShim.ts. Tap again to stop.'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.card, strudelSamplePlaying && styles.cardPlaying]}
+              disabled={strudelSampleBusy}
+              onPress={onStrudelSamplePress}
+            >
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>Real Strudel Sample Pattern</Text>
+                <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
+              </View>
+              <Text style={styles.cardDescription}>
+                {strudelSampleBusy
+                  ? 'loading dirt-samples…'
+                  : 's("bd sd") — real @strudel/core + superdough sample loading (the same 6-manifest default sample set strudel.cc itself loads). Tap again to stop.'}
+              </Text>
+            </Pressable>
+          </View>
         }
       />
     </View>
