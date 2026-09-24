@@ -33,6 +33,8 @@ export const feedbackDelayDebugErrorCount: SharedValue<number> = makeMutable(0);
 export const feedbackDelayDebugLastOutputSample: SharedValue<number> = makeMutable(-999);
 export const feedbackDelayDebugDelaySamples: SharedValue<number> = makeMutable(-1);
 export const feedbackDelayDebugPeakAbs: SharedValue<number> = makeMutable(-1);
+export const feedbackDelayDebugInputPeak: SharedValue<number> = makeMutable(-1);
+export const feedbackDelayDebugInputChannels: SharedValue<number> = makeMutable(-1);
 
 export class FeedbackDelayNode extends WorkletProcessingNode {
   readonly delayTime: LiveAudioParam;
@@ -67,12 +69,24 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     const debugLastOutputSample = feedbackDelayDebugLastOutputSample;
     const debugDelaySamples = feedbackDelayDebugDelaySamples;
     const debugPeakAbs = feedbackDelayDebugPeakAbs;
+    const debugInputPeak = feedbackDelayDebugInputPeak;
+    const debugInputChannels = feedbackDelayDebugInputChannels;
     const maxDelaySamplesForDebug = state.maxDelaySamples;
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
 
       debugCallCount.value = debugCallCount.value + 1;
+      debugInputChannels.value = inputData.length;
+
+      let inputPeak = 0;
+      for (let ch = 0; ch < inputData.length; ch++) {
+        for (let n = 0; n < inputData[ch].length; n++) {
+          const abs = Math.abs(inputData[ch][n]);
+          if (abs > inputPeak) inputPeak = abs;
+        }
+      }
+      if (inputPeak > debugInputPeak.value) debugInputPeak.value = inputPeak;
 
       const params: ParamValues = {};
       for (let i = 0; i < paramNames.length; i++) {
