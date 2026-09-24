@@ -111,6 +111,23 @@ class — not a reimplementation compared to itself. That proves the DSP math
 is right. It does **not** prove the real-time worklet plumbing works
 correctly on-device for each one — that's what this checklist is for.
 
+- [ ] **Ladder Filter Envelope** (new demo, exercises `LiveAudioParam`'s
+      new `setValueAtTime`/`exponentialRampToValueAtTime` automation
+      support) — confirmed by reading superdough's real source that
+      `helpers.mjs`'s `getParamADSR` calls these methods directly on
+      worklet params (e.g. the ladder filter's `frequency`); before
+      2026-09-24 `LiveAudioParam` only had a plain `.value`, so any real
+      pattern using a filter-cutoff envelope would have thrown. See
+      CLAUDE.md's "LiveAudioParam needed real automation methods" section
+      for the full finding, including two related gaps found but not
+      fixed this pass (pooling can't find named-property params via
+      `instanceof AudioParam`; `WeakRef` support in Hermes unverified).
+      Covered by Jest tests (`src/audio/worklets/__tests__/
+      liveAudioParam.test.ts`) proving the scheduling math is correct;
+      **not yet confirmed on a real worklet on-device** — press this
+      button and listen for a smooth low→high→low filter sweep (compare
+      against `web-demo`'s identical demo, real native `AudioParam`
+      automation, already known-correct).
 - [ ] **Pulse Oscillator** (`pulse-oscillator`) — device-tested
       2026-09-24: no sound at all. Found and fixed a real bug, the same
       class as the original ladder crash: `applySemitoneDetuneToFrequency`

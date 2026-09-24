@@ -36,7 +36,7 @@
 import { WorkletProcessingNode, BaseAudioContext } from 'react-native-audio-api';
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import type { ParamValues } from './types';
-import { LiveAudioParam } from './liveAudioParam';
+import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
 import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
 
 export class FeedbackDelayNode extends WorkletProcessingNode {
@@ -52,15 +52,18 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     };
 
     const sharedParams: Record<string, SharedValue<number>> = {};
+    const scheduleParams: Record<string, SharedValue<string>> = {};
     const paramNames: string[] = [];
     for (const descriptor of feedbackDelayProcessor.parameterDescriptors) {
       sharedParams[descriptor.name] = makeMutable(initial[descriptor.name] ?? descriptor.defaultValue);
+      scheduleParams[descriptor.name] = makeMutable('[]');
       paramNames.push(descriptor.name);
     }
 
     const state = feedbackDelayProcessor.createState(context.sampleRate, undefined);
     const process = feedbackDelayProcessor.process;
     const sampleRate = context.sampleRate;
+    const computeAutomatedValue = computeAutomatedValueImport;
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
@@ -68,7 +71,7 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
       const params: ParamValues = {};
       for (let i = 0; i < paramNames.length; i++) {
         const name = paramNames[i];
-        params[name] = sharedParams[name].value;
+        params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
       }
 
       try {
@@ -80,9 +83,9 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
       }
     });
 
-    this.delayTime = new LiveAudioParam(sharedParams.delayTime);
-    this.feedback = new LiveAudioParam(sharedParams.feedback);
-    this.wet = new LiveAudioParam(sharedParams.wet);
+    this.delayTime = new LiveAudioParam(sharedParams.delayTime, scheduleParams.delayTime);
+    this.feedback = new LiveAudioParam(sharedParams.feedback, scheduleParams.feedback);
+    this.wet = new LiveAudioParam(sharedParams.wet, scheduleParams.wet);
   }
 }
 

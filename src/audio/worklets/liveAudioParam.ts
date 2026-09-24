@@ -8,17 +8,139 @@
 // SharedValue (a JSI HostObject, crosses into the worklet runtime by
 // reference) rather than a plain captured number (deep-copied once, dead on
 // arrival for live updates).
+//
+// AUTOMATION (added 2026-09-24): confirmed by reading superdough's real
+// source that this is not optional — `helpers.mjs`'s `getParamADSR` (used
+// for e.g. the ladder filter's cutoff envelope) calls `.setValueAtTime()` /
+// `.exponentialRampToValueAtTime()` / `.linearRampToValueAtTime()` directly
+// on a worklet node's `parameters.get('frequency')`, and `nodePools.mjs`
+// calls `.cancelScheduledValues()` on every param it finds when releasing a
+// pooled node. A plain `.value`-only param throws the moment any of that
+// runs. Real Web Audio automates at a-rate (per-sample); this instead
+// resolves the schedule to a single value once per render block (k-rate
+// approximation) — correct enough for envelope-speed automations (the
+// actual use case), not sample-accurate for fast modulation within one
+// block. `computeAutomatedValue` is exported so worklet call sites can
+// capture it as a local binding (the confirmed-safe way to reference a
+// function from inside a 'worklet'-tagged callback — see CLAUDE.md's
+// crash section) rather than duplicating this logic per file.
 
 import type { SharedValue } from 'react-native-reanimated';
 
+type AutomationEventType = 'set' | 'linear' | 'exponential';
+
+interface AutomationEvent {
+  t: number;
+  v: number;
+  type: AutomationEventType;
+}
+
+const EMPTY_SCHEDULE = '[]';
+
+// Pure, self-contained (only params/locals + JSON/Math globals) — safe to
+// call from inside a worklet as long as it's captured via a local const,
+// not referenced by this top-level export name directly.
+export function computeAutomatedValue(scheduleJson: string, baseValue: number, currentTime: number): number {
+  if (scheduleJson === EMPTY_SCHEDULE) {
+    return baseValue;
+  }
+
+  const events = JSON.parse(scheduleJson) as AutomationEvent[];
+  if (events.length === 0) {
+    return baseValue;
+  }
+
+  let fromValue = baseValue;
+  let fromTime = -Infinity;
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+
+    if (currentTime < event.t) {
+      if (event.type === 'set') {
+        // Holds at the prior value until this scheduled time arrives.
+        return fromValue;
+      }
+
+      const span = event.t - fromTime;
+      if (span <= 0) {
+        return event.v;
+      }
+
+      const frac = Math.min(1, Math.max(0, (currentTime - fromTime) / span));
+
+      if (event.type === 'linear') {
+        return fromValue + (event.v - fromValue) * frac;
+      }
+
+      // exponential — real Web Audio requires both endpoints to be
+      // strictly nonzero; superdough's own getParamADSR already avoids 0
+      // for exponential curves (see helpers.mjs), but guard anyway rather
+      // than propagate a NaN/Infinity into the audio graph.
+      const safeFrom = fromValue === 0 ? 0.00001 : fromValue;
+      const safeTo = event.v === 0 ? 0.00001 : event.v;
+      return safeFrom * Math.pow(safeTo / safeFrom, frac);
+    }
+
+    fromValue = event.v;
+    fromTime = event.t;
+  }
+
+  // Past every scheduled event — holds at the last one.
+  return fromValue;
+}
+
 export class LiveAudioParam {
-  constructor(private readonly shared: SharedValue<number>) {}
+  // `schedule` must be the SAME SharedValue instance the worklet closure
+  // that reads this param was built with (via computeAutomatedValue) —
+  // constructing one internally here would leave it invisible to the
+  // worklet. Callers create it up front alongside the base value SharedValue
+  // (see webAudioShim.ts/compressorNode.ts/feedbackDelay.ts) and pass it in.
+  constructor(
+    private readonly base: SharedValue<number>,
+    readonly schedule: SharedValue<string>
+  ) {}
 
   get value(): number {
-    return this.shared.value;
+    return this.base.value;
   }
 
   set value(next: number) {
-    this.shared.value = next;
+    this.base.value = next;
+    // A direct .value assignment is a hard reset in real Web Audio too —
+    // clears any pending automation rather than letting it resume later.
+    this.schedule.value = EMPTY_SCHEDULE;
+  }
+
+  setValueAtTime(value: number, startTime: number): this {
+    this.pushEvent({ t: startTime, v: value, type: 'set' });
+    return this;
+  }
+
+  linearRampToValueAtTime(value: number, endTime: number): this {
+    this.pushEvent({ t: endTime, v: value, type: 'linear' });
+    return this;
+  }
+
+  exponentialRampToValueAtTime(value: number, endTime: number): this {
+    this.pushEvent({ t: endTime, v: value, type: 'exponential' });
+    return this;
+  }
+
+  cancelScheduledValues(cancelTime: number): this {
+    const events = this.readEvents().filter((event) => event.t < cancelTime);
+    this.schedule.value = JSON.stringify(events);
+    return this;
+  }
+
+  private readEvents(): AutomationEvent[] {
+    return this.schedule.value === EMPTY_SCHEDULE ? [] : (JSON.parse(this.schedule.value) as AutomationEvent[]);
+  }
+
+  private pushEvent(event: AutomationEvent): void {
+    const events = this.readEvents();
+    events.push(event);
+    events.sort((a, b) => a.t - b.t);
+    this.schedule.value = JSON.stringify(events);
   }
 }

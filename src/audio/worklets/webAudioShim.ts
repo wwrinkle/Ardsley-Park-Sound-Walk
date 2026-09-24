@@ -37,7 +37,7 @@
 import { type AudioNode, type BaseAudioContext } from 'react-native-audio-api';
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import type { ParamValues, WorkletProcessorModule } from './types';
-import { LiveAudioParam } from './liveAudioParam';
+import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
 import { crushProcessor } from './processors/crushProcessor';
 import { ladderProcessor } from './processors/ladderProcessor';
 import { coarseProcessor } from './processors/coarseProcessor';
@@ -127,9 +127,11 @@ export class AudioWorkletNode {
     // confirmed to cross by reference; keep everything around them as
     // plain data to avoid introducing an untested capture type.
     const sharedParams: Record<string, SharedValue<number>> = {};
+    const scheduleParams: Record<string, SharedValue<string>> = {};
     const paramNames: string[] = [];
     for (const descriptor of module.parameterDescriptors) {
       sharedParams[descriptor.name] = makeMutable(descriptor.defaultValue);
+      scheduleParams[descriptor.name] = makeMutable('[]');
       paramNames.push(descriptor.name);
     }
 
@@ -139,6 +141,11 @@ export class AudioWorkletNode {
     const sampleRate = context.sampleRate;
     const portOutbox = makeMutable('');
     const portGeneration = makeMutable(0);
+    // Local re-binding, not a reference to the module-level export name —
+    // see liveAudioParam.ts's header and CLAUDE.md's crash section for why
+    // this specific indirection is required for a worklet-tagged callback
+    // to safely call it.
+    const computeAutomatedValue = computeAutomatedValueImport;
 
     let node: AudioNode;
 
@@ -149,7 +156,7 @@ export class AudioWorkletNode {
         const params: ParamValues = {};
         for (let i = 0; i < paramNames.length; i++) {
           const name = paramNames[i];
-          params[name] = sharedParams[name].value;
+          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
         }
 
         try {
@@ -180,7 +187,7 @@ export class AudioWorkletNode {
         const params: ParamValues = {};
         for (let i = 0; i < paramNames.length; i++) {
           const name = paramNames[i];
-          params[name] = sharedParams[name].value;
+          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
         }
 
         try {
@@ -202,7 +209,7 @@ export class AudioWorkletNode {
 
     const parameters = new Map<string, LiveAudioParam>();
     for (const name of paramNames) {
-      parameters.set(name, new LiveAudioParam(sharedParams[name]));
+      parameters.set(name, new LiveAudioParam(sharedParams[name], scheduleParams[name]));
     }
 
     const port = new WorkletPort(portOutbox, portGeneration);

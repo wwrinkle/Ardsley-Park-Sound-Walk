@@ -14,7 +14,7 @@
 import { WorkletProcessingNode, type BaseAudioContext } from 'react-native-audio-api';
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import type { ParamValues } from './types';
-import { LiveAudioParam } from './liveAudioParam';
+import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
 import { compressorProcessor } from './processors/compressorProcessor';
 
 export interface DynamicsCompressorOptions {
@@ -34,16 +34,19 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
 
   constructor(context: BaseAudioContext, options?: DynamicsCompressorOptions) {
     const sharedParams: Record<string, SharedValue<number>> = {};
+    const scheduleParams: Record<string, SharedValue<string>> = {};
     const paramNames: string[] = [];
     for (const descriptor of compressorProcessor.parameterDescriptors) {
       const initial = (options as Record<string, number> | undefined)?.[descriptor.name] ?? descriptor.defaultValue;
       sharedParams[descriptor.name] = makeMutable(initial);
+      scheduleParams[descriptor.name] = makeMutable('[]');
       paramNames.push(descriptor.name);
     }
 
     const state = compressorProcessor.createState(context.sampleRate, undefined);
     const process = compressorProcessor.process;
     const sampleRate = context.sampleRate;
+    const computeAutomatedValue = computeAutomatedValueImport;
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
@@ -51,7 +54,7 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
       const params: ParamValues = {};
       for (let i = 0; i < paramNames.length; i++) {
         const name = paramNames[i];
-        params[name] = sharedParams[name].value;
+        params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
       }
 
       try {
@@ -63,10 +66,10 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
       }
     });
 
-    this.threshold = new LiveAudioParam(sharedParams.threshold);
-    this.knee = new LiveAudioParam(sharedParams.knee);
-    this.ratio = new LiveAudioParam(sharedParams.ratio);
-    this.attack = new LiveAudioParam(sharedParams.attack);
-    this.release = new LiveAudioParam(sharedParams.release);
+    this.threshold = new LiveAudioParam(sharedParams.threshold, scheduleParams.threshold);
+    this.knee = new LiveAudioParam(sharedParams.knee, scheduleParams.knee);
+    this.ratio = new LiveAudioParam(sharedParams.ratio, scheduleParams.ratio);
+    this.attack = new LiveAudioParam(sharedParams.attack, scheduleParams.attack);
+    this.release = new LiveAudioParam(sharedParams.release, scheduleParams.release);
   }
 }

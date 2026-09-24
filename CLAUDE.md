@@ -401,6 +401,72 @@ curve interacting with a stopped source, etc. If a future effect's tail
 gets cut short unexpectedly, check this before assuming the effect's own
 math is wrong.
 
+## LiveAudioParam needed real automation methods, not just `.value`
+
+**Confirmed by reading superdough's actual source, not guessed at.**
+`helpers.mjs`'s `getParamADSR` — the helper superdough uses for e.g. the
+ladder filter's cutoff envelope — calls `.setValueAtTime()` and
+`.exponentialRampToValueAtTime()`/`.linearRampToValueAtTime()` directly on
+`filter.parameters.get('frequency')`. `nodePools.mjs` calls
+`.cancelScheduledValues()` on every param it finds when releasing a pooled
+node back to the pool. Before 2026-09-24, `LiveAudioParam`
+(`src/audio/worklets/liveAudioParam.ts`) only had a plain `.value` getter/
+setter — any of those calls would have thrown immediately. This wasn't a
+hypothetical: it's exactly how a Strudel pattern using a filter-cutoff
+envelope (a very common pattern) would actually call into our shim.
+
+**Fix**: `LiveAudioParam` now supports `setValueAtTime`/
+`linearRampToValueAtTime`/`exponentialRampToValueAtTime`/
+`cancelScheduledValues`, backed by a second `SharedValue<string>` holding a
+JSON-encoded event schedule (parsed via `JSON.parse` inside the worklet —
+confirmed safe there already, via the `.port` mailbox mechanism supersaw
+uses). `computeAutomatedValue()` (`liveAudioParam.ts`) resolves the
+schedule to a single number once per render block, given `currentTime`
+(already available inside every worklet callback). This is a **k-rate
+approximation, not sample-accurate a-rate automation** — correct enough
+for envelope-speed changes like `getParamADSR`'s attack/decay/release
+curves (spanning many blocks), not for fast modulation happening within a
+single block. Wired into all three call sites that construct
+`LiveAudioParam`s: `webAudioShim.ts` (both source/effect branches),
+`compressorNode.ts`, `feedbackDelay.ts` — same "local re-bind an imported
+function before referencing it inside a worklet callback" pattern already
+established for `process()` itself, applied to `computeAutomatedValue` too
+(see the crash section above for why the top-level export name can't be
+referenced directly from inside the worklet).
+
+Verified so far only with Jest tests (`src/audio/worklets/__tests__/
+liveAudioParam.test.ts`) and a new "Ladder Filter Envelope" demo
+(`App.tsx`/`web-demo`) that reproduces `getParamADSR`'s exact call shape
+(`setValueAtTime` then two `exponentialRampToValueAtTime` calls) on the
+ladder filter's `frequency` param — **not yet confirmed on-device.**
+
+**A related gap found but NOT fixed this pass, flagged for later**:
+`nodePools.mjs`'s `getParams(node)` finds a node's automatable params two
+ways — walking a `.parameters` Map (fine, our `AudioWorkletNode` shim has
+one) *and* walking the node's own properties for anything
+`instanceof AudioParam` (real Web Audio's own class). `LiveAudioParam` is
+a distinct class, not a subclass of the real `AudioParam` — so named-param
+nodes with no `.parameters` Map (`compressorNode.ts`'s
+`DynamicsCompressorNode`, `feedbackDelay.ts`'s `FeedbackDelayNode` —
+matching how the real Web Audio versions of these also have no
+`.parameters` Map, only named properties) would be **invisible** to
+`getParams()`, meaning `cancelScheduledValues` wouldn't get called on them
+during pool release. Worst case: stale scheduled automation lingers
+audibly on a reused pooled node. Not urgent (pooling itself isn't wired up
+yet), but worth fixing before real node pooling is exercised — likely
+needs either making `LiveAudioParam` pass an `instanceof AudioParam`
+check somehow (unclear if `react-native-audio-api`'s real `AudioParam`
+class is even subclassable) or giving these two node classes their own
+`.parameters`-Map-shaped accessor so the Map-walking branch finds them
+instead.
+
+**Also unverified**: `nodePools.mjs` uses `WeakRef` (`pool.push(new
+WeakRef(node))`) — this runs on the JS thread, not inside a worklet, so
+it's a much lower-risk category than the worklet self-containment issues
+elsewhere in this doc, but whether Hermes on this project's RN/Expo
+version actually supports `WeakRef`/`FinalizationRegistry` hasn't been
+checked. Worth a quick confirmation before real pooling is wired up.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

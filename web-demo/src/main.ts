@@ -203,6 +203,33 @@ const demos: Demo[] = [
     },
   },
   {
+    id: 'ladder-envelope',
+    label: 'Ladder Filter Envelope',
+    description:
+      "Filter cutoff swept via setValueAtTime/exponentialRampToValueAtTime — the exact automation shape superdough's real getParamADSR helper uses. Real browser AudioParam automation, already spec-compliant — the reference for the mobile shim's newly-added automation support.",
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 110;
+      const ladder = new AudioWorkletNode(context, 'ladder-processor');
+      ladder.parameters.get('q')!.value = 5;
+      ladder.parameters.get('drive')!.value = 1;
+      const cutoff = ladder.parameters.get('frequency')!;
+      const t0 = context.currentTime;
+      cutoff.setValueAtTime(200, t0);
+      cutoff.exponentialRampToValueAtTime(4000, t0 + 0.8);
+      cutoff.exponentialRampToValueAtTime(200, t0 + 2);
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+      osc.connect(ladder);
+      ladder.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 2.2);
+    },
+  },
+  {
     id: 'coarse',
     label: 'Coarse (sample & hold)',
     description: 'Tone through coarse-processor — real AudioWorkletNode',

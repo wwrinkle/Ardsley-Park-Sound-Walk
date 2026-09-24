@@ -219,6 +219,43 @@ const demos: Demo[] = [
     },
   },
   {
+    id: 'ladder-envelope',
+    label: 'Ladder Filter Envelope',
+    source: 'shim',
+    description:
+      "Filter cutoff swept via setValueAtTime/exponentialRampToValueAtTime on a LiveAudioParam — the exact automation shape superdough's real getParamADSR helper uses on this same param. Newly added: LiveAudioParam only had a plain .value before this.",
+    durationMs: 2200,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 110;
+
+      const ladder = new AudioWorkletNode(context, 'ladder-processor');
+      ladder.parameters.get('q')!.value = 5;
+      ladder.parameters.get('drive')!.value = 1;
+
+      const cutoff = ladder.parameters.get('frequency')!;
+      const t0 = context.currentTime;
+      // Mirrors superdough's helpers.mjs getParamADSR exactly: setValueAtTime
+      // at the envelope's start, then ramp(s) toward each subsequent stage.
+      cutoff.setValueAtTime(200, t0);
+      cutoff.exponentialRampToValueAtTime(4000, t0 + 0.8);
+      cutoff.exponentialRampToValueAtTime(200, t0 + 2);
+
+      const gain = context.createGain();
+      gain.gain.value = 0.2;
+
+      osc.connect(ladder);
+      ladder.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      // Kept alive for the whole sweep — see CLAUDE.md's "No tail-time"
+      // section; the engine would otherwise stop calling this node's
+      // process() once the oscillator stops, cutting the sweep short.
+      osc.stop(context.currentTime + 2.2);
+    },
+  },
+  {
     id: 'coarse',
     label: 'Coarse (sample & hold)',
     source: 'shim',
