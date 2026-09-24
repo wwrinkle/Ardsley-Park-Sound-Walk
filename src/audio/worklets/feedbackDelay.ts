@@ -32,9 +32,19 @@ export const feedbackDelayDebugCallCount: SharedValue<number> = makeMutable(0);
 export const feedbackDelayDebugErrorCount: SharedValue<number> = makeMutable(0);
 export const feedbackDelayDebugLastOutputSample: SharedValue<number> = makeMutable(-999);
 export const feedbackDelayDebugDelaySamples: SharedValue<number> = makeMutable(-1);
-export const feedbackDelayDebugPeakAbs: SharedValue<number> = makeMutable(-1);
-export const feedbackDelayDebugInputPeak: SharedValue<number> = makeMutable(-1);
+// Per-block (overwritten every call, not a running max) — a live trace
+// polled from the JS thread and console.log'd shows the actual signal
+// shape over time, which a single all-time peak can't.
+export const feedbackDelayDebugBlockOutputPeak: SharedValue<number> = makeMutable(-1);
+export const feedbackDelayDebugBlockInputPeak: SharedValue<number> = makeMutable(-1);
 export const feedbackDelayDebugInputChannels: SharedValue<number> = makeMutable(-1);
+export const feedbackDelayDebugWriteIndex: SharedValue<number> = makeMutable(-1);
+// The actual live values the worklet reads each block, not what was
+// passed to the constructor — confirms the SharedValue param plumbing
+// itself, independent of the DSP math.
+export const feedbackDelayDebugParamWet: SharedValue<number> = makeMutable(-999);
+export const feedbackDelayDebugParamFeedback: SharedValue<number> = makeMutable(-999);
+export const feedbackDelayDebugParamDelayTime: SharedValue<number> = makeMutable(-999);
 
 export class FeedbackDelayNode extends WorkletProcessingNode {
   readonly delayTime: LiveAudioParam;
@@ -68,9 +78,13 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     const debugErrorCount = feedbackDelayDebugErrorCount;
     const debugLastOutputSample = feedbackDelayDebugLastOutputSample;
     const debugDelaySamples = feedbackDelayDebugDelaySamples;
-    const debugPeakAbs = feedbackDelayDebugPeakAbs;
-    const debugInputPeak = feedbackDelayDebugInputPeak;
+    const debugBlockOutputPeak = feedbackDelayDebugBlockOutputPeak;
+    const debugBlockInputPeak = feedbackDelayDebugBlockInputPeak;
     const debugInputChannels = feedbackDelayDebugInputChannels;
+    const debugWriteIndex = feedbackDelayDebugWriteIndex;
+    const debugParamWet = feedbackDelayDebugParamWet;
+    const debugParamFeedback = feedbackDelayDebugParamFeedback;
+    const debugParamDelayTime = feedbackDelayDebugParamDelayTime;
     const maxDelaySamplesForDebug = state.maxDelaySamples;
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
@@ -86,13 +100,16 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
           if (abs > inputPeak) inputPeak = abs;
         }
       }
-      if (inputPeak > debugInputPeak.value) debugInputPeak.value = inputPeak;
+      debugBlockInputPeak.value = inputPeak;
 
       const params: ParamValues = {};
       for (let i = 0; i < paramNames.length; i++) {
         const name = paramNames[i];
         params[name] = sharedParams[name].value;
       }
+      debugParamWet.value = params.wet;
+      debugParamFeedback.value = params.feedback;
+      debugParamDelayTime.value = params.delayTime;
 
       // Same clamp logic as feedbackDelayProcessor.ts's process() — just for
       // display, so we can confirm the delay length is what we expect
@@ -114,7 +131,8 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
             if (abs > peak) peak = abs;
           }
         }
-        if (peak > debugPeakAbs.value) debugPeakAbs.value = peak;
+        debugBlockOutputPeak.value = peak;
+        debugWriteIndex.value = state.writeIndex;
       } catch {
         debugErrorCount.value = debugErrorCount.value + 1;
         for (let ch = 0; ch < outputData.length; ch++) {

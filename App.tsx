@@ -22,9 +22,13 @@ import {
   feedbackDelayDebugErrorCount,
   feedbackDelayDebugLastOutputSample,
   feedbackDelayDebugDelaySamples,
-  feedbackDelayDebugPeakAbs,
-  feedbackDelayDebugInputPeak,
+  feedbackDelayDebugBlockOutputPeak,
+  feedbackDelayDebugBlockInputPeak,
   feedbackDelayDebugInputChannels,
+  feedbackDelayDebugWriteIndex,
+  feedbackDelayDebugParamWet,
+  feedbackDelayDebugParamFeedback,
+  feedbackDelayDebugParamDelayTime,
 } from './src/audio/worklets/feedbackDelay';
 
 type Source = 'native' | 'shim' | 'planned';
@@ -523,24 +527,40 @@ export default function App() {
     contextRef.current = context;
 
     // TEMPORARY diagnostic for the feedback-delay silent-echo bug — see
-    // feedbackDelay.ts. Polls the worklet's own call/error/last-sample
-    // counters and shows them on-screen, since nothing about this call
-    // path reaches any console or crash log. Remove once resolved.
+    // feedbackDelay.ts. Polls the worklet's own SharedValue state on a
+    // regular JS-thread interval (NOT inside the worklet itself — console
+    // may not even exist in that isolated runtime, and this polling
+    // pattern is already proven to cross the boundary reliably) and
+    // console.logs a structured line, readable live over USB via
+    // `pymobiledevice3 syslog live --process-name SoundWalk`. Also mirrors
+    // to the on-screen banner as a fallback. Remove once resolved.
     let debugInterval: ReturnType<typeof setInterval> | null = null;
     if (demo.id === 'feedback-delay') {
       feedbackDelayDebugCallCount.value = 0;
       feedbackDelayDebugErrorCount.value = 0;
       feedbackDelayDebugLastOutputSample.value = -999;
       feedbackDelayDebugDelaySamples.value = -1;
-      feedbackDelayDebugPeakAbs.value = -1;
-      feedbackDelayDebugInputPeak.value = -1;
+      feedbackDelayDebugBlockOutputPeak.value = -1;
+      feedbackDelayDebugBlockInputPeak.value = -1;
       feedbackDelayDebugInputChannels.value = -1;
-      setDebugText('calls=0 errors=0 inCh=-1 inPeak=-1 delaySamples=-1 peak=-1 lastSample=-999');
+      feedbackDelayDebugWriteIndex.value = -1;
+      feedbackDelayDebugParamWet.value = -999;
+      feedbackDelayDebugParamFeedback.value = -999;
+      feedbackDelayDebugParamDelayTime.value = -999;
+      const startedAt = Date.now();
+      setDebugText('see console: [FBDELAY] lines');
+      console.log('[FBDELAY] === feedback-delay demo started ===');
       debugInterval = setInterval(() => {
-        setDebugText(
-          `calls=${feedbackDelayDebugCallCount.value} errors=${feedbackDelayDebugErrorCount.value} inCh=${feedbackDelayDebugInputChannels.value} inPeak=${feedbackDelayDebugInputPeak.value.toFixed(4)} delaySamples=${feedbackDelayDebugDelaySamples.value} peak=${feedbackDelayDebugPeakAbs.value.toFixed(4)} lastSample=${feedbackDelayDebugLastOutputSample.value.toFixed(4)}`
-        );
-      }, 200);
+        const line =
+          `[FBDELAY] t=${((Date.now() - startedAt) / 1000).toFixed(2)}s ` +
+          `calls=${feedbackDelayDebugCallCount.value} errors=${feedbackDelayDebugErrorCount.value} ` +
+          `inCh=${feedbackDelayDebugInputChannels.value} inPeak=${feedbackDelayDebugBlockInputPeak.value.toFixed(4)} ` +
+          `outPeak=${feedbackDelayDebugBlockOutputPeak.value.toFixed(4)} lastOut=${feedbackDelayDebugLastOutputSample.value.toFixed(4)} ` +
+          `writeIndex=${feedbackDelayDebugWriteIndex.value} delaySamples=${feedbackDelayDebugDelaySamples.value} ` +
+          `wet=${feedbackDelayDebugParamWet.value.toFixed(4)} feedback=${feedbackDelayDebugParamFeedback.value.toFixed(4)} delayTime=${feedbackDelayDebugParamDelayTime.value.toFixed(4)}`;
+        console.log(line);
+        setDebugText(line);
+      }, 100);
     }
 
     demo.play(context);
@@ -549,7 +569,10 @@ export default function App() {
     setTimeout(() => {
       context.close();
       setPlayingId((current) => (current === demo.id ? null : current));
-      if (debugInterval) clearInterval(debugInterval);
+      if (debugInterval) {
+        clearInterval(debugInterval);
+        console.log('[FBDELAY] === feedback-delay demo ended ===');
+      }
     }, demo.durationMs);
   };
 
