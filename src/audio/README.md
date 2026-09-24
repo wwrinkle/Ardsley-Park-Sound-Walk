@@ -187,6 +187,29 @@ anything else, to catch the native crash report while it's still there.
       `new ChannelMergerNode(...)`/`new ChannelSplitterNode(...)`, not
       through the context instance. **Not yet confirmed on-device.**
 
+- [ ] **Reverb (`.room()`)** — **confirmed broken, blocked on an upstream
+      `react-native-audio-api` bug, not ours to fix.** `superdough/
+      reverb.mjs` gates the whole effect behind
+      `typeof AudioContext !== 'undefined'`; polyfilled that in
+      `rnGlobalPolyfills.ts` and confirmed the fix itself is correct — no
+      crash, no error, clean startup. But A/B tested the identical pattern
+      (`.room(0.6)`) against `web-demo`'s real browser reference: audible
+      reverb on web, none at all on mobile. Traced the impulse-response
+      generation path (the noise-decay buffer superdough builds and hands
+      to the convolver) and ruled it out — it's synchronous, and
+      `getChannelData()` on `react-native-audio-api` is a genuine live
+      shared-memory view (confirmed by reading `AudioBufferHostObject.cpp`
+      directly), not a detached copy. That leaves `ConvolverNode`'s actual
+      FFT-based convolution DSP, and checking upstream confirms two
+      **open, unmerged** PRs against it as of 2026-09-24 (after our
+      installed `0.13.5`/`0.13.6`): one fixing an FFT Nyquist-component
+      correctness bug, one (explicitly marked "NOT FINISHED") fixing a
+      convolver channel-count-mismatch bug. `AudioContext` stays
+      polyfilled (correct on its own), but `.room()` itself won't work
+      until `react-native-audio-api` ships a release containing those
+      fixes. See CLAUDE.md's "Real Strudel integration" section for the
+      full trace.
+
 ## Explicitly not ported this pass — real blockers, not oversights
 
 - **`wavetable-oscillator-processor`** — needs actual wavetable sample

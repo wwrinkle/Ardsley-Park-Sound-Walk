@@ -908,7 +908,55 @@ only fire if nothing was injected) and this one guard — so polyfilling
 `AudioContext` in `rnGlobalPolyfills.ts` only unlocks reverb, nothing else
 was silently gated on it. Added `.room(0.6)` to the proof-of-life pattern
 in `strudelSetup.ts` specifically to exercise this on the next on-device
-test. Not yet device-confirmed as of this writing.
+test.
+
+**Update: the AudioContext polyfill itself is confirmed correct — no
+crash, no error, `[cyclist] start`/`[superdough] ready` both fire clean —
+but the reverb tail still isn't audible on-device.** A/B tested the exact
+same pattern (`.room(0.6)` added to `web-demo/src/strudelTest.ts` too, for
+parity) in a real browser: **noticeable reverb on web, none on mobile.**
+
+Traced this past our own code entirely. The impulse-response generation
+itself checks out: `reverbGen.generateReverb()`'s noise-decay buffer is
+built via plain synchronous writes into `buffer.getChannelData(n)`, and
+read the native implementation directly
+(`AudioBufferHostObject.cpp`'s `getChannelData` — calls
+`audioBuffer_->getSharedChannel(channel)` and wraps it in a `jsi::
+ArrayBuffer` with no copy) — this genuinely is a live, shared-memory view
+on `react-native-audio-api`, so writes should persist into the buffer the
+convolver actually renders from. For this specific pattern (no
+`.roomlp()` set), superdough's own post-processing step
+(`Pn()` in the bundled source) even short-circuits synchronously
+(`if (t == 0) { a(e); return; }`) rather than going through an
+`OfflineAudioContext` render pass at all, ruling that out as a factor too.
+
+That leaves `ConvolverNode` itself — the actual FFT-based convolution
+DSP — as the remaining suspect, and checking upstream confirms it's a
+real, currently-open gap, not ours to fix: `software-mansion/react-
+native-audio-api` has two **open, unmerged** PRs against `ConvolverNode`
+as of today (2026-09-24), after our installed `0.13.5`/latest `0.13.6`:
+PR #1308 ("refactor: changes for the wpt convolver and delay") explicitly
+fixes "do not zero nyquist component… because our fft implementation
+treat[s] those values this way" — an FFT correctness bug in the shipped
+convolution code. PR #1309 ("refactor: more complex refactors connecting
+with convolver and delay") is literally marked "NOT FINISHED" in its own
+description and specifically calls out "convolver needs to handle
+changing input channel count or changing channel count of impulse
+response" — a channel-count mismatch class of bug, which lines up with
+our case (a stereo impulse response feeding into whatever channel count
+the signal chain is actually running at). Neither fix has shipped in any
+released version yet.
+
+**Conclusion: reverb (`.room()`) is blocked on an upstream
+`react-native-audio-api` `ConvolverNode` bug, not fixable from application
+code.** Same category as the already-documented `AudioWorkletNode`/
+`DynamicsCompressorNode`/`ChannelMergerNode` gaps — a real missing/broken
+primitive in the underlying library. Leaving `AudioContext` polyfilled
+(it's harmless and correct on its own, and unlocks the code path
+correctly) but marking `.room()` itself as **known-broken, upstream-
+blocked** rather than continuing to debug it from this side. Worth
+revisiting once `react-native-audio-api` ships a release containing
+#1308/#1309 (or their eventual merged equivalents).
 
 ## Status (as of this handoff, 2026-09-22)
 

@@ -86,8 +86,11 @@ export async function toggleStrudelProofOfLife(): Promise<boolean> {
   }
 
   if (!started) {
-    // .room(0.6) added specifically to exercise the AudioContext/reverb
-    // polyfill fix on-device — see rnGlobalPolyfills.ts and CLAUDE.md.
+    // .room(0.6) — currently a known no-op on mobile (react-native-audio-
+    // api's ConvolverNode has open upstream bugs; the AudioContext
+    // polyfill this needed is correct, reverb itself isn't). Left in so
+    // it's trivial to re-check once upstream ships a fix — see
+    // rnGlobalPolyfills.ts and CLAUDE.md.
     const pattern = (
       note('c3 eb3 g3 c4') as {
         s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };

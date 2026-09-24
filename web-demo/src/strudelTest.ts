@@ -31,7 +31,7 @@ export function setupStrudelTest(): void {
       <span class="card-label">Real Strudel Pattern (proof of life)</span>
       <span class="badge">strudel</span>
     </div>
-    <div class="card-description">note("c3 eb3 g3 c4").s("sawtooth").cutoff(800) — real @strudel/core + @strudel/webaudio + superdough, unmodified, playing in the real browser. Click again to stop.</div>
+    <div class="card-description">note("c3 eb3 g3 c4").s("sawtooth").cutoff(800).room(0.6) — real @strudel/core + @strudel/webaudio + superdough, unmodified, playing in the real browser. Click again to stop.</div>
   `;
 
   button.addEventListener('click', () => {
@@ -48,9 +48,14 @@ export function setupStrudelTest(): void {
 
         (window as unknown as { __strudelScheduler: unknown }).__strudelScheduler = scheduler;
 
-        const pattern = (note('c3 eb3 g3 c4') as { s: (s: string) => { cutoff: (n: number) => unknown } })
+        const pattern = (
+          note('c3 eb3 g3 c4') as {
+            s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
+          }
+        )
           .s('sawtooth')
-          .cutoff(800);
+          .cutoff(800)
+          .room(0.6);
 
         (scheduler as { setPattern: (p: unknown) => void }).setPattern(pattern);
         (scheduler as { start: () => void }).start();
