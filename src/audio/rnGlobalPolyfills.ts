@@ -1,0 +1,85 @@
+// Must be the FIRST import in any file that (transitively) imports
+// @strudel/core, @strudel/webaudio, or superdough — side-effect-only,
+// deliberately has no other imports of its own, so it's guaranteed to run
+// before any of those packages' top-level code does. ES module imports
+// fully evaluate (including everything they themselves import) before the
+// importing module's own top-level statements run — so a polyfill written
+// AFTER an `import '@strudel/core'` line in the SAME file is already too
+// late; putting it in its own leaf module and importing that module FIRST
+// is the only reliable way to guarantee ordering. This was found the hard
+// way: an earlier version had these polyfills inline in strudelSetup.ts,
+// positioned after the @strudel/core import, and it crashed the whole app
+// at startup with `ReferenceError: Property 'document' doesn't exist` —
+// see CLAUDE.md's "Real Strudel integration" section for the full story.
+//
+// `globalThis.window` already resolves truthy in this RN environment (from
+// some other package in the dependency graph, not this file — confirmed by
+// the fact the crash happened even though this polyfill hadn't run yet).
+// That's what let @strudel/core/signal.mjs's `if (typeof window !==
+// 'undefined')` top-level guard pass and reach a bare `document.
+// addEventListener(...)` call, which then threw since nothing provides
+// `document` at all. So `window` below is likely redundant, but kept as
+// insurance (idempotent, harmless) — `document` and `OfflineAudioContext`
+// are the ones confirmed necessary.
+
+import { OfflineAudioContext } from 'react-native-audio-api';
+
+// `window === globalThis` here, matching real browsers exactly (where that
+// equality genuinely holds) — so anything added below as a "window" method
+// is added directly to globalThis, not to some separate stub object. This
+// also means a bare, unqualified `addEventListener(...)` call anywhere
+// else in the app would now resolve to this same no-op too; harmless in
+// practice (nothing else here calls it), but worth knowing if it's ever
+// surprising in a debugger.
+if (typeof (globalThis as { window?: unknown }).window === 'undefined') {
+  (globalThis as unknown as { window: unknown }).window = globalThis;
+}
+
+// superdough/dspworklet.mjs (re-exported through superdough's own barrel,
+// so evaluated on ANY `import ... from 'superdough'`, whether or not this
+// specific file's exports are used) has a top-level `if (typeof window !==
+// 'undefined') { window.addEventListener('message', ...) }` — for the
+// dough() live-coding feature we're not using, but its mere presence at
+// module scope means this runs regardless. `addEventListener` isn't a real
+// RN/Hermes global. Found by reading the source, not from a second crash.
+const globalWithEvents = globalThis as unknown as {
+  addEventListener?: unknown;
+  removeEventListener?: unknown;
+  postMessage?: unknown;
+};
+if (typeof globalWithEvents.addEventListener === 'undefined') {
+  const noop = (): void => {};
+  globalWithEvents.addEventListener = noop;
+  globalWithEvents.removeEventListener = noop;
+  globalWithEvents.postMessage = noop;
+}
+
+if (typeof (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext === 'undefined') {
+  (globalThis as unknown as { OfflineAudioContext: unknown }).OfflineAudioContext = OfflineAudioContext;
+}
+
+// Minimal no-op DOM stub — not a real document, just enough surface area
+// to stop code that assumes "window exists => document exists" (true in
+// every real environment, not true after the window polyfill above) from
+// throwing at module-import time. Every member here was found by actually
+// hitting a crash for it (real ones so far: @strudel/core/signal.mjs's
+// top-level mousemove listener). Extend this list the same way if a future
+// crash log points at another missing document member — don't try to
+// guess the full DOM surface up front.
+if (typeof (globalThis as { document?: unknown }).document === 'undefined') {
+  const noop = (): void => {};
+  const documentStub = {
+    addEventListener: noop,
+    removeEventListener: noop,
+    dispatchEvent: noop,
+    createElement: () => ({ setAttribute: noop, style: {} }) as unknown,
+    getElementById: () => null,
+    body: {
+      appendChild: noop,
+      removeChild: noop,
+      clientWidth: 0,
+      clientHeight: 0,
+    },
+  };
+  (globalThis as unknown as { document: unknown }).document = documentStub;
+}

@@ -33,21 +33,23 @@
 //    lazily inside loadWorklets(), itself only reachable from initAudio()
 //    below) — so installWebAudioShim() just needs to run before the first
 //    real pattern trigger, not before any import resolves.
+//
+// DEVICE-VERIFIED CRASH FIX: the window/document/OfflineAudioContext
+// polyfills used to live inline in this file, after the @strudel/core
+// import — too late, since ES imports fully evaluate before the importing
+// module's own code runs. Crashed the whole app at startup with
+// `ReferenceError: Property 'document' doesn't exist`. Moved to
+// rnGlobalPolyfills.ts, a side-effect-only leaf module with no imports of
+// its own, imported FIRST below — see that file for the full story.
 
-import { AudioContext, OfflineAudioContext } from 'react-native-audio-api';
+import './rnGlobalPolyfills';
+import { AudioContext } from 'react-native-audio-api';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
 import { repl, note } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { webaudioOutput } from '@strudel/webaudio';
 import { registerSynthSounds, setAudioContext, initAudio } from 'superdough';
-
-if (typeof (globalThis as { window?: unknown }).window === 'undefined') {
-  (globalThis as unknown as { window: unknown }).window = globalThis;
-}
-if (typeof (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext === 'undefined') {
-  (globalThis as unknown as { OfflineAudioContext: unknown }).OfflineAudioContext = OfflineAudioContext;
-}
 
 interface StrudelScheduler {
   setPattern: (pattern: unknown) => void;

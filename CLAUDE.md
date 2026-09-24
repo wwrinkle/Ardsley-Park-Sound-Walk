@@ -603,10 +603,69 @@ integration code, avoiding a wasted build cycle:
 All of this is implemented in `src/audio/strudelSetup.ts`
 (`toggleStrudelProofOfLife()`), wired into `App.tsx` as a standalone
 footer button (doesn't fit the existing `Demo[]`/fresh-context-per-press
-shape, same reasoning as `web-demo`'s separate `strudelTest.ts`). Confirms
-via a local Metro bundle export (`npx expo export --platform ios`, 1057
-modules, no resolution errors) that everything actually bundles — **not
-yet run on a real device**, that's the next step.
+shape, same reasoning as `web-demo`'s separate `strudelTest.ts`).
+
+**CONFIRMED CRASH, on-device (2026-09-24): a local Metro bundle export
+proves module *resolution* works, it does not prove top-level module code
+*executes* without error — this bit us immediately.** First real device
+build: app opened to a blank white screen, nothing rendered at all.
+`pymobiledevice3 syslog live` showed the real cause instantly:
+`ReferenceError: Property 'document' doesn't exist`, thrown during
+`[runtime not ready]` — i.e. while the JS bundle's top-level module code
+was still evaluating, before React had even mounted anything.
+
+Root cause: the window/`OfflineAudioContext` polyfills from the section
+above were originally written *inline in `strudelSetup.ts`, after the
+`@strudel/core` import*. That's too late — ES module imports fully
+evaluate (including everything *they* import, transitively) before the
+importing module's own top-level statements run, regardless of where
+those statements are textually positioned in the file. By the time the
+polyfill lines would have executed, `@strudel/core` had already been
+fully evaluated — including `signal.mjs`'s own top-level code:
+```js
+if (typeof window !== 'undefined') {
+  document.addEventListener('mousemove', (e) => { ... document.body.clientHeight ... });
+}
+```
+This is safe in a real browser (`window` and `document` always coexist
+there). `typeof window !== 'undefined'` was *already true* in this RN
+environment even before our own polyfill ran — something else earlier in
+the dependency graph apparently already sets `global.window`, independent
+of us — so the guard passed, and the bare `document.addEventListener(...)`
+call right after it threw, since nothing provides `document` at all.
+
+**Fix**: moved all polyfills into `src/audio/rnGlobalPolyfills.ts`, a
+side-effect-only leaf module with no imports of its own, and made it the
+literal first import in `strudelSetup.ts` — the only reliable way to
+guarantee a polyfill runs before a *different* package's top-level code,
+since sibling import statements in one file evaluate in the order
+they're written. **Also swept every `@strudel/core`/`@strudel/mini`/
+`@strudel/webaudio`/`@strudel/draw`/`superdough` file actually reachable
+from this import chain for the same class of bug** (a `typeof window`/
+`typeof document` guard now passing thanks to our own polyfills, exposing
+a previously-dormant browser-API call) — found one more this way, in
+`superdough/dspworklet.mjs` (re-exported through superdough's own barrel,
+so evaluated on *any* `import ... from 'superdough'` regardless of which
+named exports are actually used): a top-level `window.addEventListener
+('message', ...)` for the `dough()` feature we're not using.
+`addEventListener`/`removeEventListener`/`postMessage` are now stubbed as
+no-ops too. Everything else found by the sweep (`@strudel/core/util.mjs`'s
+`getCurrentKeyboardState()`, `logger.mjs`'s `CustomEvent`-gated dispatch,
+the whole `@strudel/draw` visualization chain) is either function-scoped
+and unreached by our minimal pattern, or already safely short-circuits.
+
+**General lesson**: for any package with browser-environment assumptions,
+`typeof window !== 'undefined'` and `typeof document !== 'undefined'`
+guards are not independent — polyfilling one can silently make a
+previously-dead code path live elsewhere in the dependency tree. When
+polyfilling one browser global to satisfy one specific check, proactively
+grep the *whole* reachable import graph for other guards on the same
+global before assuming the fix is complete, rather than discovering them
+one crash at a time.
+
+Not yet re-confirmed on-device as of this writing — the crash-causing
+bug is fixed, but the pattern actually playing on a real worklet still
+needs its first real test now that the app can open at all.
 
 ## Status (as of this handoff, 2026-09-22)
 
