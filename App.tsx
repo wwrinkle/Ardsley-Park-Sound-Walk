@@ -447,8 +447,8 @@ const demos: Demo[] = [
     label: 'Feedback Delay',
     source: 'shim',
     description:
-      'Short blip with real repeating echoes — its own real-time delay line (circular buffer), not a native graph cycle, since react-native-audio-api rejects those (see the "Delay + Feedback" demo above).',
-    durationMs: 2200,
+      'Short blip with real repeating echoes — its own real-time delay line (circular buffer), not a native graph cycle, since react-native-audio-api rejects those (see the "Delay + Feedback" demo above). TEMPORARILY cranked (wet=1.0, feedback=0.75, delay=0.25s) to make repeats unmistakable while debugging — see CLAUDE.md.',
+    durationMs: 3500,
     play: (context) => {
       const osc = context.createOscillator();
       osc.type = 'square';
@@ -458,7 +458,7 @@ const demos: Demo[] = [
       envelope.gain.setValueAtTime(0.3, context.currentTime);
       envelope.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.15);
 
-      const feedbackDelay = new FeedbackDelayNode(context, 0.5, 0.2, 0.4);
+      const feedbackDelay = new FeedbackDelayNode(context, 1.0, 0.25, 0.75);
 
       osc.connect(envelope);
       envelope.connect(context.destination); // dry

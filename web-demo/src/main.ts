@@ -392,8 +392,8 @@ const demos: Demo[] = [
     id: 'feedback-delay',
     label: 'Feedback Delay',
     description:
-      "Short blip with echoes via a real DelayNode subclass (the graph-cycle trick, matching superdough's own feedbackdelay.mjs) — works fine here since real browsers allow the cycle. The mobile app's same-named demo instead uses its own delay-line worklet, since react-native-audio-api doesn't.",
-    durationMs: 2200,
+      "Short blip with echoes via a real DelayNode subclass (the graph-cycle trick, matching superdough's own feedbackdelay.mjs) — works fine here since real browsers allow the cycle. The mobile app's same-named demo instead uses its own delay-line worklet, since react-native-audio-api doesn't. TEMPORARILY cranked (wet=1.0, feedback=0.75, delay=0.25s) to make repeats unmistakable while debugging the mobile side — see CLAUDE.md.",
+    durationMs: 3500,
     play: (context) => {
       const osc = context.createOscillator();
       osc.type = 'square';
@@ -401,7 +401,7 @@ const demos: Demo[] = [
       const envelope = context.createGain();
       envelope.gain.setValueAtTime(0.3, context.currentTime);
       envelope.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.15);
-      const feedbackDelay = new FeedbackDelayNode(context, 0.5, 0.2, 0.4);
+      const feedbackDelay = new FeedbackDelayNode(context, 1.0, 0.25, 0.75);
       osc.connect(envelope);
       envelope.connect(context.destination);
       envelope.connect(feedbackDelay);
