@@ -140,22 +140,34 @@ if (typeof (globalThis as { document?: unknown }).document === 'undefined') {
 // site as before the fix -- despite the fix being confirmed present in the
 // built commit and using the identical mechanism that already worked for
 // OfflineAudioContext/ChannelMergerNode/ChannelSplitterNode/document in
-// this same file. Logging what this file's own top-level code actually
-// produced, rather than continuing to reason about it statically. Remove
-// once the real cause is found.
-console.log(
-  '[POLYFILLCHECK]',
-  JSON.stringify({
-    window: typeof (globalThis as Record<string, unknown>).window,
-    document: typeof (globalThis as Record<string, unknown>).document,
-    OfflineAudioContext: typeof (globalThis as Record<string, unknown>).OfflineAudioContext,
-    ChannelMergerNode: typeof (globalThis as Record<string, unknown>).ChannelMergerNode,
-    ChannelSplitterNode: typeof (globalThis as Record<string, unknown>).ChannelSplitterNode,
-    GainNode: typeof (globalThis as Record<string, unknown>).GainNode,
-    ConstantSourceNode: typeof (globalThis as Record<string, unknown>).ConstantSourceNode,
-    StereoPannerNode: typeof (globalThis as Record<string, unknown>).StereoPannerNode,
-    WaveShaperNode: typeof (globalThis as Record<string, unknown>).WaveShaperNode,
-    DynamicsCompressorNode: typeof (globalThis as Record<string, unknown>).DynamicsCompressorNode,
-    importedGainNodeType: typeof GainNode,
-  }),
-);
+// this same file.
+//
+// DEVICE-VERIFIED: calling console.log(...) unconditionally at this file's
+// own MODULE-EVAL time (i.e. at app startup, before React mounts) produced
+// a full white-screen hang -- process alive (confirmed via `pymobiledevice3
+// developer dvt proclist`), zero syslog output at all (not even routine
+// UIKitCore noise), no crash report generated. Every other console.log
+// used successfully in this project so far ([LADDERENV], [FBDELAY],
+// [cyclist] start, [getTrigger] error) fires from INSIDE a button-press
+// handler, after RN's bridge/console-forwarding is already up -- never
+// this early. Exporting this as a function instead, called from
+// strudelSetup.ts's toggleStrudelProofOfLife() on first press, not at
+// import time. Remove once the real GainNode cause is found.
+export function logPolyfillCheck(): void {
+  console.log(
+    '[POLYFILLCHECK]',
+    JSON.stringify({
+      window: typeof (globalThis as Record<string, unknown>).window,
+      document: typeof (globalThis as Record<string, unknown>).document,
+      OfflineAudioContext: typeof (globalThis as Record<string, unknown>).OfflineAudioContext,
+      ChannelMergerNode: typeof (globalThis as Record<string, unknown>).ChannelMergerNode,
+      ChannelSplitterNode: typeof (globalThis as Record<string, unknown>).ChannelSplitterNode,
+      GainNode: typeof (globalThis as Record<string, unknown>).GainNode,
+      ConstantSourceNode: typeof (globalThis as Record<string, unknown>).ConstantSourceNode,
+      StereoPannerNode: typeof (globalThis as Record<string, unknown>).StereoPannerNode,
+      WaveShaperNode: typeof (globalThis as Record<string, unknown>).WaveShaperNode,
+      DynamicsCompressorNode: typeof (globalThis as Record<string, unknown>).DynamicsCompressorNode,
+      importedGainNodeType: typeof GainNode,
+    }),
+  );
+}

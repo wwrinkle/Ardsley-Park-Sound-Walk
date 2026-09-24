@@ -42,7 +42,7 @@
 // rnGlobalPolyfills.ts, a side-effect-only leaf module with no imports of
 // its own, imported FIRST below — see that file for the full story.
 
-import './rnGlobalPolyfills';
+import { logPolyfillCheck } from './rnGlobalPolyfills';
 import { AudioContext } from 'react-native-audio-api';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
@@ -61,6 +61,8 @@ let scheduler: StrudelScheduler | null = null;
 let started = false;
 
 export async function toggleStrudelProofOfLife(): Promise<boolean> {
+  logPolyfillCheck();
+
   if (!scheduler) {
     const context = new AudioContext();
 
