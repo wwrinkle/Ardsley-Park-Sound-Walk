@@ -159,12 +159,20 @@ export async function toggleStrudelSamplePattern(): Promise<boolean> {
     // files are fetched+decoded lazily on first trigger (sampler.mjs's
     // own loadBuffer/loadCache) — so loading all six is cheap, not six
     // times the audio-loading cost.
+    //
+    // Loaded SEQUENTIALLY, matching strudel.cc's own real load order —
+    // verified directly (ran superdough's actual samples()/getSound()
+    // against both a sequential and a Promise.all load in Node) that for
+    // "bd"/"sd" specifically, both orders resolve identically (only
+    // EmuSP12.json defines those two plain names among all six — no
+    // overlap to race), so this wasn't the cause of a reported sound
+    // difference. But other names DO overlap across these manifests, so
+    // Promise.all's non-deterministic finish order was still a real,
+    // if not-yet-hit, correctness bug — fixed here regardless.
     const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
-    await Promise.all(
-      ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json'].map(
-        (manifest) => samples(`${doughSamplesBase}${manifest}`)
-      )
-    );
+    for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
+      await samples(`${doughSamplesBase}${manifest}`);
+    }
     sampleBankLoaded = true;
   }
 

@@ -114,16 +114,17 @@ export function setupStrudelSampleTest(): void {
       }
 
       if (!sampleBankLoaded) {
-        // The REAL default sample set strudel.cc itself loads — see
-        // strudelSetup.ts's matching comment for the full trace (wrong
-        // bank + wrong sample name were both bugs in the earlier version
-        // of this demo).
+        // The REAL default sample set strudel.cc itself loads, in the same
+        // SEQUENTIAL order — see strudelSetup.ts's matching comment for
+        // the full trace (wrong bank + wrong sample name were both bugs in
+        // an earlier version of this demo; Promise.all's non-deterministic
+        // order was verified NOT to be the cause for "bd"/"sd" specifically,
+        // but was still a real correctness bug for other, overlapping
+        // names).
         const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
-        await Promise.all(
-          ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json'].map(
-            (manifest) => samples(`${doughSamplesBase}${manifest}`)
-          )
-        );
+        for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
+          await samples(`${doughSamplesBase}${manifest}`);
+        }
         sampleBankLoaded = true;
       }
 

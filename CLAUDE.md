@@ -1055,6 +1055,47 @@ still hit a native-implementation bug), don't assume the mobile sample
 path is bug-free just because it's the same superdough code that worked
 on web — device-test it before considering this done.
 
+**Update: after the fix, `s("bd sd")` still sounded noticeably different
+from real strudel.cc — investigated the user's specific hypothesis
+(manifest load-order race) rather than assuming it was resolved.** The
+six `samples()` calls were loaded via `Promise.all` (concurrent), not
+sequentially like strudel.cc's own real init — a real, non-deterministic-
+resolution risk if two manifests define the same plain name. Checked
+every one of the six manifests directly (fetched each, inspected keys):
+`EmuSP12.json` defines plain `bd`/`sd` too (`Bassdrum-NN.wav`/
+`Snaredrum-NN.wav`), and — surprisingly — `Dirt-Samples.json` **as hosted
+in `felixroos/dough-samples`** does NOT define plain `bd`/`sd` at all
+(different content than `tidalcycles/dirt-samples`'s own `strudel.json`,
+which does — two different manifests despite the similar names, don't
+conflate them).
+
+Didn't stop at manifest inspection — ran `superdough`'s actual installed
+`samples()`/`getSound()` directly in Node (`dist/index.mjs`, the same
+bundled file Metro resolves), once with the six manifests loaded
+sequentially and once with `Promise.all`, and diffed the resolved
+`getSound('bd')`/`getSound('sd')` results. **Identical in both orders** —
+`EmuSP12/emusp12-bd/Bassdrum-01.wav` / `EmuSP12/emusp12-sd/Snaredrum-
+01.wav` (an EMU SP-1200 drum machine, index 0) either way, since only one
+of the six manifests defines those two plain names — no competing
+registration to race against. **Conclusively rules out load order as the
+cause of the reported sound difference for this specific pattern** — our
+demo is genuinely resolving to the identical file real strudel.cc would.
+Remaining candidates for the perceived difference: a stale browser
+cache/module-state from testing before the earlier fix landed (Vite HMR
+can preserve module-level state like `sampleBankLoaded` across an edit —
+a hard refresh clears this), a `superdough` version drift in default
+gain/normalization between what's installed here (`^1.3.0`) and whatever
+strudel.cc's live site runs, or just not being a strictly fair A/B. Not
+pursued further per direction — tabled as "close enough," not worth more
+time chasing.
+
+**Fixed anyway, independent of the above**: switched both `samples()`
+loading loops (`strudelSetup.ts` and `web-demo/src/strudelTest.ts`) from
+`Promise.all` to sequential `await`, matching strudel.cc's real behavior.
+Doesn't change anything for `bd`/`sd` (proven above), but the
+non-determinism was still a real bug waiting to bite some *other*,
+actually-overlapping sample name later.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.
