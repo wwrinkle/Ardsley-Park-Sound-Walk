@@ -21,6 +21,8 @@ import {
   feedbackDelayDebugCallCount,
   feedbackDelayDebugErrorCount,
   feedbackDelayDebugLastOutputSample,
+  feedbackDelayDebugDelaySamples,
+  feedbackDelayDebugPeakAbs,
 } from './src/audio/worklets/feedbackDelay';
 
 type Source = 'native' | 'shim' | 'planned';
@@ -527,10 +529,12 @@ export default function App() {
       feedbackDelayDebugCallCount.value = 0;
       feedbackDelayDebugErrorCount.value = 0;
       feedbackDelayDebugLastOutputSample.value = -999;
-      setDebugText('calls=0 errors=0 lastSample=-999');
+      feedbackDelayDebugDelaySamples.value = -1;
+      feedbackDelayDebugPeakAbs.value = -1;
+      setDebugText('calls=0 errors=0 delaySamples=-1 peak=-1 lastSample=-999');
       debugInterval = setInterval(() => {
         setDebugText(
-          `calls=${feedbackDelayDebugCallCount.value} errors=${feedbackDelayDebugErrorCount.value} lastSample=${feedbackDelayDebugLastOutputSample.value.toFixed(4)}`
+          `calls=${feedbackDelayDebugCallCount.value} errors=${feedbackDelayDebugErrorCount.value} delaySamples=${feedbackDelayDebugDelaySamples.value} peak=${feedbackDelayDebugPeakAbs.value.toFixed(4)} lastSample=${feedbackDelayDebugLastOutputSample.value.toFixed(4)}`
         );
       }, 200);
     }

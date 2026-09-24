@@ -31,6 +31,8 @@ import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
 export const feedbackDelayDebugCallCount: SharedValue<number> = makeMutable(0);
 export const feedbackDelayDebugErrorCount: SharedValue<number> = makeMutable(0);
 export const feedbackDelayDebugLastOutputSample: SharedValue<number> = makeMutable(-999);
+export const feedbackDelayDebugDelaySamples: SharedValue<number> = makeMutable(-1);
+export const feedbackDelayDebugPeakAbs: SharedValue<number> = makeMutable(-1);
 
 export class FeedbackDelayNode extends WorkletProcessingNode {
   readonly delayTime: LiveAudioParam;
@@ -63,6 +65,9 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     const debugCallCount = feedbackDelayDebugCallCount;
     const debugErrorCount = feedbackDelayDebugErrorCount;
     const debugLastOutputSample = feedbackDelayDebugLastOutputSample;
+    const debugDelaySamples = feedbackDelayDebugDelaySamples;
+    const debugPeakAbs = feedbackDelayDebugPeakAbs;
+    const maxDelaySamplesForDebug = state.maxDelaySamples;
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
@@ -75,11 +80,27 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
         params[name] = sharedParams[name].value;
       }
 
+      // Same clamp logic as feedbackDelayProcessor.ts's process() — just for
+      // display, so we can confirm the delay length is what we expect
+      // rather than something wildly off.
+      let computedDelaySamples = Math.floor(params.delayTime * sampleRate);
+      if (computedDelaySamples < 1) computedDelaySamples = 1;
+      if (computedDelaySamples > maxDelaySamplesForDebug - 1) computedDelaySamples = maxDelaySamplesForDebug - 1;
+      debugDelaySamples.value = computedDelaySamples;
+
       try {
         process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
         if (outputData.length > 0 && outputData[0].length > 0) {
           debugLastOutputSample.value = outputData[0][outputData[0].length - 1];
         }
+        let peak = 0;
+        for (let ch = 0; ch < outputData.length; ch++) {
+          for (let n = 0; n < outputData[ch].length; n++) {
+            const abs = Math.abs(outputData[ch][n]);
+            if (abs > peak) peak = abs;
+          }
+        }
+        if (peak > debugPeakAbs.value) debugPeakAbs.value = peak;
       } catch {
         debugErrorCount.value = debugErrorCount.value + 1;
         for (let ch = 0; ch < outputData.length; ch++) {
