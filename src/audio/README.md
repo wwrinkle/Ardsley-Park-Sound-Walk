@@ -236,16 +236,27 @@ anything else, to catch the native crash report while it's still there.
   just genuinely large; a reasonable next-processor candidate if the ones
   above get picked up again.
 
+## Real Strudel integration — since done, confirmed on-device
+
+**Update (2026-09-24): this section used to say real Strudel integration
+was out of scope for this pass — that's since been attempted and
+confirmed working end-to-end on-device, for both synth and sample
+patterns.** Kept here for history; see CLAUDE.md's "Real Strudel
+integration" and "Real sample-based patterns" sections for the full
+story (worklet crashes, missing globals, the `@kabelsalat/web` packaging
+bug, the `ChannelMergerNode`/`ConvolverNode` gaps, and the sample-bank/
+sample-name mixup all found and fixed along the way).
+
+- [x] **Synth-based pattern** (`note('c3 eb3 g3 c4').s('sawtooth').cutoff(800).room(0.6)`)
+      — confirmed working on-device, screen-lock survival confirmed too
+      (the core architectural bet this whole rewrite was made for).
+      `.room()` itself is currently a no-op — see CLAUDE.md, blocked on
+      an upstream `react-native-audio-api` `ConvolverNode` bug, not ours.
+- [x] **Sample-based pattern** (`s("bd sd")`, real network fetch of the
+      same 6-manifest default sample set strudel.cc itself loads) —
+      confirmed working on-device: real fetch, real `decodeAudioData`,
+      real playback, no errors.
+
 ## Not part of this pass at all
 
-- **Real Strudel integration** — actually importing `@strudel/*` +
-  `superdough` and getting a pattern string (`s("bd sn").crush(4)`) to
-  parse and play. Deliberately out of scope for this pass (see CLAUDE.md);
-  everything above is "the compat layer Strudel would need," not Strudel
-  itself.
-- **`globalThis.AudioWorkletNode = ...` / `context.audioWorklet.addModule`
-  stub** (`installWebAudioShim` in `webAudioShim.ts`) — written, not
-  called anywhere. This is the step that would let superdough's own
-  unmodified source resolve to this shim; only matters once real Strudel
-  integration starts.
 - Building the actual app (screens, zone logic, etc.) — still deferred.

@@ -1096,6 +1096,18 @@ Doesn't change anything for `bd`/`sd` (proven above), but the
 non-determinism was still a real bug waiting to bite some *other*,
 actually-overlapping sample name later.
 
+**CONFIRMED WORKING, on-device, end-to-end (2026-09-24).** Fresh build,
+syslog tail confirmed connected before launch. Pressed "Real Strudel
+Sample Pattern" — clean run, no errors: `[cyclist] start` →
+`[sampler] load sound "bd:0:0".. done! loaded 54.4 KiB in 129ms` →
+`[sampler] load sound "sd:0:0".. done! loaded 51.4 KiB in 104ms` →
+audible kick + snare → `[cyclist] stop`. Real network fetch (genuine
+GitHub-hosted file sizes, not a local/synthesized buffer) +
+`decodeAudioData` + playback, all working on-device. This closes out the
+sample-based pathway — real-world Strudel usage skews sample-based over
+synth-based, and it's now been proven working end-to-end on mobile, not
+just on web.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.
