@@ -1108,6 +1108,49 @@ sample-based pathway — real-world Strudel usage skews sample-based over
 synth-based, and it's now been proven working end-to-end on mobile, not
 just on web.
 
+## Effect-surface audit (2026-09-24)
+
+With both synth and sample patterns confirmed end-to-end, audited
+superdough's *whole* effect surface (every `fx.X` branch in
+`superdough.mjs`'s main trigger function, not just the AudioWorkletNode-
+based effects already swept for missing globals) before assuming the rest
+"just works" because it's built from already-confirmed native primitives.
+
+Re-ran the exhaustive bare-global sweep (`new X(`, `X.prototype.`,
+`typeof X`) across *every* reachable superdough file at once, not
+incrementally. Clean — everything found is already polyfilled or a
+universal JS builtin. The polyfill set built up over this whole
+integration is genuinely comprehensive; no new missing-global bugs.
+
+**One real gap found**: cross-checked every `registerProcessor(...)` call
+in `worklets.mjs` against this project's own tracking and found superdough
+registers **15** worklet processors total, not the 14 accounted for (10
+ported + 4 documented blockers). `djf-processor` (a single-knob DJ
+mixer-style crossfade filter, used by `.djf()`) had simply been missed —
+never ported, never flagged as blocked either. Ported it
+(`djfProcessor.ts`, following the exact established pattern — self-
+contained `process()`, per-channel state via `createState()`, matching
+`ladderProcessor.ts`'s shape since both are stateful per-channel filters),
+parity-tested (5 cases, matches superdough's real `DJFProcessor`), added
+demo buttons to both `App.tsx` and `web-demo`, copied the verbatim
+processor source into `web-demo/public/worklets/superdough-processors.js`.
+Confirmed working on web. Not yet tested on mobile.
+
+Everything else in the effect surface (`.cutoff()`/`.hcutoff()`/
+`.bandf()` filters, `.pan()`, `.phaserrate()`, `.compressor()`,
+`.tremolo()`, `.vowel()`, orbit-level delay/reverb) is built from native
+`react-native-audio-api` primitives already individually confirmed
+working (`BiquadFilter`, `GainNode`, `ConstantSourceNode`,
+`StereoPanner`; `AnalyserNode` also confirmed implemented, for
+`.analyze()`) — but none of them have been exercised through an actual
+real Strudel pattern parameter yet, only via isolated native-node demo
+buttons. Orbit-level delay (`orbitBus.getDelay()`) and reverb
+(`orbitBus.getReverb()`) both route through the same `BaseAudioContext.
+prototype.createFeedbackDelay`/`createReverb` patches already fixed
+earlier — confirmed by reading `superdoughoutput.mjs`'s `Orbit` class
+directly, not a separate code path, so no new bug there (reverb is still
+blocked on the same upstream `ConvolverNode` issue either way).
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

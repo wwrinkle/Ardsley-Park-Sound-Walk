@@ -48,6 +48,7 @@ import { envelopeProcessor } from './processors/envelopeProcessor';
 import { transientProcessor } from './processors/transientProcessor';
 import { pulseOscillatorProcessor } from './processors/pulseOscillatorProcessor';
 import { supersawOscillatorProcessor } from './processors/supersawOscillatorProcessor';
+import { djfProcessor } from './processors/djfProcessor';
 
 // TEMPORARY diagnostic (2026-09-24): "Ladder Filter Envelope" plays no
 // sound at all, first real on-device exercise of computeAutomatedValue's
@@ -77,6 +78,7 @@ const registry = new Map<string, WorkletProcessorModule<any>>([
   ['transient-processor', transientProcessor],
   ['pulse-oscillator', pulseOscillatorProcessor],
   ['supersaw-oscillator', supersawOscillatorProcessor],
+  ['djf-processor', djfProcessor],
 ]);
 
 // For processors not yet ported (or app-specific ones) to add themselves

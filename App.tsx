@@ -513,6 +513,35 @@ const demos: Demo[] = [
     },
   },
   {
+    id: 'djf',
+    label: 'DJ Filter',
+    source: 'shim',
+    description:
+      "Sustained sawtooth through djf-processor — a single-knob DJ mixer-style filter (center = bypass, one direction sweeps toward low-pass/muffled, the other toward high-pass/thin), automated via LiveAudioParam from bright -> bypass -> muffled. Found while auditing superdough's full effect surface: superdough registers 15 worklet processors total, this one (used by .djf()) had been missed from tracking entirely until now.",
+    durationMs: 3000,
+    play: (context) => {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 220;
+
+      const djf = new AudioWorkletNode(context, 'djf-processor');
+      const value = djf.parameters.get('value')!;
+      const t0 = context.currentTime;
+      value.setValueAtTime(0.9, t0);
+      value.linearRampToValueAtTime(0.5, t0 + 1.0);
+      value.linearRampToValueAtTime(0.05, t0 + 2.5);
+
+      const gain = context.createGain();
+      gain.gain.value = 0.25;
+
+      osc.connect(djf);
+      djf.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 2.8);
+    },
+  },
+  {
     id: 'feedback-delay',
     label: 'Feedback Delay',
     source: 'shim',
