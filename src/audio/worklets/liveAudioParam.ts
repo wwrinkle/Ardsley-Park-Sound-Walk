@@ -107,6 +107,25 @@ export function computeAutomatedValue(scheduleJson: string, baseValue: number, c
 }
 
 export class LiveAudioParam {
+  // DEVICE-VERIFIED BUG FIX (2026-09-24): the schedule used to be
+  // read-modify-written straight through `schedule.value` on every call
+  // (read the SharedValue, push an event, write it back). On a real device,
+  // three back-to-back calls (setValueAtTime + two
+  // exponentialRampToValueAtTime, in a single synchronous burst, matching
+  // superdough's real getParamADSR usage) resulted in a schedule containing
+  // only the LAST event — each read-back was seeing stale data, as if the
+  // previous write in the same tick hadn't landed yet, even though the
+  // final write does land (confirmed via `[LADDERENV]` device logs: schedule
+  // showed just the third call's event from the very first worklet block).
+  // Root cause not fully pinned down (Reanimated SharedValue read-after-
+  // write semantics within one synchronous JS-thread burst, is the leading
+  // suspect, unconfirmed), but the fix is robust regardless: `events` here
+  // is a plain JS array, the actual source of truth, never read back from
+  // `schedule`. `schedule` (the SharedValue<string>) is now write-only from
+  // the JS thread's perspective — published after every mutation purely for
+  // the worklet side to read, never round-tripped back through itself.
+  private readonly events: AutomationEvent[] = [];
+
   // `schedule` must be the SAME SharedValue instance the worklet closure
   // that reads this param was built with (via computeAutomatedValue) —
   // constructing one internally here would leave it invisible to the
@@ -125,6 +144,7 @@ export class LiveAudioParam {
     this.base.value = next;
     // A direct .value assignment is a hard reset in real Web Audio too —
     // clears any pending automation rather than letting it resume later.
+    this.events.length = 0;
     this.schedule.value = EMPTY_SCHEDULE;
   }
 
@@ -144,19 +164,20 @@ export class LiveAudioParam {
   }
 
   cancelScheduledValues(cancelTime: number): this {
-    const events = this.readEvents().filter((event) => event.t < cancelTime);
-    this.schedule.value = JSON.stringify(events);
+    const kept = this.events.filter((event) => event.t < cancelTime);
+    this.events.length = 0;
+    this.events.push(...kept);
+    this.publish();
     return this;
   }
 
-  private readEvents(): AutomationEvent[] {
-    return this.schedule.value === EMPTY_SCHEDULE ? [] : (JSON.parse(this.schedule.value) as AutomationEvent[]);
+  private pushEvent(event: AutomationEvent): void {
+    this.events.push(event);
+    this.events.sort((a, b) => a.t - b.t);
+    this.publish();
   }
 
-  private pushEvent(event: AutomationEvent): void {
-    const events = this.readEvents();
-    events.push(event);
-    events.sort((a, b) => a.t - b.t);
-    this.schedule.value = JSON.stringify(events);
+  private publish(): void {
+    this.schedule.value = this.events.length === 0 ? EMPTY_SCHEDULE : JSON.stringify(this.events);
   }
 }

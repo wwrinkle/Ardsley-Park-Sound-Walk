@@ -465,12 +465,35 @@ was guarded, which is exactly what let this specific exception through
 unguarded. **General lesson, worth remembering for any future helper
 function meant to be called from inside a worklet**: it needs its own
 `'worklet'` directive, not just self-contained code and a safe capture
-pattern — both are necessary, neither alone is sufficient. Re-confirming
-on-device is still the next step for this fix specifically (the crash
-itself is fixed; the *automation math* — the actual point of this whole
-addition — still needs its first real on-device pass now that the crash
-is out of the way). See `src/audio/README.md`'s "Ladder Filter Envelope"
-entry.
+pattern — both are necessary, neither alone is sufficient.
+
+**Second bug, same day, once the crash was out of the way**: with the
+crash fixed, "Ladder Filter Envelope" ran without erroring but produced
+no sound at all. `[LADDERENV]` device logs showed the schedule containing
+only the *last* of the three scheduled events
+(`cutoff.setValueAtTime(200, t0)`, then two
+`.exponentialRampToValueAtTime(...)` calls) from the very first worklet
+block — as if each call had overwritten the previous one instead of
+appending to it. Root cause: `LiveAudioParam`'s original implementation
+read the schedule back from its own `SharedValue<string>`
+(`this.schedule.value`) on every call — a read-modify-write. Three such
+calls in one synchronous JS-thread burst (exactly how `getParamADSR`
+calls them) resulted in each read seeing stale data, as if the previous
+same-tick write hadn't landed — even though the final write clearly does
+land eventually (it was the one event that survived). Not fully
+root-caused (Reanimated `SharedValue` read-after-write semantics within a
+single synchronous burst is the leading suspect, unconfirmed), but the
+fix is robust regardless of the exact mechanism: `LiveAudioParam` now
+keeps `events` as a plain JS array (the real source of truth, JS-thread-
+only, never touched by a worklet), and treats `schedule` (the
+`SharedValue<string>`) as **write-only** from the JS thread's side —
+published after every mutation for the worklet to read, never read back
+by the JS thread itself. **Lesson for any future code that uses a
+SharedValue to accumulate state across multiple JS-thread calls**: don't
+round-trip your own writes through it as a read-modify-write; keep the
+authoritative copy as a plain local value and use the SharedValue purely
+as a one-way publish channel. Not yet re-confirmed on-device as of this
+writing. See `src/audio/README.md`'s "Ladder Filter Envelope" entry.
 
 **A related gap found but NOT fixed this pass, flagged for later**:
 `nodePools.mjs`'s `getParams(node)` finds a node's automatable params two

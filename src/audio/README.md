@@ -134,11 +134,16 @@ themselves changed.
       fixed this pass (pooling can't find named-property params via
       `instanceof AudioParam`; `WeakRef` support in Hermes unverified).
       Covered by Jest tests (`src/audio/worklets/__tests__/
-      liveAudioParam.test.ts`) proving the scheduling math is correct;
-      the crash blocking this from even being tested is now fixed, but
-      the automation itself is **still not yet confirmed on a real
-      worklet on-device** — press this button and listen for a smooth
-      low→high→low filter sweep (compare against `web-demo`'s identical
+      liveAudioParam.test.ts`) proving the scheduling math is correct.
+      **Two bugs found and fixed in sequence on-device**: first the
+      `computeAutomatedValue` crash (above), then — once that was out of
+      the way — a real accumulation bug where three scheduled events in
+      one synchronous burst collapsed down to just the last one (schedule
+      read back from its own SharedValue immediately after writing it,
+      unreliable within one JS-thread tick — see CLAUDE.md's "Second bug,
+      same day" addendum). Both fixed; **still not yet confirmed on a
+      real worklet on-device** — press this button and listen for a
+      smooth low→high→low filter sweep (compare against `web-demo`'s identical
       demo, real native `AudioParam` automation, already known-correct).
 - [ ] **Pulse Oscillator** (`pulse-oscillator`) — device-tested
       2026-09-24: no sound at all. Found and fixed a real bug, the same
