@@ -121,6 +121,20 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
 // Not called automatically anywhere — call once (e.g. alongside
 // installWebAudioShim) before any code expects `context.createFeedbackDelay`
 // to exist.
+//
+// IMPORTANT ordering requirement for whenever real Strudel/superdough
+// integration starts: superdough's actual feedbackdelay.mjs does this
+// exact same prototype patch itself, but with its native-DelayNode
+// graph-cycle version, which is confirmed broken on react-native-audio-api
+// (see CLAUDE.md's "The native graph rejects cycles" section). Whichever
+// patch runs LAST wins — so this must be called AFTER superdough's own
+// modules have been imported/evaluated, not before or alongside. Getting
+// the order wrong means superdough's own patch silently clobbers this one:
+// same single-tap-only symptom, no error, and this fix sitting right here
+// unused with nothing pointing at why. Consider asserting
+// `BaseAudioContext.prototype.createFeedbackDelay === <this function>`
+// right before first real use, rather than trusting import order to stay
+// correct as the integration code evolves.
 export function installFeedbackDelay(): void {
   (BaseAudioContext.prototype as unknown as Record<string, unknown>).createFeedbackDelay = function (
     this: BaseAudioContext,
