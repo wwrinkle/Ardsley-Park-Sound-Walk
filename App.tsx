@@ -16,7 +16,12 @@ import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
 import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
-import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
+import {
+  FeedbackDelayNode,
+  feedbackDelayDebugCallCount,
+  feedbackDelayDebugErrorCount,
+  feedbackDelayDebugLastOutputSample,
+} from './src/audio/worklets/feedbackDelay';
 
 type Source = 'native' | 'shim' | 'planned';
 
@@ -502,6 +507,7 @@ const demos: Demo[] = [
 
 export default function App() {
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [debugText, setDebugText] = useState<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
 
   const run = (demo: Demo) => {
@@ -511,18 +517,42 @@ export default function App() {
 
     const context = new AudioContext();
     contextRef.current = context;
+
+    // TEMPORARY diagnostic for the feedback-delay silent-echo bug — see
+    // feedbackDelay.ts. Polls the worklet's own call/error/last-sample
+    // counters and shows them on-screen, since nothing about this call
+    // path reaches any console or crash log. Remove once resolved.
+    let debugInterval: ReturnType<typeof setInterval> | null = null;
+    if (demo.id === 'feedback-delay') {
+      feedbackDelayDebugCallCount.value = 0;
+      feedbackDelayDebugErrorCount.value = 0;
+      feedbackDelayDebugLastOutputSample.value = -999;
+      setDebugText('calls=0 errors=0 lastSample=-999');
+      debugInterval = setInterval(() => {
+        setDebugText(
+          `calls=${feedbackDelayDebugCallCount.value} errors=${feedbackDelayDebugErrorCount.value} lastSample=${feedbackDelayDebugLastOutputSample.value.toFixed(4)}`
+        );
+      }, 200);
+    }
+
     demo.play(context);
 
     setPlayingId(demo.id);
     setTimeout(() => {
       context.close();
       setPlayingId((current) => (current === demo.id ? null : current));
+      if (debugInterval) clearInterval(debugInterval);
     }, demo.durationMs);
   };
 
   return (
     <View style={styles.container}>
       <StatusBar style="auto" />
+      {debugText && (
+        <View style={styles.debugBanner}>
+          <Text style={styles.debugText}>{debugText}</Text>
+        </View>
+      )}
       <FlatList
         contentContainerStyle={styles.list}
         data={demos}
@@ -568,6 +598,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     paddingTop: 60,
+  },
+  debugBanner: {
+    backgroundColor: '#111',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  debugText: {
+    color: '#0f0',
+    fontFamily: 'Courier',
+    fontSize: 13,
   },
   list: {
     paddingHorizontal: 16,

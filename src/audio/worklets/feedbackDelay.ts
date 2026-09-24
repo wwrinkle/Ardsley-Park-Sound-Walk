@@ -23,6 +23,15 @@ import type { ParamValues } from './types';
 import { LiveAudioParam } from './liveAudioParam';
 import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
 
+// TEMPORARY diagnostic (2026-09-24): two on-device builds with echoes still
+// silent even after removing the one suspicious `new Float32Array(...)`
+// worklet-thread allocation. Rather than guess again, surface real
+// call/error counts in the UI — see App.tsx's 'feedback-delay' demo, which
+// polls these. Remove once the actual cause is found; not meant to ship.
+export const feedbackDelayDebugCallCount: SharedValue<number> = makeMutable(0);
+export const feedbackDelayDebugErrorCount: SharedValue<number> = makeMutable(0);
+export const feedbackDelayDebugLastOutputSample: SharedValue<number> = makeMutable(-999);
+
 export class FeedbackDelayNode extends WorkletProcessingNode {
   readonly delayTime: LiveAudioParam;
   readonly feedback: LiveAudioParam;
@@ -46,8 +55,19 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     const process = feedbackDelayProcessor.process;
     const sampleRate = context.sampleRate;
 
+    // Local re-bindings of the module-level debug SharedValues — captured
+    // into the worklet closure this way (not referenced by their top-level
+    // names directly) to match the one confirmed-safe capture pattern
+    // documented in CLAUDE.md's crash section. See the TEMPORARY comment
+    // above these exports.
+    const debugCallCount = feedbackDelayDebugCallCount;
+    const debugErrorCount = feedbackDelayDebugErrorCount;
+    const debugLastOutputSample = feedbackDelayDebugLastOutputSample;
+
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
+
+      debugCallCount.value = debugCallCount.value + 1;
 
       const params: ParamValues = {};
       for (let i = 0; i < paramNames.length; i++) {
@@ -57,7 +77,11 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
 
       try {
         process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
+        if (outputData.length > 0 && outputData[0].length > 0) {
+          debugLastOutputSample.value = outputData[0][outputData[0].length - 1];
+        }
       } catch {
+        debugErrorCount.value = debugErrorCount.value + 1;
         for (let ch = 0; ch < outputData.length; ch++) {
           outputData[ch].fill(0);
         }
