@@ -132,3 +132,30 @@ if (typeof (globalThis as { document?: unknown }).document === 'undefined') {
   };
   (globalThis as unknown as { document: unknown }).document = documentStub;
 }
+
+// TEMPORARY DIAGNOSTIC (2026-09-24): the GainNode/ConstantSourceNode/
+// StereoPannerNode/WaveShaperNode/DynamicsCompressorNode polyfill sweep
+// above was device-tested and the app still hit
+// `Property 'GainNode' doesn't exist` at the exact same [getTrigger] call
+// site as before the fix -- despite the fix being confirmed present in the
+// built commit and using the identical mechanism that already worked for
+// OfflineAudioContext/ChannelMergerNode/ChannelSplitterNode/document in
+// this same file. Logging what this file's own top-level code actually
+// produced, rather than continuing to reason about it statically. Remove
+// once the real cause is found.
+console.log(
+  '[POLYFILLCHECK]',
+  JSON.stringify({
+    window: typeof (globalThis as Record<string, unknown>).window,
+    document: typeof (globalThis as Record<string, unknown>).document,
+    OfflineAudioContext: typeof (globalThis as Record<string, unknown>).OfflineAudioContext,
+    ChannelMergerNode: typeof (globalThis as Record<string, unknown>).ChannelMergerNode,
+    ChannelSplitterNode: typeof (globalThis as Record<string, unknown>).ChannelSplitterNode,
+    GainNode: typeof (globalThis as Record<string, unknown>).GainNode,
+    ConstantSourceNode: typeof (globalThis as Record<string, unknown>).ConstantSourceNode,
+    StereoPannerNode: typeof (globalThis as Record<string, unknown>).StereoPannerNode,
+    WaveShaperNode: typeof (globalThis as Record<string, unknown>).WaveShaperNode,
+    DynamicsCompressorNode: typeof (globalThis as Record<string, unknown>).DynamicsCompressorNode,
+    importedGainNodeType: typeof GainNode,
+  }),
+);
