@@ -102,89 +102,61 @@ app exercises them for contrast against the shim-built ones.
       matches web-demo. Effect-style with *no live AudioParams at all* —
       confirms construction-time `processorOptions` config reaches the
       worklet correctly.
-
-## Shim-built: implemented, parity-tested against superdough's real source, NOT yet device-tested
-
-Each of these has a Jest test (`src/audio/worklets/processors/__tests__/`)
-comparing numeric output against superdough's actual, unmodified processor
-class — not a reimplementation compared to itself. That proves the DSP math
-is right. It does **not** prove the real-time worklet plumbing works
-correctly on-device for each one — that's what this checklist is for.
-
-**⚠ Regression note (2026-09-24)**: adding automation support briefly
-crashed *every* shim-built button except Transient Shaper (the only
-zero-parameter processor) — a missing `'worklet'` directive on
-`computeAutomatedValue`, called unguarded outside the existing try/catch.
-Fixed same day (see CLAUDE.md's "LiveAudioParam needed real automation
-methods" section, "CONFIRMED CRASH" addendum). Everything below marked
-`[x]` was confirmed *before* this regression — technically all of it
-needs a quick re-confirmation pass now that the fix is in, not just the
-items below still marked `[ ]`, even though nothing about those items
-themselves changed.
-
-- [ ] **Ladder Filter Envelope** (new demo, exercises `LiveAudioParam`'s
-      new `setValueAtTime`/`exponentialRampToValueAtTime` automation
-      support) — confirmed by reading superdough's real source that
-      `helpers.mjs`'s `getParamADSR` calls these methods directly on
-      worklet params (e.g. the ladder filter's `frequency`); before
-      2026-09-24 `LiveAudioParam` only had a plain `.value`, so any real
-      pattern using a filter-cutoff envelope would have thrown. See
-      CLAUDE.md's "LiveAudioParam needed real automation methods" section
-      for the full finding, including two related gaps found but not
-      fixed this pass (pooling can't find named-property params via
-      `instanceof AudioParam`; `WeakRef` support in Hermes unverified).
-      Covered by Jest tests (`src/audio/worklets/__tests__/
-      liveAudioParam.test.ts`) proving the scheduling math is correct.
-      **Two bugs found and fixed in sequence on-device**: first the
-      `computeAutomatedValue` crash (above), then — once that was out of
-      the way — a real accumulation bug where three scheduled events in
-      one synchronous burst collapsed down to just the last one (schedule
-      read back from its own SharedValue immediately after writing it,
-      unreliable within one JS-thread tick — see CLAUDE.md's "Second bug,
-      same day" addendum). Both fixed; **still not yet confirmed on a
-      real worklet on-device** — press this button and listen for a
-      smooth low→high→low filter sweep (compare against `web-demo`'s identical
-      demo, real native `AudioParam` automation, already known-correct).
-- [ ] **Pulse Oscillator** (`pulse-oscillator`) — device-tested
-      2026-09-24: no sound at all. Found and fixed a real bug, the same
-      class as the original ladder crash: `applySemitoneDetuneToFrequency`
-      was declared as a sibling module-level `const`, referenced from
-      *inside* `process()` — a worklet-tagged function referencing a
-      top-level binding outside its own body isn't reliably captured
-      across the runtime boundary (see CLAUDE.md's "real-time worklets"
-      crash section). Fixed by nesting it inside `process()`, matching
-      every other helper in this file. **Not yet re-confirmed on-device**
-      — fix is applied but unbuilt as of this writing. A sweep of every
-      other processor for this same pattern (sibling top-level
-      const/function referenced from inside a worklet-tagged `process()`)
-      turned up nothing else — `compressorProcessor.ts` and
-      `distortProcessor.ts` both have top-level helpers, but neither is
-      referenced from inside `process()` (compressor's `process` has its
-      own nested duplicate; distort's `process` only reads
-      `state.algorithmIndex`, a plain number resolved once in
-      `createState()` on the JS thread, which is a safe context to
-      reference top-level bindings from since it isn't itself a worklet).
-- [ ] **Supersaw Oscillator** (`supersaw-oscillator`) — same bug and same
-      fix as Pulse Oscillator above (`applySemitoneDetuneToFrequency` was
-      the culprit here too). **Not yet re-confirmed on-device.** Also
-      stateful (per-voice phase array). Also the only processor in this
-      pass that uses `.port.postMessage()` — confirms the SharedValue-backed
-      mailbox in `webAudioShim.ts` actually works on-device, not just in
-      the constructed-but-never-called sense. Real superdough constructs
-      this node with `{ outputChannelCount: [2] }` (stereo L/R written
+- [x] **Ladder Filter Envelope** (exercises `LiveAudioParam`'s
+      `setValueAtTime`/`exponentialRampToValueAtTime` automation support)
+      — confirmed working 2026-09-24: smooth low→high→low filter sweep,
+      matching `web-demo`'s real native `AudioParam` reference. Two real
+      bugs found and fixed on the way here (both documented in full in
+      CLAUDE.md's "LiveAudioParam needed real automation methods"
+      section): (1) a missing `'worklet'` directive on
+      `computeAutomatedValue` crashed every shim-built button except
+      Transient Shaper (the only zero-parameter processor) the first time
+      automation support was added; (2) once that was fixed, the
+      schedule was collapsing to just its last scheduled event (a
+      read-modify-write race against its own `SharedValue`) — fixed by
+      making the event list a plain JS array, `SharedValue` write-only.
+      Two related gaps found but not fixed this pass: pooling can't find
+      named-property params via `instanceof AudioParam`
+      (`DynamicsCompressorNode`/`FeedbackDelayNode`); `WeakRef` support in
+      Hermes for real node pooling is unverified.
+- [x] **Pulse Oscillator** (`pulse-oscillator`) — confirmed working
+      2026-09-24, matches web-demo. Found and fixed a real bug on the way:
+      `applySemitoneDetuneToFrequency` was declared as a sibling
+      module-level `const`, referenced from *inside* `process()` — the
+      same class of bug as the original ladder crash (a worklet-tagged
+      function referencing a top-level binding outside its own body isn't
+      reliably captured across the runtime boundary). Fixed by nesting it
+      inside `process()`, matching every other helper in the file. A
+      sweep of every other processor for this same pattern turned up
+      nothing else (`compressorProcessor.ts`/`distortProcessor.ts` both
+      have top-level helpers, but neither is referenced from inside
+      `process()` itself).
+- [x] **Supersaw Oscillator** (`supersaw-oscillator`) — confirmed working
+      2026-09-24, matches web-demo. Same bug and fix as Pulse Oscillator
+      above. Also the only processor in this pass that uses
+      `.port.postMessage()` — confirms the SharedValue-backed mailbox in
+      `webAudioShim.ts` works on-device. Real superdough constructs this
+      node with `{ outputChannelCount: [2] }` (stereo L/R written
       separately); `react-native-audio-api`'s `createWorkletSourceNode`
-      has no equivalent option in its public API (checked
-      `BaseAudioContext.ts` — no channel-count param at all), so
-      `supersawOscillatorProcessor.ts` defensively collapses to mono
-      (`output.length > 1 ? output[1] : output[0]`) when only one channel
-      is provided. Expect it to sound narrower/more mono on-device than in
-      `web-demo` — that's a real library gap, not a bug to chase.
+      has no equivalent option in its public API, so
+      `supersawOscillatorProcessor.ts` defensively collapses to mono —
+      confirmed it does sound narrower/more mono on-device than
+      `web-demo`, matching the predicted (and accepted) library gap.
 - [x] **Dynamics Compressor** (`compressorNode.ts`'s `DynamicsCompressorNode`)
       — confirmed working, matches web-demo. Not registered through the
       `AudioWorkletNode` registry at all; its own dedicated class with
       named `.threshold`/`.ratio`/`.knee`/`.attack`/`.release` params,
       matching how superdough actually constructs it
       (`new DynamicsCompressorNode(ac, {})`, not `getWorklet()`).
+
+**Everything shim-built is now confirmed working on-device** — this
+section (previously "NOT yet device-tested") is empty as of 2026-09-24.
+One unreproduced crash was reported during this final pass, cause
+unknown, not yet investigated (no crash-log/syslog data captured for
+it) — noted here to watch for, not chased blindly per the established
+methodology (get real data before theorizing). If it recurs, pull
+`pymobiledevice3 crash ls`/`crash pull` immediately after, before doing
+anything else, to catch the native crash report while it's still there.
 
 ## Explicitly not ported this pass — real blockers, not oversights
 

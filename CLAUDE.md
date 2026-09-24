@@ -528,14 +528,31 @@ checked. Worth a quick confirmation before real pooling is wired up.
 confirmed working on-device — read that, not just this summary, before
 picking up testing or further porting.**
 
-**Update (2026-09-24) — the biggest open risk just resolved favorably:**
-sample playback (`context.decodeAudioData()` + `createBufferSource()`) is
-**confirmed working on-device, natively, with zero shim code needed**. Real
-Strudel/superdough usage is mostly sample-based (`s("bd sn")` style), not
-synth-based, so this was the single largest unknown standing between the
-current shim and a real pattern actually playing — see `src/audio/
-README.md`'s "Sample Playback" entry. Everything below this note in this
-section is the older, more pessimistic 2026-09-22 snapshot (registry
+**Update (2026-09-24) — the whole demo-app checklist is now confirmed
+working on-device.** Every shim-built processor/node in
+`src/audio/README.md` is checked off — `src/audio/README.md`'s "Shim-built:
+implemented, parity-tested... NOT yet device-tested" section (previously
+the bulk of the open work) is now empty. Along the way: sample playback
+(`context.decodeAudioData()` + `createBufferSource()`) turned out to work
+**natively, with zero shim code needed** — real Strudel/superdough usage
+is mostly sample-based (`s("bd sn")` style), not synth-based, so this was
+the single largest unknown standing between the shim and a real pattern
+actually playing, and it resolved favorably. `LiveAudioParam` gained real
+automation methods (`setValueAtTime`/ramps/`cancelScheduledValues`),
+confirmed necessary by reading superdough's own `getParamADSR` usage, and
+two real bugs surfaced and got fixed getting there (a missing `'worklet'`
+directive crashed the app; a read-modify-write race collapsed automation
+schedules to their last event only) — both documented in full in the
+"LiveAudioParam needed real automation methods" section above. Remaining
+known gaps: the 4 unported processors (wavetable/byte-beat/generic/
+phase-vocoder, see README.md), the `instanceof AudioParam` pooling-
+detection gap, unverified `WeakRef`/Hermes support for pooling, and one
+unreproduced on-device crash with no captured diagnostic data yet. Real
+Strudel/superdough integration itself (installing the actual `@strudel/*`
+packages, wiring `installWebAudioShim()`/`installFeedbackDelay()`,
+getting a real pattern string to parse and play) has not been started.
+Everything below this note in this section is the older, more pessimistic
+2026-09-22 snapshot (registry
 statuses especially are stale — most of what's listed as "not yet
 device-tested" here has since been confirmed, see README.md) — kept for
 history, not current status.
