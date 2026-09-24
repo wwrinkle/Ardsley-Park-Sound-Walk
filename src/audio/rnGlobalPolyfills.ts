@@ -24,6 +24,7 @@
 
 import {
   OfflineAudioContext,
+  BaseAudioContext,
   GainNode,
   ConstantSourceNode,
   StereoPannerNode,
@@ -107,6 +108,29 @@ setGlobalIfMissing('StereoPannerNode', StereoPannerNode);
 setGlobalIfMissing('WaveShaperNode', WaveShaperNode);
 setGlobalIfMissing('DynamicsCompressorNode', DynamicsCompressorNode);
 
+// DEVICE-VERIFIED (2026-09-24), found via a real syslog capture at the
+// exact right moment (earlier attempts kept missing it -- the crash below
+// happens within milliseconds of process start, at MODULE IMPORT time, not
+// from a button press, so a syslog tail started even slightly late showed
+// nothing at all -- easy to mistake for a genuine hang, which is what
+// happened for a while before this capture landed): once GainNode above is
+// polyfilled, superdough/vowel.mjs's top-level `if (typeof GainNode !==
+// 'undefined') { ...; BaseAudioContext.prototype.createVowelFilter = ...
+// }` guard now passes, and its body references bare `BaseAudioContext`
+// with no guard of its own -- `ReferenceError: Property 'BaseAudioContext'
+// doesn't exist`, thrown during `[runtime not ready]` before React ever
+// mounts, hence the blank white screen with zero console output (nothing
+// after this point in the bundle's top-level evaluation ever runs,
+// including App.tsx's own component definition). Confirmed a real,
+// exported runtime class (not just a TS type) from react-native-audio-api
+// -- `export { default as BaseAudioContext } from './core/BaseAudioContext'`
+// in api.ts -- so it polyfills the same way as everything else here.
+// reverb.mjs and feedbackdelay.mjs reference the same bare
+// `BaseAudioContext` inside their own `AudioContext`/`DelayNode` guards;
+// this fixes all three regardless of whether those specific guards ever
+// pass.
+setGlobalIfMissing('BaseAudioContext', BaseAudioContext);
+
 // Minimal no-op DOM stub — not a real document, just enough surface area
 // to stop code that assumes "window exists => document exists" (true in
 // every real environment, not true after the window polyfill above) from
@@ -131,43 +155,4 @@ if (typeof (globalThis as { document?: unknown }).document === 'undefined') {
     },
   };
   (globalThis as unknown as { document: unknown }).document = documentStub;
-}
-
-// TEMPORARY DIAGNOSTIC (2026-09-24): the GainNode/ConstantSourceNode/
-// StereoPannerNode/WaveShaperNode/DynamicsCompressorNode polyfill sweep
-// above was device-tested and the app still hit
-// `Property 'GainNode' doesn't exist` at the exact same [getTrigger] call
-// site as before the fix -- despite the fix being confirmed present in the
-// built commit and using the identical mechanism that already worked for
-// OfflineAudioContext/ChannelMergerNode/ChannelSplitterNode/document in
-// this same file.
-//
-// DEVICE-VERIFIED: calling console.log(...) unconditionally at this file's
-// own MODULE-EVAL time (i.e. at app startup, before React mounts) produced
-// a full white-screen hang -- process alive (confirmed via `pymobiledevice3
-// developer dvt proclist`), zero syslog output at all (not even routine
-// UIKitCore noise), no crash report generated. Every other console.log
-// used successfully in this project so far ([LADDERENV], [FBDELAY],
-// [cyclist] start, [getTrigger] error) fires from INSIDE a button-press
-// handler, after RN's bridge/console-forwarding is already up -- never
-// this early. Exporting this as a function instead, called from
-// strudelSetup.ts's toggleStrudelProofOfLife() on first press, not at
-// import time. Remove once the real GainNode cause is found.
-export function logPolyfillCheck(): void {
-  console.log(
-    '[POLYFILLCHECK]',
-    JSON.stringify({
-      window: typeof (globalThis as Record<string, unknown>).window,
-      document: typeof (globalThis as Record<string, unknown>).document,
-      OfflineAudioContext: typeof (globalThis as Record<string, unknown>).OfflineAudioContext,
-      ChannelMergerNode: typeof (globalThis as Record<string, unknown>).ChannelMergerNode,
-      ChannelSplitterNode: typeof (globalThis as Record<string, unknown>).ChannelSplitterNode,
-      GainNode: typeof (globalThis as Record<string, unknown>).GainNode,
-      ConstantSourceNode: typeof (globalThis as Record<string, unknown>).ConstantSourceNode,
-      StereoPannerNode: typeof (globalThis as Record<string, unknown>).StereoPannerNode,
-      WaveShaperNode: typeof (globalThis as Record<string, unknown>).WaveShaperNode,
-      DynamicsCompressorNode: typeof (globalThis as Record<string, unknown>).DynamicsCompressorNode,
-      importedGainNodeType: typeof GainNode,
-    }),
-  );
 }

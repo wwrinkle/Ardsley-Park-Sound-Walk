@@ -785,6 +785,90 @@ suggests those files aren't actually reachable from the current import
 chain — left alone rather than speculatively polyfilled ahead of any
 evidence they're needed.
 
+**Update: the GainNode-class fix was real, but device-testing it produced a
+new symptom that took a long detour to actually diagnose — a blank white
+screen at launch, no buttons, no crash report, and (seemingly) zero syslog
+output.** Worth recording the detour in full since the eventual lesson is
+reusable.
+
+First hypothesis (wrong, but not unreasonable at the time): a temporary
+`console.log(...)` diagnostic had just been added directly at
+`rnGlobalPolyfills.ts`'s own module-eval time (i.e. before React mounts) to
+inspect what the GainNode-class polyfills actually produced at runtime.
+Every `console.log` used successfully elsewhere in this project fires from
+inside a button-press handler, never this early — so when the very next
+on-device test white-screened, that looked like the obvious cause. Moved
+the diagnostic into an exported function called from
+`toggleStrudelProofOfLife()` on first press instead, shipped it, tested
+again — **same white screen.** That build's startup code path was
+otherwise identical to the last confirmed-working one, which was the first
+real sign the console.log theory was wrong.
+
+Second, much stronger piece of evidence: re-flashed the *exact same .ipa
+bytes* from the earlier confirmed-working build (no rebuild at all, just
+re-downloaded that CI run's artifact and reinstalled it) — **it also
+white-screened.** Identical bytes behaving differently ruled out a code
+regression entirely and pointed at something environmental: device state,
+signing/provisioning, or network. Went deep down that path — checked the
+`sideload:install` output (clean, no errors, "Done! 100%"), did a full
+device power-cycle (no change), switched WiFi networks (2.4GHz and 5GHz
+bands of the same router — no change), manually set DNS to 8.8.8.8 on both
+bands (no change, ruling out a filtering DNS server), checked
+Settings → General → VPN & Device Management (both the Capacitor and RN
+app's developer profiles showed "Verified", and no "Unable to Verify
+App"/"Untrusted Developer" alert had ever appeared, which argued against
+the on-first-launch Apple code-signing-verification-needs-internet theory
+that matched the symptom shape from web research). None of this was
+wasted motion exactly — it genuinely ruled out real candidate causes — but
+none of it was the actual bug either.
+
+**What actually resolved it**: re-ran the syslog capture, but this time it
+happened to be live *before* the relaunch instead of started a moment
+after, and caught a real error that every previous capture attempt had
+simply missed the timing window for:
+`ReferenceError: Property 'BaseAudioContext' doesn't exist`, thrown during
+`[runtime not ready]`, immediately after `@strudel/core loaded` — i.e. at
+MODULE IMPORT time, within milliseconds of process start, before React
+ever mounts. **This crash has no tail — it's not a hang, it just happens
+too fast for a syslog tail started even slightly late to catch anything at
+all**, which is exactly why it kept presenting as "zero output, process
+alive, no crash report" and got misread as a genuine hang for several
+rounds. Lesson for next time a white-screen-at-launch bug needs on-device
+diagnosis: **start the syslog tail and confirm it's actually running
+*before* asking for the relaunch, not after** — a capture that starts even
+a second late can look identical to a real hang for a crash this fast, and
+will burn a lot of time on wrong theories (environmental, install,
+network) before anyone thinks to question the capture's own timing.
+
+Root cause, once actually visible: `superdough/vowel.mjs`'s top-level
+`if (typeof GainNode !== 'undefined') { ...; BaseAudioContext.prototype.
+createVowelFilter = ...; }` guard now passes (since `GainNode` was
+polyfilled in the fix above), and its body references bare
+`BaseAudioContext` with **no guard of its own** — this is exactly the same
+prototype-patch pattern `installFeedbackDelay()`/superdough's own
+`feedbackdelay.mjs` and `reverb.mjs` use (`BaseAudioContext.prototype.X =
+...`), and it's precisely why the earlier `new SomeCapitalizedName(...)`
+grep swept past it: it's a **prototype assignment, not a `new` call**, a
+different shape than everything the sweep was looking for. Confirmed
+`BaseAudioContext` is a real exported runtime class from
+`react-native-audio-api` (`export { default as BaseAudioContext } from
+'./core/BaseAudioContext'` in `api.ts`), not just a TS type — despite
+`channelRoutingNodes.ts` importing it with `import { type BaseAudioContext
+} from 'react-native-audio-api'` (a `type`-only import, which was
+correct for that file's own purposes but doesn't tell you whether the
+underlying export is type-only overall). Polyfilled the same way as
+everything else. `reverb.mjs`/`feedbackdelay.mjs` reference the same bare
+`BaseAudioContext` inside their own `AudioContext`/`DelayNode` guards —
+this fixes all three regardless of whether those specific guards ever
+pass, same as the earlier sweep's reasoning.
+
+**General lesson for future global-polyfill sweeps in this codebase**:
+grepping for `new SomeCapitalizedName(` finds constructor calls, but
+misses `SomeCapitalizedName.prototype.method = ...` prototype-patching —
+a second, real pattern this codebase's own `installFeedbackDelay()` uses
+deliberately and superdough uses too. A thorough sweep needs both grep
+shapes, not just one.
+
 Not yet re-confirmed on-device as of this writing.
 
 ## Status (as of this handoff, 2026-09-22)
