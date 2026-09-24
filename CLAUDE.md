@@ -434,11 +434,43 @@ established for `process()` itself, applied to `computeAutomatedValue` too
 (see the crash section above for why the top-level export name can't be
 referenced directly from inside the worklet).
 
-Verified so far only with Jest tests (`src/audio/worklets/__tests__/
-liveAudioParam.test.ts`) and a new "Ladder Filter Envelope" demo
-(`App.tsx`/`web-demo`) that reproduces `getParamADSR`'s exact call shape
-(`setValueAtTime` then two `exponentialRampToValueAtTime` calls) on the
-ladder filter's `frequency` param — **not yet confirmed on-device.**
+**CONFIRMED CRASH, found and fixed on-device (2026-09-24), same day as the
+above design.** First on-device test: every button after "Sample
+Playback" crashed the whole app *except* Transient Shaper. Root cause —
+`computeAutomatedValue` is an ordinary function with no `'worklet'`
+directive of its own, but it's called from *inside* an already-
+worklet-tagged callback (via the local-rebind capture pattern, same
+mechanism `process` uses). `process` has always worked with this exact
+capture pattern because every processor's `process` function carries its
+own `'worklet'` directive at its definition site
+(`processors/*.ts`) — that directive is what makes the Reanimated/
+Worklets Babel plugin transform it into something properly serializable
+across the runtime boundary. A captured function *value* apparently needs
+that same treatment to be callable once it's on the other side, not just
+correct closure capture — being "just a value" (like a number or a
+`SharedValue`) isn't sufficient for something that's itself a function.
+`computeAutomatedValue` never got that treatment, so calling it crashed —
+and because the call sat **outside** the existing try/catch, it was fully
+unguarded, straight into `std::terminate()` (same mechanism as the
+original ladder crash). Transient Shaper survived by accident: it's the
+only processor with zero parameters, so the loop that calls
+`computeAutomatedValue` never executes for it at all.
+
+**Fix, two parts**: (1) added `'worklet'` to `computeAutomatedValue`'s own
+definition, matching `process`. (2) Widened every try/catch around a
+worklet callback body (`webAudioShim.ts`'s two branches,
+`compressorNode.ts`, `feedbackDelay.ts`) to wrap the *entire* callback,
+including the params-computation loop — previously only `process()` itself
+was guarded, which is exactly what let this specific exception through
+unguarded. **General lesson, worth remembering for any future helper
+function meant to be called from inside a worklet**: it needs its own
+`'worklet'` directive, not just self-contained code and a safe capture
+pattern — both are necessary, neither alone is sufficient. Re-confirming
+on-device is still the next step for this fix specifically (the crash
+itself is fixed; the *automation math* — the actual point of this whole
+addition — still needs its first real on-device pass now that the crash
+is out of the way). See `src/audio/README.md`'s "Ladder Filter Envelope"
+entry.
 
 **A related gap found but NOT fixed this pass, flagged for later**:
 `nodePools.mjs`'s `getParams(node)` finds a node's automatable params two

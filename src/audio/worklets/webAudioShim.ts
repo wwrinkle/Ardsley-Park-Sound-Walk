@@ -153,13 +153,20 @@ export class AudioWorkletNode {
       const sourceNode = context.createWorkletSourceNode((audioData, framesToProcess, currentTime) => {
         'worklet';
 
-        const params: ParamValues = {};
-        for (let i = 0; i < paramNames.length; i++) {
-          const name = paramNames[i];
-          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
-        }
-
+        // Everything in this callback is inside the try now, not just
+        // process() — see the DEVICE-VERIFIED FINDING in CLAUDE.md: an
+        // uncaught exception anywhere on this call path crashes the whole
+        // app instantly, and that already bit the params-computation loop
+        // itself once (computeAutomatedValue needed its own 'worklet'
+        // directive — see liveAudioParam.ts). Silence the block and keep
+        // going rather than risk the app over any single bad line here.
         try {
+          const params: ParamValues = {};
+          for (let i = 0; i < paramNames.length; i++) {
+            const name = paramNames[i];
+            params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+          }
+
           if (onMessage) {
             const generation = portGeneration.value;
             if (generation !== 0) {
@@ -169,10 +176,6 @@ export class AudioWorkletNode {
           }
           process(state, [], audioData, params, framesToProcess, sampleRate, currentTime);
         } catch {
-          // See the DEVICE-VERIFIED FINDING in CLAUDE.md: an uncaught
-          // exception here crashes the entire app. Silence this block and
-          // keep going rather than take the whole app down over one bad
-          // block.
           for (let ch = 0; ch < audioData.length; ch++) {
             audioData[ch].fill(0);
           }
@@ -184,13 +187,13 @@ export class AudioWorkletNode {
       node = context.createWorkletProcessingNode((inputData, outputData, framesToProcess, currentTime) => {
         'worklet';
 
-        const params: ParamValues = {};
-        for (let i = 0; i < paramNames.length; i++) {
-          const name = paramNames[i];
-          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
-        }
-
         try {
+          const params: ParamValues = {};
+          for (let i = 0; i < paramNames.length; i++) {
+            const name = paramNames[i];
+            params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+          }
+
           if (onMessage) {
             const generation = portGeneration.value;
             if (generation !== 0) {

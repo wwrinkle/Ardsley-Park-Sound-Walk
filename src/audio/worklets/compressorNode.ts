@@ -51,13 +51,12 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
 
-      const params: ParamValues = {};
-      for (let i = 0; i < paramNames.length; i++) {
-        const name = paramNames[i];
-        params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
-      }
-
       try {
+        const params: ParamValues = {};
+        for (let i = 0; i < paramNames.length; i++) {
+          const name = paramNames[i];
+          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+        }
         process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
       } catch {
         for (let ch = 0; ch < outputData.length; ch++) {

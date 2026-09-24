@@ -111,6 +111,17 @@ class — not a reimplementation compared to itself. That proves the DSP math
 is right. It does **not** prove the real-time worklet plumbing works
 correctly on-device for each one — that's what this checklist is for.
 
+**⚠ Regression note (2026-09-24)**: adding automation support briefly
+crashed *every* shim-built button except Transient Shaper (the only
+zero-parameter processor) — a missing `'worklet'` directive on
+`computeAutomatedValue`, called unguarded outside the existing try/catch.
+Fixed same day (see CLAUDE.md's "LiveAudioParam needed real automation
+methods" section, "CONFIRMED CRASH" addendum). Everything below marked
+`[x]` was confirmed *before* this regression — technically all of it
+needs a quick re-confirmation pass now that the fix is in, not just the
+items below still marked `[ ]`, even though nothing about those items
+themselves changed.
+
 - [ ] **Ladder Filter Envelope** (new demo, exercises `LiveAudioParam`'s
       new `setValueAtTime`/`exponentialRampToValueAtTime` automation
       support) — confirmed by reading superdough's real source that
@@ -124,10 +135,11 @@ correctly on-device for each one — that's what this checklist is for.
       `instanceof AudioParam`; `WeakRef` support in Hermes unverified).
       Covered by Jest tests (`src/audio/worklets/__tests__/
       liveAudioParam.test.ts`) proving the scheduling math is correct;
-      **not yet confirmed on a real worklet on-device** — press this
-      button and listen for a smooth low→high→low filter sweep (compare
-      against `web-demo`'s identical demo, real native `AudioParam`
-      automation, already known-correct).
+      the crash blocking this from even being tested is now fixed, but
+      the automation itself is **still not yet confirmed on a real
+      worklet on-device** — press this button and listen for a smooth
+      low→high→low filter sweep (compare against `web-demo`'s identical
+      demo, real native `AudioParam` automation, already known-correct).
 - [ ] **Pulse Oscillator** (`pulse-oscillator`) — device-tested
       2026-09-24: no sound at all. Found and fixed a real bug, the same
       class as the original ladder crash: `applySemitoneDetuneToFrequency`

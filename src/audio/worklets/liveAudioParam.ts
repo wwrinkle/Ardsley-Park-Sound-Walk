@@ -39,8 +39,24 @@ const EMPTY_SCHEDULE = '[]';
 
 // Pure, self-contained (only params/locals + JSON/Math globals) — safe to
 // call from inside a worklet as long as it's captured via a local const,
-// not referenced by this top-level export name directly.
+// not referenced by this top-level export name directly (see call sites).
+//
+// DEVICE-VERIFIED CRASH FIX (2026-09-24): this needs its own 'worklet'
+// directive, same as every processor's `process` function has. Without it,
+// this is just an ordinary JS function — calling it from inside an
+// already-worklet-tagged callback (even via the confirmed-safe "local
+// rebind" capture pattern) crashed the app on every processor that has at
+// least one parameter (i.e. every processor except transient-processor,
+// which has zero params and so never executes the call site at all — the
+// one processor that kept working). `process` never had this problem
+// because it's marked 'worklet' at its own definition site in every
+// processors/*.ts file; a captured function value apparently needs that
+// same treatment to serialize/call correctly across the worklet runtime
+// boundary, not just to be captured as an ordinary closure value the way a
+// number or SharedValue is.
 export function computeAutomatedValue(scheduleJson: string, baseValue: number, currentTime: number): number {
+  'worklet';
+
   if (scheduleJson === EMPTY_SCHEDULE) {
     return baseValue;
   }
