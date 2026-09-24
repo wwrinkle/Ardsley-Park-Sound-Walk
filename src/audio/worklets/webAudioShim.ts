@@ -49,6 +49,20 @@ import { transientProcessor } from './processors/transientProcessor';
 import { pulseOscillatorProcessor } from './processors/pulseOscillatorProcessor';
 import { supersawOscillatorProcessor } from './processors/supersawOscillatorProcessor';
 
+// TEMPORARY diagnostic (2026-09-24): "Ladder Filter Envelope" plays no
+// sound at all, first real on-device exercise of computeAutomatedValue's
+// non-trivial branch (an actual non-empty schedule) — everything else
+// only ever hits the `scheduleJson === '[]'` fast path. Track whatever
+// param actually has a live schedule, each block, in the effect-branch
+// callback (ladder-processor is effect-kind). Cheap/harmless for every
+// other processor (one string comparison, only fires when a schedule is
+// non-empty, i.e. nowhere else right now). Remove once resolved.
+export const debugAutomationParamName: SharedValue<string> = makeMutable('');
+export const debugAutomationScheduleJson: SharedValue<string> = makeMutable('');
+export const debugAutomationComputedValue: SharedValue<number> = makeMutable(-999);
+export const debugAutomationCurrentTime: SharedValue<number> = makeMutable(-1);
+export const debugAutomationCallCount: SharedValue<number> = makeMutable(0);
+
 // The registry is intentionally heterogeneous (each module's State type
 // differs and is only known where it's registered); `any` here is the
 // type-erasure boundary, not a leak into calling code.
@@ -146,6 +160,11 @@ export class AudioWorkletNode {
     // this specific indirection is required for a worklet-tagged callback
     // to safely call it.
     const computeAutomatedValue = computeAutomatedValueImport;
+    const debugParamName = debugAutomationParamName;
+    const debugScheduleJson = debugAutomationScheduleJson;
+    const debugComputedValue = debugAutomationComputedValue;
+    const debugCurrentTime = debugAutomationCurrentTime;
+    const debugCallCount = debugAutomationCallCount;
 
     let node: AudioNode;
 
@@ -188,10 +207,21 @@ export class AudioWorkletNode {
         'worklet';
 
         try {
+          debugCallCount.value = debugCallCount.value + 1;
+
           const params: ParamValues = {};
           for (let i = 0; i < paramNames.length; i++) {
             const name = paramNames[i];
-            params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+            const scheduleJson = scheduleParams[name].value;
+            const computed = computeAutomatedValue(scheduleJson, sharedParams[name].value, currentTime);
+            params[name] = computed;
+
+            if (scheduleJson !== '[]') {
+              debugParamName.value = name;
+              debugScheduleJson.value = scheduleJson;
+              debugComputedValue.value = computed;
+              debugCurrentTime.value = currentTime;
+            }
           }
 
           if (onMessage) {
