@@ -755,10 +755,37 @@ there's no physical destination for extra orbit channels to route to at
 all. Unlike the unported processors (wavetable/byte-beat/generic/
 phase-vocoder), this isn't waiting for a future pass.
 
-Not yet re-confirmed on-device as of this writing — the crash-causing
-bug is fixed, but hasn't been tested for real yet, and there's no
-guarantee it's the *last* surprise in this integration (matches the
-pattern every other step of this project has followed).
+**Update: `ChannelMergerNode` fix confirmed working — got past it to a new
+error, `Property 'GainNode' doesn't exist`, same class of bug again.**
+This time, instead of fixing it and waiting for the next one-at-a-time,
+swept every reachable superdough file (`superdough.mjs`, `helpers.mjs`,
+`synth.mjs`, `sampler.mjs`, `modulators.mjs`, `superdoughoutput.mjs`,
+`audioContext.mjs`, `wavetable.mjs`, `zzfx.mjs`, `logger.mjs`,
+`dspworklet.mjs`) for every bare `new SomeCapitalizedName(...)` call in
+one pass. Found the complete remaining set: `GainNode`,
+`ConstantSourceNode`, `StereoPannerNode`, `WaveShaperNode` (all real
+`react-native-audio-api` exports, just never global) and
+`DynamicsCompressorNode` (our own shim — `react-native-audio-api` has no
+compressor node at all). All five now polyfilled in
+`rnGlobalPolyfills.ts`, via a small shared `setGlobalIfMissing()` helper
+(enough repetition by this point that it was clearer than yet another
+three-line `if`). Deliberately did **not** polyfill `AudioContext`
+itself — `audioContext.mjs`'s `getAudioContext()`/`setAudioContext()`
+only fall back to constructing one if nothing was injected first, and
+`strudelSetup.ts` always calls `setAudioContext(ourContext)` before
+anything else runs, so that fallback path should never execute (and
+hasn't — no `AudioContext` error has shown up despite context-dependent
+code clearly running).
+
+`feedbackdelay.mjs`/`vowel.mjs` (superdough's own `class FeedbackDelayNode
+extends DelayNode`/`class VowelNode extends GainNode`) were also flagged
+during the sweep, but evidence so far (no `DelayNode`-related error, even
+though a missing one would throw immediately at class-declaration time)
+suggests those files aren't actually reachable from the current import
+chain — left alone rather than speculatively polyfilled ahead of any
+evidence they're needed.
+
+Not yet re-confirmed on-device as of this writing.
 
 ## Status (as of this handoff, 2026-09-22)
 

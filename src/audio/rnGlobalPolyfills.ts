@@ -22,8 +22,27 @@
 // insurance (idempotent, harmless) — `document` and `OfflineAudioContext`
 // are the ones confirmed necessary.
 
-import { OfflineAudioContext } from 'react-native-audio-api';
+import {
+  OfflineAudioContext,
+  GainNode,
+  ConstantSourceNode,
+  StereoPannerNode,
+  WaveShaperNode,
+} from 'react-native-audio-api';
 import { ChannelMergerNode, ChannelSplitterNode } from './worklets/channelRoutingNodes';
+import { DynamicsCompressorNode } from './worklets/compressorNode';
+
+// Small helper — by this point in the file there are enough of these
+// "polyfill a bare global Web Audio constructor" cases (found one crash at
+// a time, then swept proactively once the pattern became obvious: superdough
+// assumes every node type is a real browser global, e.g. `new GainNode(...)`
+// with no import at all, exactly like `window.GainNode` in a real browser)
+// that a shared helper is clearer than repeating the same three lines.
+function setGlobalIfMissing(name: string, value: unknown): void {
+  if (typeof (globalThis as Record<string, unknown>)[name] === 'undefined') {
+    (globalThis as Record<string, unknown>)[name] = value;
+  }
+}
 
 // `window === globalThis` here, matching real browsers exactly (where that
 // equality genuinely holds) — so anything added below as a "window" method
@@ -55,9 +74,7 @@ if (typeof globalWithEvents.addEventListener === 'undefined') {
   globalWithEvents.postMessage = noop;
 }
 
-if (typeof (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext === 'undefined') {
-  (globalThis as unknown as { OfflineAudioContext: unknown }).OfflineAudioContext = OfflineAudioContext;
-}
+setGlobalIfMissing('OfflineAudioContext', OfflineAudioContext);
 
 // superdough/superdoughoutput.mjs's SuperdoughOutput class — the default
 // output routing used for EVERY sound, not an optional feature — builds a
@@ -67,12 +84,28 @@ if (typeof (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext
 // missing from the library). See channelRoutingNodes.ts for what these
 // shims actually do and don't support (narrow: default stereo routing
 // only, no true multi-channel "orbit" support).
-if (typeof (globalThis as { ChannelMergerNode?: unknown }).ChannelMergerNode === 'undefined') {
-  (globalThis as unknown as { ChannelMergerNode: unknown }).ChannelMergerNode = ChannelMergerNode;
-}
-if (typeof (globalThis as { ChannelSplitterNode?: unknown }).ChannelSplitterNode === 'undefined') {
-  (globalThis as unknown as { ChannelSplitterNode: unknown }).ChannelSplitterNode = ChannelSplitterNode;
-}
+setGlobalIfMissing('ChannelMergerNode', ChannelMergerNode);
+setGlobalIfMissing('ChannelSplitterNode', ChannelSplitterNode);
+
+// DEVICE-VERIFIED (2026-09-24): past ChannelMergerNode, the next error was
+// `Property 'GainNode' doesn't exist` — same underlying pattern. A
+// proactive sweep of every reachable superdough file for bare
+// `new SomeCapitalizedName(...)` calls (not just this one) turned up the
+// full remaining set in one pass rather than one crash at a time:
+// GainNode/ConstantSourceNode/StereoPannerNode/WaveShaperNode are all real
+// react-native-audio-api exports, just not globals; DynamicsCompressorNode
+// is our own shim (compressorNode.ts — react-native-audio-api has no
+// compressor node at all, see CLAUDE.md). `AudioContext` itself is
+// deliberately NOT polyfilled here — superdough's own
+// getAudioContext()/setAudioContext() (audioContext.mjs) only fall back to
+// `new AudioContext()` if nothing was injected first, and strudelSetup.ts
+// always calls `setAudioContext(ourContext)` before anything else runs, so
+// that fallback path should never actually execute.
+setGlobalIfMissing('GainNode', GainNode);
+setGlobalIfMissing('ConstantSourceNode', ConstantSourceNode);
+setGlobalIfMissing('StereoPannerNode', StereoPannerNode);
+setGlobalIfMissing('WaveShaperNode', WaveShaperNode);
+setGlobalIfMissing('DynamicsCompressorNode', DynamicsCompressorNode);
 
 // Minimal no-op DOM stub — not a real document, just enough surface area
 // to stop code that assumes "window exists => document exists" (true in
