@@ -16,10 +16,6 @@ interface SupersawState {
   phase: number[];
 }
 
-const applySemitoneDetuneToFrequency = (frequency: number, detune: number): number => {
-  return frequency * Math.pow(2, detune / 12);
-};
-
 export const supersawOscillatorProcessor: WorkletProcessorModule<SupersawState> = {
   kind: 'source',
   parameterDescriptors: [
@@ -64,6 +60,9 @@ export const supersawOscillatorProcessor: WorkletProcessorModule<SupersawState> 
     if (outR !== outL) outR.fill(0);
 
     const invSampleRate = 1 / sampleRate;
+    const applySemitoneDetuneToFrequency = (frequency: number, detune: number): number => {
+      return frequency * Math.pow(2, detune / 12);
+    };
     const frac = (x: number): number => x - Math.floor(x);
     const polyBlep = (phase: number, dt: number): number => {
       dt = Math.min(dt, 1 - dt);

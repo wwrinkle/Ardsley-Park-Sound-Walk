@@ -20,10 +20,6 @@ interface PulseOscillatorState {
   envf: number;
 }
 
-const applySemitoneDetuneToFrequency = (frequency: number, detune: number): number => {
-  return frequency * Math.pow(2, detune / 12);
-};
-
 export const pulseOscillatorProcessor: WorkletProcessorModule<PulseOscillatorState> = {
   kind: 'source',
   parameterDescriptors: [
@@ -62,6 +58,9 @@ export const pulseOscillatorProcessor: WorkletProcessorModule<PulseOscillatorSta
     const PI = Math.PI;
     const TWO_PI = 2 * PI;
     const invSampleRate = 1 / sampleRate;
+    const applySemitoneDetuneToFrequency = (frequency: number, detune: number): number => {
+      return frequency * Math.pow(2, detune / 12);
+    };
 
     const pulsewidth = Math.min(Math.max(params.pulsewidth, -0.99), 0.99);
     const pw = (1 - pulsewidth) * PI;

@@ -32,8 +32,14 @@ app exercises them for contrast against the shim-built ones.
 
 - [x] Oscillator + Gain — confirmed working (part of every other test)
 - [x] Biquad Lowpass — confirmed working
-- [x] Delay + Feedback — confirmed working
-- [x] Stereo Panner — confirmed working
+- [x] Delay + Feedback — confirmed working *as designed*: single delayed
+      tap, no repeats. That's not a bug to fix, it's react-native-audio-api's
+      permanent graph-cycle limitation on display — see "Feedback Delay"
+      below and CLAUDE.md's "The native graph rejects cycles".
+- [x] Stereo Panner — confirmed working (best judged with headphones; on a
+      single phone speaker a left→right pan is heard as a volume
+      fade, which is the expected/correct result of one channel
+      attenuating, not a separate bug)
 
 ## Shim-built: confirmed working on-device
 
@@ -65,6 +71,21 @@ app exercises them for contrast against the shim-built ones.
       through; `FeedbackDelayNode` is the one meant to actually be used
       (and is designed to transparently override superdough's own broken
       version via `installFeedbackDelay()` once that's wired up).
+- [x] **Coarse** (`coarse-processor`) — confirmed working, matches web-demo.
+- [x] **Shape** (`shape-processor`) — confirmed working, matches web-demo.
+- [x] **Distort** (`distort-processor`) — confirmed working, matches
+      web-demo. `processorOptions.algorithm` reaches the worklet correctly.
+- [x] **LFO** (`lfo-processor`) — confirmed working, matches web-demo.
+      Confirms `WorkletSourceNode` + auto-`.start()`, and connecting a
+      source-style node's output to a `GainNode`'s `.gain` param
+      (modulation, not another node's audio input) both work correctly.
+- [x] **Envelope** (`envelope-processor`) — confirmed working, matches
+      web-demo. Same connect-to-AudioParam pattern as LFO, plus the
+      `begin`/`end`/`currentTime` lifecycle-gating logic.
+- [x] **Transient shaper** (`transient-processor`) — confirmed working,
+      matches web-demo. Effect-style with *no live AudioParams at all* —
+      confirms construction-time `processorOptions` config reaches the
+      worklet correctly.
 
 ## Shim-built: implemented, parity-tested against superdough's real source, NOT yet device-tested
 
@@ -74,29 +95,28 @@ class — not a reimplementation compared to itself. That proves the DSP math
 is right. It does **not** prove the real-time worklet plumbing works
 correctly on-device for each one — that's what this checklist is for.
 
-- [ ] **Coarse** (`coarse-processor`) — sample-and-hold rate reduction.
-- [ ] **Shape** (`shape-processor`) — waveshaping distortion.
-- [ ] **Distort** (`distort-processor`) — 9 waveshaping algorithms
-      (scurve/soft/hard/cubic/diode/asym/fold/sinefold/chebyshev), selected
-      via `processorOptions.algorithm` — this is the first processor tested
-      on-device that uses `processorOptions` at all, worth extra attention.
-- [ ] **LFO** (`lfo-processor`) — source-style, no audio input. First
-      source-style node tested — confirms `WorkletSourceNode` + the
-      auto-`.start()` design actually works. Demo connects its output to a
-      `GainNode`'s `.gain` param (modulation), not another node's audio
-      input — also the first test of that connection shape.
-- [ ] **Envelope** (`envelope-processor`) — source-style, same
-      connect-to-AudioParam pattern as LFO, plus the `begin`/`end`/
-      `currentTime` lifecycle-gating logic several other deferred
-      processors also depend on.
-- [ ] **Transient shaper** (`transient-processor`) — effect-style, but
-      *no live AudioParams at all* — every setting comes from
-      `processorOptions` fixed at construction. Different shape from every
-      other processor; worth confirming construction-time config actually
-      reaches the worklet correctly.
-- [ ] **Pulse Oscillator** (`pulse-oscillator`) — source-style, stateful
-      feedback-FM oscillator.
-- [ ] **Supersaw Oscillator** (`supersaw-oscillator`) — source-style,
+- [ ] **Pulse Oscillator** (`pulse-oscillator`) — device-tested
+      2026-09-24: no sound at all. Found and fixed a real bug, the same
+      class as the original ladder crash: `applySemitoneDetuneToFrequency`
+      was declared as a sibling module-level `const`, referenced from
+      *inside* `process()` — a worklet-tagged function referencing a
+      top-level binding outside its own body isn't reliably captured
+      across the runtime boundary (see CLAUDE.md's "real-time worklets"
+      crash section). Fixed by nesting it inside `process()`, matching
+      every other helper in this file. **Not yet re-confirmed on-device**
+      — fix is applied but unbuilt as of this writing. A sweep of every
+      other processor for this same pattern (sibling top-level
+      const/function referenced from inside a worklet-tagged `process()`)
+      turned up nothing else — `compressorProcessor.ts` and
+      `distortProcessor.ts` both have top-level helpers, but neither is
+      referenced from inside `process()` (compressor's `process` has its
+      own nested duplicate; distort's `process` only reads
+      `state.algorithmIndex`, a plain number resolved once in
+      `createState()` on the JS thread, which is a safe context to
+      reference top-level bindings from since it isn't itself a worklet).
+- [ ] **Supersaw Oscillator** (`supersaw-oscillator`) — same bug and same
+      fix as Pulse Oscillator above (`applySemitoneDetuneToFrequency` was
+      the culprit here too). **Not yet re-confirmed on-device.** Also
       stateful (per-voice phase array). Also the only processor in this
       pass that uses `.port.postMessage()` — confirms the SharedValue-backed
       mailbox in `webAudioShim.ts` actually works on-device, not just in
@@ -109,14 +129,13 @@ correctly on-device for each one — that's what this checklist is for.
       (`output.length > 1 ? output[1] : output[0]`) when only one channel
       is provided. Expect it to sound narrower/more mono on-device than in
       `web-demo` — that's a real library gap, not a bug to chase.
-- [ ] **Dynamics Compressor** (`compressorNode.ts`'s `DynamicsCompressorNode`)
-      — not registered through the `AudioWorkletNode` registry at all; its
-      own dedicated class with named `.threshold`/`.ratio`/`.knee`/
-      `.attack`/`.release` params, matching how superdough actually
-      constructs it (`new DynamicsCompressorNode(ac, {})`, not
-      `getWorklet()`). Confirm it doesn't crash *and* that it audibly
-      reduces gain on a loud signal (the Jest test only proves the math;
-      real-time behavior on real hardware is untested).
+- [x] **Dynamics Compressor** (`compressorNode.ts`'s `DynamicsCompressorNode`)
+      — confirmed working, matches web-demo. Not registered through the
+      `AudioWorkletNode` registry at all; its own dedicated class with
+      named `.threshold`/`.ratio`/`.knee`/`.attack`/`.release` params,
+      matching how superdough actually constructs it
+      (`new DynamicsCompressorNode(ac, {})`, not `getWorklet()`).
+
 ## Explicitly not ported this pass — real blockers, not oversights
 
 - **`wavetable-oscillator-processor`** — needs actual wavetable sample

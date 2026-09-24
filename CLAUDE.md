@@ -244,6 +244,23 @@ far). See `src/audio/README.md` for the per-item checklist — that file is
 now the actual source of truth for what's confirmed vs. not, this section
 is history.
 
+**Update (2026-09-24)**: on-device testing found this rule *was* actually
+violated twice, missed during the batch port above — `pulseOscillatorProcessor.ts`
+and `supersawOscillatorProcessor.ts` both declared
+`applySemitoneDetuneToFrequency` as a sibling module-level `const` and
+referenced it from inside `process()`, instead of nesting it like every
+other helper in those files. Symptom was total silence (no crash, no
+error — same silent-catch failure mode as ladder's original iteration 2),
+found only once actually run on hardware; the Jest parity tests didn't
+catch it because they call `process()` directly as a plain function,
+outside the worklet runtime, where a sibling top-level reference resolves
+just fine. **Lesson**: this specific bug class can't be caught by parity
+tests alone — when adding a new processor, explicitly grep it for any
+reference inside `process()` to a `const`/`function` declared outside
+that function's own body (module-level helpers used only from
+`createState()`, which runs on the JS thread and isn't itself a worklet,
+are fine).
+
 ## The native graph rejects cycles — feedback loops need a worklet, not `.connect()` tricks
 
 **Read this before wiring up any effect that feeds its own output back into
