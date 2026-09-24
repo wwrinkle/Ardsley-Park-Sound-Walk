@@ -663,9 +663,48 @@ grep the *whole* reachable import graph for other guards on the same
 global before assuming the fix is complete, rather than discovering them
 one crash at a time.
 
-Not yet re-confirmed on-device as of this writing — the crash-causing
-bug is fixed, but the pattern actually playing on a real worklet still
-needs its first real test now that the app can open at all.
+**Update: app opened without crashing, but the Strudel button produced no
+sound.** `pymobiledevice3 syslog live` showed `initAudio()` completing
+successfully this time (`[superdough] AudioWorklets loaded` /
+`[superdough] ready` both logged — every fix above worked) — but then,
+immediately after, `TypeError: undefined cannot be used as a constructor`,
+caught by our own error handler before `scheduler` ever got assigned
+(confirmed by the setup re-running from scratch on every subsequent
+press, since `scheduler` stayed `null`).
+
+Traced to `@strudel/core/repl.mjs`'s very first line:
+`const kabel = new SalatRepl({ localScope: true });`, where `SalatRepl`
+comes from `@kabelsalat/web` — a transitive dependency of `@strudel/core`
+(the `@kabelsalat` synthesis system, previously flagged as out of scope
+for `generic-processor`, but it turns out `@strudel/core` depends on it
+unconditionally just to construct `repl()`, whether or not any pattern
+ever uses it). **This is a genuine upstream packaging bug in
+`@kabelsalat/web`, not anything in our code**: its `package.json` sets
+`"main": "dist/index.js"`, but that file is a browser-global UMD script
+(`var kabelsalat = (function(exports){ ...; return exports; })({});`) —
+it never touches `module.exports` at all, so under any real CommonJS/ESM
+module system (Metro included) the named import `SalatRepl` silently
+resolves to `undefined`. The package's `"module"` field
+(`dist/index.mjs`) *is* a real ESM build with a genuine
+`export { ..., SalatRepl, ... }` — but Metro doesn't consult the
+`"module"` field by default, only `"main"`.
+
+**Fix**: patched `@kabelsalat/web`'s `package.json` to point `"main"` at
+`dist/index.mjs` instead, via `patch-package` (`patches/
+@kabelsalat+web+0.4.1.patch`, applied through a `postinstall` script —
+survives `npm ci`/`npm install`, including in CI). Chose this over
+reconfiguring Metro's global `resolver.mainFields` to prefer `"module"`
+project-wide — that would be a much larger blast-radius change (affects
+every package's resolution, not just this one) for a problem that's
+isolated to a single misconfigured package. Verified the patch applies
+correctly from a clean `node_modules/@kabelsalat` reinstall, and that the
+`.mjs` file is genuinely self-contained (no further bare-specifier
+imports of its own to worry about, per checking its contents directly).
+
+Not yet re-confirmed on-device as of this writing — this fixes the
+specific crash that was diagnosed, but hasn't been tested for real yet,
+and there's no guarantee it's the *last* surprise in this integration
+(matches the pattern every other step of this project has followed).
 
 ## Status (as of this handoff, 2026-09-22)
 
