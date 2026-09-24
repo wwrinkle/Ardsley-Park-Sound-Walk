@@ -149,14 +149,43 @@ app exercises them for contrast against the shim-built ones.
       matching how superdough actually constructs it
       (`new DynamicsCompressorNode(ac, {})`, not `getWorklet()`).
 
-**Everything shim-built is now confirmed working on-device** — this
-section (previously "NOT yet device-tested") is empty as of 2026-09-24.
 One unreproduced crash was reported during this final pass, cause
 unknown, not yet investigated (no crash-log/syslog data captured for
 it) — noted here to watch for, not chased blindly per the established
 methodology (get real data before theorizing). If it recurs, pull
 `pymobiledevice3 crash ls`/`crash pull` immediately after, before doing
 anything else, to catch the native crash report while it's still there.
+
+- [ ] **`ChannelMergerNode`/`ChannelSplitterNode` shim**
+      (`src/audio/worklets/channelRoutingNodes.ts`) — found while wiring
+      up real Strudel: superdough's default output routing
+      (`SuperdoughOutput`, used for *every* sound, not optional)
+      unconditionally builds a `ChannelMergerNode` and a
+      `ChannelSplitterNode` per voice. `react-native-audio-api` has
+      neither at all — confirmed absent from its exports and from
+      `BaseAudioContext`, not a polyfill-ordering issue like the earlier
+      Strudel-integration bugs. **Narrow shim, not a general
+      implementation**: real per-channel-index routing isn't buildable
+      as a thin wrapper here at all, since `react-native-audio-api`'s own
+      `AudioNode.connect()` only has a single-argument signature —
+      confirmed by reading its actual runtime implementation, not just
+      its TS types. For the single-stereo-destination case (the only
+      case this project has any use for — see below), superdough's
+      channel-index arithmetic reduces to a pure pass-through, so both
+      shims are just thin `GainNode` subclasses. **Known, permanent
+      limitation, not a TODO**: multi-channel "orbit" routing (different
+      pattern voices routed to different physical output channel pairs,
+      e.g. orbit 0 → outputs 1-2, orbit 1 → outputs 3-4 on a multi-channel
+      desktop audio interface) is not supported and isn't planned to be —
+      a mobile app's output path (device speaker, headphones, Bluetooth/
+      A2DP) is invariably stereo, so there's no physical destination for
+      extra orbit channels to route to. Unlike the other unported-processor
+      items below, this isn't deferred work waiting for a future pass;
+      it's out of scope for what this app will ever actually output to.
+      Wired in as a global polyfill (`rnGlobalPolyfills.ts`, same pattern
+      as `OfflineAudioContext`) since superdough constructs both via bare
+      `new ChannelMergerNode(...)`/`new ChannelSplitterNode(...)`, not
+      through the context instance. **Not yet confirmed on-device.**
 
 ## Explicitly not ported this pass — real blockers, not oversights
 

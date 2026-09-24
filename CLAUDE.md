@@ -701,10 +701,64 @@ correctly from a clean `node_modules/@kabelsalat` reinstall, and that the
 `.mjs` file is genuinely self-contained (no further bare-specifier
 imports of its own to worry about, per checking its contents directly).
 
-Not yet re-confirmed on-device as of this writing — this fixes the
-specific crash that was diagnosed, but hasn't been tested for real yet,
-and there's no guarantee it's the *last* surprise in this integration
-(matches the pattern every other step of this project has followed).
+**Update: `SalatRepl` fix confirmed working on-device.** `pymobiledevice3
+syslog` showed `[cyclist] start`/`[cyclist] stop` toggling correctly on
+each button press — the scheduler itself (`@strudel/core`'s
+`Cyclist`/`NeoCyclist`, `repl()`) now works. Confirms the earlier
+architecture read was right: timing/scheduling is entirely
+`@strudel/core`'s job, superdough only ever renders one already-scheduled
+event at a time.
+
+**Next blocker, found the same way: `[getTrigger] error: Property
+'ChannelMergerNode' doesn't exist`, on every scheduler start.** This one
+is a genuine, permanent gap in `react-native-audio-api` itself — not a
+polyfill-ordering bug like the last two. Traced to
+`superdough/superdoughoutput.mjs`'s `SuperdoughOutput` class: the
+*default* output routing used for every sound (not an opt-in feature)
+unconditionally builds a `new ChannelMergerNode(...)` in its constructor
+and a `new ChannelSplitterNode(...)` per voice. Confirmed
+`react-native-audio-api` has neither — absent from its full export list
+and from `BaseAudioContext` (no `createChannelMerger`/
+`createChannelSplitter` either), same category of missing coverage as
+`AudioWorkletNode`/`DynamicsCompressorNode` were before this project
+built shims for those.
+
+**Fix: a deliberately narrow shim, not a general implementation** — see
+`src/audio/worklets/channelRoutingNodes.ts` and `src/audio/README.md`'s
+entry for the full reasoning. Key findings: (1) a spec-accurate
+implementation (real per-channel-index routing) isn't buildable as a thin
+wrapper here at all, since `react-native-audio-api`'s own
+`AudioNode.connect()` runtime implementation only ever reads its first
+argument — confirmed by reading the actual code, not just its TS
+signature — so the 3-argument `connect(dest, output, input)` overload
+real `ChannelSplitterNode` usage depends on has nothing to attach to.
+(2) For this project's only real case (single stereo destination, no
+multi-channel "orbit" routing), superdough's actual channel-index
+arithmetic reduces to a pure identity pass-through — so both shims are
+just thin `GainNode` subclasses, and multiple `.connect()` calls between
+the same pair (which `SuperdoughOutput`'s default routing does, once per
+channel index) don't double-sum the signal, because `react-native-audio-
+api`'s own native graph already rejects duplicate edges between the same
+node pair (see "The native graph rejects cycles" above) — the JSI binding
+silently drops the error either way, so the second call is just a no-op,
+matching real Web Audio's own idempotent-connect behavior. (3) Both
+classes are constructed via bare `new ChannelMergerNode(...)`/
+`new ChannelSplitterNode(...)` in superdough's source, not through the
+context instance — so like `OfflineAudioContext`, they're wired in as
+global polyfills in `rnGlobalPolyfills.ts`, not through
+`installWebAudioShim()`.
+
+**Multi-channel "orbit" routing is out of scope permanently, not
+deferred** — discussed directly and agreed: a mobile app's output path
+(device speaker, headphones, Bluetooth/A2DP) is invariably stereo, so
+there's no physical destination for extra orbit channels to route to at
+all. Unlike the unported processors (wavetable/byte-beat/generic/
+phase-vocoder), this isn't waiting for a future pass.
+
+Not yet re-confirmed on-device as of this writing — the crash-causing
+bug is fixed, but hasn't been tested for real yet, and there's no
+guarantee it's the *last* surprise in this integration (matches the
+pattern every other step of this project has followed).
 
 ## Status (as of this handoff, 2026-09-22)
 

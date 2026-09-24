@@ -23,6 +23,7 @@
 // are the ones confirmed necessary.
 
 import { OfflineAudioContext } from 'react-native-audio-api';
+import { ChannelMergerNode, ChannelSplitterNode } from './worklets/channelRoutingNodes';
 
 // `window === globalThis` here, matching real browsers exactly (where that
 // equality genuinely holds) — so anything added below as a "window" method
@@ -56,6 +57,21 @@ if (typeof globalWithEvents.addEventListener === 'undefined') {
 
 if (typeof (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext === 'undefined') {
   (globalThis as unknown as { OfflineAudioContext: unknown }).OfflineAudioContext = OfflineAudioContext;
+}
+
+// superdough/superdoughoutput.mjs's SuperdoughOutput class — the default
+// output routing used for EVERY sound, not an optional feature — builds a
+// `new ChannelMergerNode(...)` in its constructor and a
+// `new ChannelSplitterNode(...)` per voice. react-native-audio-api has
+// neither at all (not a polyfill-ordering issue this time — genuinely
+// missing from the library). See channelRoutingNodes.ts for what these
+// shims actually do and don't support (narrow: default stereo routing
+// only, no true multi-channel "orbit" support).
+if (typeof (globalThis as { ChannelMergerNode?: unknown }).ChannelMergerNode === 'undefined') {
+  (globalThis as unknown as { ChannelMergerNode: unknown }).ChannelMergerNode = ChannelMergerNode;
+}
+if (typeof (globalThis as { ChannelSplitterNode?: unknown }).ChannelSplitterNode === 'undefined') {
+  (globalThis as unknown as { ChannelSplitterNode: unknown }).ChannelSplitterNode = ChannelSplitterNode;
 }
 
 // Minimal no-op DOM stub — not a real document, just enough surface area
