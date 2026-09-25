@@ -26,6 +26,8 @@ import {
   OfflineAudioContext,
   BaseAudioContext,
   AudioContext,
+  AudioNode,
+  AudioScheduledSourceNode,
   GainNode,
   ConstantSourceNode,
   StereoPannerNode,
@@ -148,6 +150,28 @@ setGlobalIfMissing('BaseAudioContext', BaseAudioContext);
 // injected, which still shouldn't happen) and this one guard — so
 // polyfilling it only unlocks reverb, nothing else is gated on it.
 setGlobalIfMissing('AudioContext', AudioContext);
+
+// DEVICE-VERIFIED (2026-09-24): `[getTrigger] error: Property 'AudioNode'
+// doesn't exist`, surfaced during a sample-pattern trigger that took
+// longer to load than its scheduled time (`ac.currentTime > t` —
+// sampler.mjs's own "loading sound took too long" cleanup path). Traced
+// to `helpers.mjs`'s `releaseAudioNode(node)`, called to discard the
+// now-unused buffer source: `if (!(node instanceof AudioNode)) { throw
+// ...; }`. A NEW pattern this sweep hadn't checked for before —
+// `instanceof SomeCapitalizedName`, distinct from `new X(`/
+// `X.prototype.`/`typeof X`. Swept the whole reachable bundle for it
+// (`grep -noE 'instanceof [A-Z][a-zA-Z]*'`) and found a second one in the
+// exact same function, checked right after this one:
+// `AudioScheduledSourceNode` (used to decide whether to call `.stop()`
+// during cleanup) — would have thrown next, immediately after fixing
+// just `AudioNode` alone, so fixed both in the same pass rather than
+// waiting for a second build-test cycle. Both are real exported classes
+// from react-native-audio-api (`AudioNode` is the base class every other
+// node here already extends; `AudioScheduledSourceNode` is the base for
+// oscillator/buffer-source-style nodes) — confirmed via api.ts, not
+// guessed.
+setGlobalIfMissing('AudioNode', AudioNode);
+setGlobalIfMissing('AudioScheduledSourceNode', AudioScheduledSourceNode);
 
 // Minimal no-op DOM stub — not a real document, just enough surface area
 // to stop code that assumes "window exists => document exists" (true in

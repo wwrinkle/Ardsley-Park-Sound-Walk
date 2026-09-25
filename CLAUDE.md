@@ -1224,9 +1224,27 @@ surface that had only ever been exercised via an isolated native
 method a real Strudel pattern would use (a different code path in
 `superdough.mjs` — `.crush()`/`.coarse()`/`.shape()`/`.distort()`/
 `.delay()`/`.djf()`/`.transient()`). `.room()` deliberately excluded
-entirely, per the crash finding above. Not yet tested on mobile as of
-this writing — the combined test's faintness/clipping report is what
-these are meant to help diagnose.
+entirely, per the crash finding above.
+
+**Update: confirmed on-device — the `.room()` removal fix worked (no
+crash across 16+ start/stop cycles), and one new gap found (2026-09-24).**
+`[getTrigger] error: Property 'AudioNode' doesn't exist`, tied to a
+sample-pattern trigger that loaded slower than its scheduled time
+(`ac.currentTime > t` — a real "loading sound took too long" branch in
+`sampler.mjs`, not a bug in the loading itself). Traced to
+`helpers.mjs`'s `releaseAudioNode(node)` — `if (!(node instanceof
+AudioNode)) { throw ...; }` — a bare `instanceof` check, a pattern the
+bare-global sweep hadn't specifically searched for before (distinct from
+`new X(`/`X.prototype.`/`typeof X`). Swept the whole bundle for
+`instanceof [A-Z][a-zA-Z]*` and found a second one in the very same
+function, checked right after: `instanceof AudioScheduledSourceNode` —
+would have thrown next, immediately after fixing just the first one, so
+fixed both in the same pass. Both real exported classes from
+`react-native-audio-api`, confirmed via `api.ts`. See
+`rnGlobalPolyfills.ts` for the fix. Not yet re-confirmed on-device as of
+this writing — the combined test's faintness/clipping report is still
+what the individual demos are meant to help diagnose, on top of this new
+fix.
 
 ## Status (as of this handoff, 2026-09-22)
 

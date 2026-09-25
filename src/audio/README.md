@@ -210,6 +210,18 @@ anything else, to catch the native crash report while it's still there.
       fixes. See CLAUDE.md's "Real Strudel integration" section for the
       full trace.
 
+      **Escalated (2026-09-24): this isn't just silent, it can crash the
+      app.** A routine re-test of the original proof-of-life pattern
+      (still using `.room(0.6)`) crashed with a real native SIGSEGV —
+      pulled the crash report and confirmed it's entirely inside
+      `react-native-audio-api`'s own `ConvolverNode` C++ code
+      (`audioapi::ConvolverNode::performConvolution()` ->
+      `audioapi::ThreadPool::wait()`, on the real audio render thread).
+      Reproduced twice. `.room()` has been removed from every demo
+      pattern in this project as a result — treat it as **crash-risk, not
+      just non-functional**, anywhere in this codebase until upstream
+      ships a fix.
+
 - [x] **DJ Filter** (`djf-processor`, used by `.djf()`) — a single-knob
       DJ mixer-style crossfade filter (center = bypass, one direction
       sweeps toward low-pass/muffled, the other toward high-pass/thin).
