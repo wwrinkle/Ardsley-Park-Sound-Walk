@@ -1272,8 +1272,13 @@ from that same round:
   both the timbre change (a stuck highpass-ish leftover stripping bass)
   and why a fresh launch fixed it (no leaked nodes yet). Fixed by
   polyfilling `AudioParam` (a real react-native-audio-api export,
-  confirmed via `api.ts`) — see `rnGlobalPolyfills.ts`. Not yet
-  re-confirmed on-device as of this writing.
+  confirmed via `api.ts`) — see `rnGlobalPolyfills.ts`.
+
+**CONFIRMED WORKING, on-device (2026-09-25).** Same test as before (many
+demo buttons pressed in sequence, including a filter-based one, ending
+with Sample Pattern) — clean syslog across three separate app sessions,
+no `AudioNode`/`AudioParam` errors, sample loads all clean, and "bd"
+sounded correct. Cross-pattern state leak confirmed fixed.
 
 **Related, still-open, lower-severity gap** (already flagged earlier in
 this file, in "LiveAudioParam needed real automation methods"): even with
