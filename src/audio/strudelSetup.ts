@@ -67,7 +67,7 @@ interface StrudelScheduler {
 // playing" once there's more than one.
 let scheduler: StrudelScheduler | null = null;
 let context: AudioContext | null = null;
-let activeDemo: 'synth' | 'sample' | null = null;
+let activeDemo: 'synth' | 'sample' | 'effects' | null = null;
 let sampleBankLoaded = false;
 
 async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; context: AudioContext }> {
@@ -180,5 +180,35 @@ export async function toggleStrudelSamplePattern(): Promise<boolean> {
   s.setPattern(pattern);
   s.start();
   activeDemo = 'sample';
+  return true;
+}
+
+export async function toggleStrudelEffectSurfaceTest(): Promise<boolean> {
+  const { scheduler: s } = await ensureSchedulerReady();
+
+  if (activeDemo === 'effects') {
+    s.stop();
+    activeDemo = null;
+    return false;
+  }
+
+  // Exercises the effects flagged in CLAUDE.md's "Effect-surface audit" as
+  // built from already-confirmed native react-native-audio-api primitives
+  // (BiquadFilter/GainNode/ConstantSourceNode/StereoPanner) but never
+  // actually triggered through a REAL Strudel pattern parameter before —
+  // only via isolated native-node demo buttons. .room() deliberately
+  // excluded (known upstream-blocked, see rnGlobalPolyfills.ts).
+  const pattern = note('c3 eb3 g3 c4')
+    .s('sawtooth')
+    .cutoff(2000)
+    .pan(0.2)
+    .phaser(4)
+    .phaserdepth(0.8)
+    .vowel('a')
+    .tremolo(6)
+    .compressor('-20:20:10:.002:.02');
+  s.setPattern(pattern);
+  s.start();
+  activeDemo = 'effects';
   return true;
 }

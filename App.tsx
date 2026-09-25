@@ -25,7 +25,11 @@ import {
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
-import { toggleStrudelProofOfLife, toggleStrudelSamplePattern } from './src/audio/strudelSetup';
+import {
+  toggleStrudelProofOfLife,
+  toggleStrudelSamplePattern,
+  toggleStrudelEffectSurfaceTest,
+} from './src/audio/strudelSetup';
 
 type Source = 'native' | 'shim' | 'planned';
 
@@ -619,6 +623,8 @@ export default function App() {
   const [strudelBusy, setStrudelBusy] = useState(false);
   const [strudelSamplePlaying, setStrudelSamplePlaying] = useState(false);
   const [strudelSampleBusy, setStrudelSampleBusy] = useState(false);
+  const [strudelEffectsPlaying, setStrudelEffectsPlaying] = useState(false);
+  const [strudelEffectsBusy, setStrudelEffectsBusy] = useState(false);
 
   const onStrudelPress = () => {
     if (strudelBusy) return;
@@ -640,6 +646,17 @@ export default function App() {
         console.log('[STRUDEL-SAMPLE] error', err);
       })
       .finally(() => setStrudelSampleBusy(false));
+  };
+
+  const onStrudelEffectsPress = () => {
+    if (strudelEffectsBusy) return;
+    setStrudelEffectsBusy(true);
+    toggleStrudelEffectSurfaceTest()
+      .then((isPlaying) => setStrudelEffectsPlaying(isPlaying))
+      .catch((err) => {
+        console.log('[STRUDEL-EFFECTS] error', err);
+      })
+      .finally(() => setStrudelEffectsBusy(false));
   };
 
   const run = (demo: Demo) => {
@@ -752,6 +769,21 @@ export default function App() {
                 {strudelSampleBusy
                   ? 'loading dirt-samples…'
                   : 's("bd sd") — real @strudel/core + superdough sample loading (the same 6-manifest default sample set strudel.cc itself loads). Tap again to stop.'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.card, strudelEffectsPlaying && styles.cardPlaying]}
+              disabled={strudelEffectsBusy}
+              onPress={onStrudelEffectsPress}
+            >
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>Real Strudel Effect Surface Test</Text>
+                <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
+              </View>
+              <Text style={styles.cardDescription}>
+                {strudelEffectsBusy
+                  ? 'starting…'
+                  : '.cutoff(2000).pan(0.2).phaser(4).phaserdepth(0.8).vowel("a").tremolo(6).compressor(...) — exercises native-primitive effects (filter, pan, phaser, vowel, tremolo, compressor) through a real pattern for the first time, not just isolated demo buttons. Tap again to stop.'}
               </Text>
             </Pressable>
           </View>

@@ -31,7 +31,7 @@ interface StrudelScheduler {
 // matching comment for why (real Strudel usage is one engine with a
 // switchable pattern, not one engine per pattern).
 let scheduler: StrudelScheduler | null = null;
-let activeDemo: 'synth' | 'sample' | null = null;
+let activeDemo: 'synth' | 'sample' | 'effects' | null = null;
 let sampleBankLoaded = false;
 
 function ensureScheduler(): StrudelScheduler {
@@ -83,6 +83,49 @@ export function setupStrudelTest(): void {
       s.setPattern(pattern);
       s.start();
       activeDemo = 'synth';
+      button.classList.add('playing');
+    })();
+  });
+
+  const container = document.getElementById('demos')!;
+  container.appendChild(button);
+}
+
+export function setupStrudelEffectSurfaceTest(): void {
+  const button = document.createElement('button');
+  button.className = 'card';
+  button.innerHTML = `
+    <div class="card-header">
+      <span class="card-label">Real Strudel Effect Surface Test</span>
+      <span class="badge">strudel</span>
+    </div>
+    <div class="card-description">.cutoff(2000).pan(0.2).phaser(4).phaserdepth(0.8).vowel("a").tremolo(6).compressor(...) — exercises native-primitive effects (filter, pan, phaser, vowel, tremolo, compressor) through a real pattern for the first time, not just isolated demo buttons. Click again to stop.</div>
+  `;
+
+  button.addEventListener('click', () => {
+    void (async () => {
+      const s = ensureScheduler();
+
+      if (activeDemo === 'effects') {
+        s.stop();
+        activeDemo = null;
+        button.classList.remove('playing');
+        return;
+      }
+
+      const pattern = note('c3 eb3 g3 c4')
+        .s('sawtooth')
+        .cutoff(2000)
+        .pan(0.2)
+        .phaser(4)
+        .phaserdepth(0.8)
+        .vowel('a')
+        .tremolo(6)
+        .compressor('-20:20:10:.002:.02');
+
+      s.setPattern(pattern);
+      s.start();
+      activeDemo = 'effects';
       button.classList.add('playing');
     })();
   });
