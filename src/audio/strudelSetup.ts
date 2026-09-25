@@ -46,7 +46,7 @@ import './rnGlobalPolyfills';
 import { AudioContext } from 'react-native-audio-api';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
-import { repl, note, s as sound } from '@strudel/core';
+import { repl, note, s as sound, evaluate } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { webaudioOutput } from '@strudel/webaudio';
 import { registerSynthSounds, setAudioContext, initAudio, samples } from 'superdough';
@@ -179,6 +179,45 @@ async function ensureSampleBankLoaded(): Promise<void> {
     await samples(`${doughSamplesBase}${manifest}`);
   }
   sampleBankLoaded = true;
+}
+
+export async function toggleStrudelEvaluateTest(): Promise<boolean> {
+  const { scheduler: s } = await ensureSchedulerReady();
+
+  if (activeDemo === 'evaluate') {
+    s.stop();
+    activeDemo = null;
+    return false;
+  }
+
+  // Real Strudel usage (the browser REPL, loading a saved pattern from
+  // text) goes through evaluate() -- turning a raw pattern-code STRING
+  // into a running pattern -- not direct JS API calls like every other
+  // demo in this file. evaluate() (@strudel/core/evaluate.mjs) resolves
+  // to safeEval(), which runs the code via `Function(body)()`. Flagged as
+  // an open question earlier this session (see CLAUDE.md's effect-surface
+  // audit): Hermes restricts *direct/local* eval (which can read/write
+  // local variables of the calling scope) but should support the
+  // Function() constructor form specifically, since that's exactly the
+  // "safe" form safeEval() was written to use -- never actually confirmed
+  // on-device until this demo.
+  //
+  // Function(body)() evaluates in GLOBAL scope, not this module's own
+  // scope, so `note`/`s` need to be resolvable as real globals for the
+  // code string to reference them by name -- same reason a real browser
+  // REPL relies on evalScope() to install the whole pattern API onto
+  // globalThis before evaluating anything. Assigned directly here rather
+  // than via evalScope(import(...)) to sidestep a separate, unrelated
+  // question (whether Metro's bundler supports dynamic `import()` at all)
+  // that has nothing to do with what this demo is actually testing.
+  (globalThis as Record<string, unknown>).note = note;
+  (globalThis as Record<string, unknown>).s = sound;
+
+  const { pattern } = (await evaluate('note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)')) as { pattern: unknown };
+  s.setPattern(pattern);
+  s.start();
+  activeDemo = 'evaluate';
+  return true;
 }
 
 export async function toggleStrudelSamplePattern(): Promise<boolean> {

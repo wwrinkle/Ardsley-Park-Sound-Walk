@@ -36,6 +36,7 @@ import {
 } from 'react-native-audio-api';
 import { ChannelMergerNode, ChannelSplitterNode } from './worklets/channelRoutingNodes';
 import { DynamicsCompressorNode } from './worklets/compressorNode';
+import { LiveAudioParam } from './worklets/liveAudioParam';
 
 // Small helper — by this point in the file there are enough of these
 // "polyfill a bare global Web Audio constructor" cases (found one crash at
@@ -197,6 +198,32 @@ setGlobalIfMissing('AudioScheduledSourceNode', AudioScheduledSourceNode);
 // frequencies) and why a fresh launch (no leaked nodes yet) fixed it.
 // Real exported class from react-native-audio-api, confirmed via api.ts.
 setGlobalIfMissing('AudioParam', AudioParam);
+
+// Closes a gap flagged earlier in CLAUDE.md ("LiveAudioParam needed real
+// automation methods"): nodePools.mjs's getParams() uses `instanceof
+// AudioParam` to find a pooled node's automatable params, so it can call
+// cancelScheduledValues() on them before the node is reused —
+// LiveAudioParam (our own SharedValue-backed automation shim, used by
+// DynamicsCompressorNode's threshold/knee/ratio/attack/release; confirmed
+// it's the only pooled node type that actually has LiveAudioParam
+// properties — FeedbackDelayNode is a per-orbit singleton, never pooled
+// via nodePools.mjs at all) isn't a real subclass of AudioParam, so those
+// 5 params were invisible to that check — stale scheduled automation
+// could linger audibly on a reused pooled compressor node. Same
+// Symbol.hasInstance technique already used for AudioWorkletNode in
+// webAudioShim.ts, just applied to an external class we don't own (can't
+// add a static method inside AudioParam's own class body — it's not
+// ours to edit — so it's patched onto the constructor after import
+// instead). Preserves the default instanceof behavior for genuine native
+// AudioParam instances (BiquadFilter's frequency/Q, GainNode's gain,
+// etc.) via the same prototype-chain check `instanceof` would otherwise
+// do on its own, rather than replacing it outright.
+Object.defineProperty(AudioParam, Symbol.hasInstance, {
+  value: (instance: unknown): boolean =>
+    instance instanceof LiveAudioParam ||
+    (typeof instance === 'object' && instance !== null && AudioParam.prototype.isPrototypeOf(instance)),
+  configurable: true,
+});
 
 // Minimal no-op DOM stub — not a real document, just enough surface area
 // to stop code that assumes "window exists => document exists" (true in

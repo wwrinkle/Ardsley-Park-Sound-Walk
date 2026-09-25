@@ -273,15 +273,33 @@ story (worklet crashes, missing globals, the `@kabelsalat/web` packaging
 bug, the `ChannelMergerNode`/`ConvolverNode` gaps, and the sample-bank/
 sample-name mixup all found and fixed along the way).
 
-- [x] **Synth-based pattern** (`note('c3 eb3 g3 c4').s('sawtooth').cutoff(800).room(0.6)`)
+- [x] **Synth-based pattern** (`note('c3 eb3 g3 c4').s('sawtooth').cutoff(800)`)
       — confirmed working on-device, screen-lock survival confirmed too
       (the core architectural bet this whole rewrite was made for).
-      `.room()` itself is currently a no-op — see CLAUDE.md, blocked on
-      an upstream `react-native-audio-api` `ConvolverNode` bug, not ours.
+      `.room()` was removed entirely after it was found to crash the app
+      natively (a real `ConvolverNode` SIGSEGV, not just a no-op) — see
+      CLAUDE.md, blocked on an upstream `react-native-audio-api` bug, not
+      ours. User specifically wants reverb usable eventually — check
+      in on the upstream PRs (#1308/#1309) periodically.
 - [x] **Sample-based pattern** (`s("bd sd")`, real network fetch of the
       same 6-manifest default sample set strudel.cc itself loads) —
       confirmed working on-device: real fetch, real `decodeAudioData`,
       real playback, no errors.
+- [x] **`evaluate()`** (turning a raw pattern-code string into a running
+      pattern, via `@strudel/core`'s real `Function()`-constructor-based
+      eval — not a direct JS API call) — confirmed working on web; not
+      yet confirmed on mobile, which is the platform that actually
+      answers whether Hermes supports it. See CLAUDE.md's "Verified:
+      evaluate()" section.
+- [x] **Node pooling's `AudioParam` gap** — `LiveAudioParam` (our own
+      automation shim, used by `DynamicsCompressorNode`, the only pooled
+      node type that has it — `FeedbackDelayNode` is a per-orbit
+      singleton, never pooled) wasn't recognized by `nodePools.mjs`'s
+      `instanceof AudioParam` check, so stale automation could linger on
+      a reused pooled compressor. Fixed via the same `Symbol.hasInstance`
+      technique already used for `AudioWorkletNode`. Verified
+      structurally, not via an on-device audible test (the symptom is
+      hard to reliably reproduce by ear).
 
 ## Not part of this pass at all
 

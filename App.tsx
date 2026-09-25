@@ -29,6 +29,7 @@ import {
   toggleStrudelProofOfLife,
   toggleStrudelSamplePattern,
   toggleStrudelEffectSurfaceTest,
+  toggleStrudelEvaluateTest,
   toggleEffectDemo,
   effectDemos,
 } from './src/audio/strudelSetup';
@@ -627,6 +628,8 @@ export default function App() {
   const [strudelSampleBusy, setStrudelSampleBusy] = useState(false);
   const [strudelEffectsPlaying, setStrudelEffectsPlaying] = useState(false);
   const [strudelEffectsBusy, setStrudelEffectsBusy] = useState(false);
+  const [strudelEvaluatePlaying, setStrudelEvaluatePlaying] = useState(false);
+  const [strudelEvaluateBusy, setStrudelEvaluateBusy] = useState(false);
   // One shared pair for every individual-effect demo, keyed by id, rather
   // than 15 separate useState pairs — they're mutually exclusive anyway
   // (one shared scheduler, see strudelSetup.ts), so only one can ever be
@@ -665,6 +668,17 @@ export default function App() {
         console.log('[STRUDEL-EFFECTS] error', err);
       })
       .finally(() => setStrudelEffectsBusy(false));
+  };
+
+  const onStrudelEvaluatePress = () => {
+    if (strudelEvaluateBusy) return;
+    setStrudelEvaluateBusy(true);
+    toggleStrudelEvaluateTest()
+      .then((isPlaying) => setStrudelEvaluatePlaying(isPlaying))
+      .catch((err) => {
+        console.log('[STRUDEL-EVALUATE] error', err);
+      })
+      .finally(() => setStrudelEvaluateBusy(false));
   };
 
   const onEffectDemoPress = (id: string) => {
@@ -803,6 +817,21 @@ export default function App() {
                 {strudelEffectsBusy
                   ? 'starting…'
                   : '.cutoff(2000).pan(0.2).phaser(4).phaserdepth(0.8).vowel("a").tremolo(6).compressor(...) — exercises native-primitive effects (filter, pan, phaser, vowel, tremolo, compressor) through a real pattern for the first time, not just isolated demo buttons. Tap again to stop.'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.card, strudelEvaluatePlaying && styles.cardPlaying]}
+              disabled={strudelEvaluateBusy}
+              onPress={onStrudelEvaluatePress}
+            >
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>Real Strudel evaluate() Test</Text>
+                <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
+              </View>
+              <Text style={styles.cardDescription}>
+                {strudelEvaluateBusy
+                  ? 'starting…'
+                  : 'evaluate(\'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)\') — turns a raw pattern-code STRING into a running pattern via @strudel/core\'s real Function()-constructor-based eval, not a direct JS API call like every other demo here. Verifies Hermes actually supports this. Tap again to stop.'}
               </Text>
             </Pressable>
             {effectDemos.map((demo) => {

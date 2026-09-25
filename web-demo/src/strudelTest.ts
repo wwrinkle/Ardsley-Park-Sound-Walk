@@ -8,7 +8,7 @@
 // Minimal wiring taken directly from @strudel/webaudio's own README
 // example, not guessed at.
 
-import { repl, note, s as sound } from '@strudel/core';
+import { repl, note, s as sound, evaluate } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { initAudioOnFirstClick, getAudioContext, webaudioOutput } from '@strudel/webaudio';
 import { registerSynthSounds, samples } from 'superdough';
@@ -136,6 +136,47 @@ export function setupStrudelEffectSurfaceTest(): void {
       s.setPattern(pattern);
       s.start();
       activeDemo = 'effects';
+      button.classList.add('playing');
+    })().catch((err) => console.error('[STRUDEL]', err));
+  });
+
+  const container = document.getElementById('demos')!;
+  container.appendChild(button);
+}
+
+export function setupStrudelEvaluateTest(): void {
+  const button = document.createElement('button');
+  button.className = 'card';
+  button.innerHTML = `
+    <div class="card-header">
+      <span class="card-label">Real Strudel evaluate() Test</span>
+      <span class="badge">strudel</span>
+    </div>
+    <div class="card-description">evaluate('note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)') — turns a raw pattern-code STRING into a running pattern via @strudel/core's real eval, not a direct JS API call like every other demo here. Real browsers always support this; mirrors strudelSetup.ts's matching RN demo, which is the one actually testing whether Hermes does too. Click again to stop.</div>
+  `;
+
+  button.addEventListener('click', () => {
+    void (async () => {
+      const s = ensureScheduler();
+
+      if (activeDemo === 'evaluate') {
+        s.stop();
+        activeDemo = null;
+        button.classList.remove('playing');
+        return;
+      }
+
+      // evaluate() runs the code via Function(body)(), which evaluates in
+      // global scope -- note/s need to be real globals for the code
+      // string to reference them by name, same as strudelSetup.ts's
+      // matching comment explains.
+      (window as unknown as Record<string, unknown>).note = note;
+      (window as unknown as Record<string, unknown>).s = sound;
+
+      const { pattern } = (await evaluate('note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)')) as { pattern: unknown };
+      s.setPattern(pattern);
+      s.start();
+      activeDemo = 'evaluate';
       button.classList.add('playing');
     })().catch((err) => console.error('[STRUDEL]', err));
   });

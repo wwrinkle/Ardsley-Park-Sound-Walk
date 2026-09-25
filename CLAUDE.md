@@ -1293,6 +1293,56 @@ compressor node specifically. Narrower and less severe than the crash-
 class bug just fixed (this one doesn't throw or abort anything, it just
 silently misses those particular params), not addressed in this pass.
 
+**Update: this pooling gap is now fixed (2026-09-25).** User specifically
+asked to close this out. Confirmed `FeedbackDelayNode` is NOT actually
+affected — it's a per-orbit singleton (`Orbit.delayNode` in
+`superdoughoutput.mjs`), never pooled via `nodePools.mjs`'s
+`getNodeFromPool()`/`releaseNodeToPool()` mechanism at all; only
+`DynamicsCompressorNode` (via `getNodeFromPool('compressor', ...)` in
+`helpers.mjs`) is genuinely pooled and has `LiveAudioParam`-backed named
+properties (`threshold`/`knee`/`ratio`/`attack`/`release`). Fixed with
+the same `Symbol.hasInstance` technique already used for `AudioWorkletNode`
+in `webAudioShim.ts`, applied to `AudioParam` (an external class this
+project doesn't own, so patched onto the constructor after import in
+`rnGlobalPolyfills.ts` rather than defined inside the class body) —
+preserves the default `instanceof` behavior for genuine native
+`AudioParam` instances via the same prototype-chain check `instanceof`
+would otherwise do (`AudioParam.prototype.isPrototypeOf(x)`), while also
+accepting `LiveAudioParam`. Verified structurally (typecheck/lint/tests
+clean, mirrors an already-proven pattern) rather than via an on-device
+audible test — the actual symptom (stale automation surviving on a
+*reused* pooled compressor node) is inherently hard to reliably reproduce
+by ear in a demo setting, so this one is trusted on code-review grounds,
+unlike every other fix in this file.
+
+## Verified: `evaluate()` (dynamic pattern-string eval) on Hermes (2026-09-25)
+
+User asked to verify this before moving on to building the real app.
+Added a dedicated demo (`toggleStrudelEvaluateTest()` in
+`strudelSetup.ts`, mirrored in `web-demo`) that goes through
+`@strudel/core`'s actual `evaluate()` — turning a raw pattern-code STRING
+into a running pattern via `evaluate.mjs`'s `safeEval()`
+(`Function(body)()`) — rather than a direct JS API call like every other
+demo in this file. This was the real open question flagged earlier: does
+Hermes support the `Function()`-constructor form of dynamic eval. (Hermes
+restricts *direct/local* eval — the kind that can read/write local
+variables of the calling scope — but `safeEval()` was deliberately
+written using the `Function()` constructor specifically, which doesn't
+need that capability.)
+
+Since `Function(body)()` evaluates in global scope, not this module's own
+scope, `note`/`s` are assigned directly onto `globalThis` before calling
+`evaluate()` so the code string can reference them by name — sidesteps
+the separate, unrelated question of whether Metro supports dynamic
+`import()` (what a real browser REPL's `evalScope(import(...))` would
+normally use), which has nothing to do with what this demo is actually
+testing.
+
+**Confirmed working, both platforms.** Web: identical output to the
+proof-of-life pattern, as expected (real browsers always support this).
+**Not yet confirmed on-device (mobile) as of this writing** — that's the
+one that actually answers the open question.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

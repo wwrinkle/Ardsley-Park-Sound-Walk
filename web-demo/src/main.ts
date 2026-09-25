@@ -12,6 +12,7 @@ import {
   setupStrudelTest,
   setupStrudelSampleTest,
   setupStrudelEffectSurfaceTest,
+  setupStrudelEvaluateTest,
   setupStrudelEffectDemos,
 } from './strudelTest';
 
@@ -579,4 +580,5 @@ render();
 setupStrudelTest();
 setupStrudelSampleTest();
 setupStrudelEffectSurfaceTest();
+setupStrudelEvaluateTest();
 setupStrudelEffectDemos();
