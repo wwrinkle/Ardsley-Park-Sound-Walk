@@ -1151,6 +1151,83 @@ earlier — confirmed by reading `superdoughoutput.mjs`'s `Orbit` class
 directly, not a separate code path, so no new bug there (reverb is still
 blocked on the same upstream `ConvolverNode` issue either way).
 
+**Escalation: `.room()`/`ConvolverNode` upgraded from "silently produces
+no sound" to "crashes the app natively" (2026-09-24).** After building
+the combined effect-surface test button and the shared-scheduler
+refactor, a routine re-test of the *original* proof-of-life button (which
+still had `.room(0.6)`, unchanged since the earlier silent-reverb
+diagnosis) reported "the first Strudel button crashes the app" — a
+regression from every earlier confirmed-working test of that exact
+pattern. Pulled the actual crash report (`pymobiledevice3 crash pull`,
+same standard this file has held to throughout — never guess when real
+device data is available) rather than assuming: a genuine **SIGSEGV**
+(`EXC_BAD_ACCESS`, `KERN_INVALID_ADDRESS at 0x30` — a small-offset
+null-pointer dereference), on thread `AURemoteIO::IOThread` (the real
+audio render thread), with this exact stack at the fault:
+
+```
+audioapi::ThreadPool::wait()
+audioapi::ConvolverNode::performConvolution(...)
+audioapi::ConvolverNode::processNode(...)
+audioapi::AudioNode::processAudio(...)
+```
+
+Reproduced identically twice in a row (two separate crash reports, same
+signature, ten seconds apart). This is 100% inside `react-native-audio-
+api`'s own native `ConvolverNode` C++ implementation — no JS/TS frames
+anywhere in the stack, confirming (again) it's not fixable from
+application code. Plausible mechanism, not fully root-caused: the
+shared-scheduler refactor means the same orbit's reverb node can now be
+triggered/regenerated repeatedly across separate demo-button presses in
+one app session (previously each demo effectively got a fresh setup),
+and `Orbit.getReverb()`'s regenerate-on-change logic
+(`superdoughoutput.mjs`) plus `ConvolverNode`'s own internal
+`ThreadPool` may not handle a buffer being swapped/regenerated while a
+previous convolution job is still in flight on the render thread — a
+classic use-after-free/race shape, and exactly the kind of thing PR
+#1309 ("NOT FINISHED... convolver needs to handle changing... impulse
+response") is already known to be working on. Not confirmed at the
+C++ level (would need to read react-native-audio-api's actual
+`ConvolverNode.cpp`, not attempted this pass), but the two already-known
+open upstream PRs against this exact class make a threading/regeneration
+bug entirely consistent with prior evidence, not a surprising new
+category of failure.
+
+**Action taken: removed `.room()` from every demo pattern in both apps**
+(`strudelSetup.ts`, `web-demo/src/strudelTest.ts`) — it's not safe to
+leave in anything a user is expected to press repeatedly. This is a
+stronger statement than the earlier "known no-op, re-test later" — until
+upstream ships a fix, `.room()` should be treated as **crash-risk, not
+just non-functional**, anywhere in this codebase (worklet demos, the real
+app when it's eventually built, etc.), not merely absent from the demo
+harness.
+
+## Individual per-effect real-pattern demos (2026-09-24)
+
+The combined effect-surface test (`.cutoff().pan().phaser().phaserdepth().
+vowel().tremolo().compressor()` all stacked) was reported as "very faint
+and clipped" on-device. Stacking six gain-affecting effects (compressor's
+20:1 ratio, tremolo's depth-modulated gain, vowel's narrow-band summing,
+phaser's own filtering) plausibly explains that on its own — but that
+can't be told apart from a real per-effect bug without testing each in
+isolation. Split into 15 individual demo buttons, one real Strudel
+pattern per effect, added to both `App.tsx`/`strudelSetup.ts` and
+`web-demo` (`strudelTest.ts`/`main.ts`) — data-driven (one `effectDemos`
+array + one generic `toggleEffectDemo(id)`/one shared render loop) rather
+than 15 near-duplicated functions and UI blocks, in both apps.
+
+Covers the 8 already-known native-primitive effects from the combined
+test individually (cutoff, hcutoff, bandf, vowel, tremolo, compressor,
+pan, phaser), **plus** every other named effect in superdough's fx
+surface that had only ever been exercised via an isolated native
+`AudioWorkletNode` demo button, never through the actual pattern-chain
+method a real Strudel pattern would use (a different code path in
+`superdough.mjs` — `.crush()`/`.coarse()`/`.shape()`/`.distort()`/
+`.delay()`/`.djf()`/`.transient()`). `.room()` deliberately excluded
+entirely, per the crash finding above. Not yet tested on mobile as of
+this writing — the combined test's faintness/clipping report is what
+these are meant to help diagnose.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.

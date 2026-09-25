@@ -29,6 +29,8 @@ import {
   toggleStrudelProofOfLife,
   toggleStrudelSamplePattern,
   toggleStrudelEffectSurfaceTest,
+  toggleEffectDemo,
+  effectDemos,
 } from './src/audio/strudelSetup';
 
 type Source = 'native' | 'shim' | 'planned';
@@ -625,6 +627,12 @@ export default function App() {
   const [strudelSampleBusy, setStrudelSampleBusy] = useState(false);
   const [strudelEffectsPlaying, setStrudelEffectsPlaying] = useState(false);
   const [strudelEffectsBusy, setStrudelEffectsBusy] = useState(false);
+  // One shared pair for every individual-effect demo, keyed by id, rather
+  // than 15 separate useState pairs — they're mutually exclusive anyway
+  // (one shared scheduler, see strudelSetup.ts), so only one can ever be
+  // playing/busy at a time.
+  const [activeEffectDemoId, setActiveEffectDemoId] = useState<string | null>(null);
+  const [busyEffectDemoId, setBusyEffectDemoId] = useState<string | null>(null);
 
   const onStrudelPress = () => {
     if (strudelBusy) return;
@@ -657,6 +665,17 @@ export default function App() {
         console.log('[STRUDEL-EFFECTS] error', err);
       })
       .finally(() => setStrudelEffectsBusy(false));
+  };
+
+  const onEffectDemoPress = (id: string) => {
+    if (busyEffectDemoId != null) return;
+    setBusyEffectDemoId(id);
+    toggleEffectDemo(id)
+      .then((isPlaying) => setActiveEffectDemoId(isPlaying ? id : null))
+      .catch((err) => {
+        console.log('[STRUDEL-EFFECT-DEMO]', id, 'error', err);
+      })
+      .finally(() => setBusyEffectDemoId(null));
   };
 
   const run = (demo: Demo) => {
@@ -753,7 +772,7 @@ export default function App() {
               <Text style={styles.cardDescription}>
                 {strudelBusy
                   ? 'starting…'
-                  : 'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800).room(0.6) — real @strudel/core + @strudel/webaudio + superdough, unmodified, running against webAudioShim.ts. Tap again to stop.'}
+                  : 'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800) — real @strudel/core + @strudel/webaudio + superdough, unmodified, running against webAudioShim.ts. .room() removed after a confirmed native SIGSEGV crash in react-native-audio-api\'s ConvolverNode — see the effect demos below for reverb\'s status. Tap again to stop.'}
               </Text>
             </Pressable>
             <Pressable
@@ -786,6 +805,24 @@ export default function App() {
                   : '.cutoff(2000).pan(0.2).phaser(4).phaserdepth(0.8).vowel("a").tremolo(6).compressor(...) — exercises native-primitive effects (filter, pan, phaser, vowel, tremolo, compressor) through a real pattern for the first time, not just isolated demo buttons. Tap again to stop.'}
               </Text>
             </Pressable>
+            {effectDemos.map((demo) => {
+              const isPlaying = activeEffectDemoId === demo.id;
+              const isBusy = busyEffectDemoId === demo.id;
+              return (
+                <Pressable
+                  key={demo.id}
+                  style={[styles.card, isPlaying && styles.cardPlaying]}
+                  disabled={busyEffectDemoId != null}
+                  onPress={() => onEffectDemoPress(demo.id)}
+                >
+                  <View style={styles.cardHeader}>
+                    <Text style={styles.cardLabel}>{demo.label}</Text>
+                    <Text style={[styles.badge, styles.badgeShim]}>strudel</Text>
+                  </View>
+                  <Text style={styles.cardDescription}>{isBusy ? 'starting…' : demo.description}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         }
       />

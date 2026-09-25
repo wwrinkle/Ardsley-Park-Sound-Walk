@@ -31,7 +31,7 @@ interface StrudelScheduler {
 // matching comment for why (real Strudel usage is one engine with a
 // switchable pattern, not one engine per pattern).
 let scheduler: StrudelScheduler | null = null;
-let activeDemo: 'synth' | 'sample' | 'effects' | null = null;
+let activeDemo: string | null = null;
 let sampleBankLoaded = false;
 
 function ensureScheduler(): StrudelScheduler {
@@ -57,7 +57,7 @@ export function setupStrudelTest(): void {
       <span class="card-label">Real Strudel Pattern (proof of life)</span>
       <span class="badge">strudel</span>
     </div>
-    <div class="card-description">note("c3 eb3 g3 c4").s("sawtooth").cutoff(800).room(0.6) — real @strudel/core + @strudel/webaudio + superdough, unmodified, playing in the real browser. Click again to stop.</div>
+    <div class="card-description">note("c3 eb3 g3 c4").s("sawtooth").cutoff(800) — real @strudel/core + @strudel/webaudio + superdough, unmodified, playing in the real browser. .room() removed after a confirmed native SIGSEGV crash on mobile in react-native-audio-api's ConvolverNode — see the effect demos below for reverb's status. Click again to stop.</div>
   `;
 
   button.addEventListener('click', () => {
@@ -71,14 +71,9 @@ export function setupStrudelTest(): void {
         return;
       }
 
-      const pattern = (
-        note('c3 eb3 g3 c4') as {
-          s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
-        }
-      )
+      const pattern = (note('c3 eb3 g3 c4') as { s: (s: string) => { cutoff: (n: number) => unknown } })
         .s('sawtooth')
-        .cutoff(800)
-        .room(0.6);
+        .cutoff(800);
 
       s.setPattern(pattern);
       s.start();
@@ -132,6 +127,149 @@ export function setupStrudelEffectSurfaceTest(): void {
 
   const container = document.getElementById('demos')!;
   container.appendChild(button);
+}
+
+interface EffectDemo {
+  id: string;
+  label: string;
+  description: string;
+  buildPattern: () => unknown;
+}
+
+// One real-Strudel-pattern demo per effect, isolated — mirrors
+// strudelSetup.ts's effectDemos exactly, see that file's matching comment
+// for the full reasoning (the combined test above reported "very faint
+// and clipped" on mobile; isolating each effect is the only way to tell
+// a real per-effect bug apart from six gain-affecting effects just
+// legitimately stacking). .room() deliberately excluded — confirmed to
+// crash the app natively on mobile.
+const effectDemos: EffectDemo[] = [
+  {
+    id: 'effect-cutoff',
+    label: 'Cutoff (lowpass)',
+    description: '.cutoff(1200) — BiquadFilter lowpass.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').cutoff(1200),
+  },
+  {
+    id: 'effect-hcutoff',
+    label: 'Highpass',
+    description: '.hcutoff(800) — BiquadFilter highpass.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').hcutoff(800),
+  },
+  {
+    id: 'effect-bandf',
+    label: 'Bandpass',
+    description: '.bandf(1000).bandq(6) — BiquadFilter bandpass.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').bandf(1000).bandq(6),
+  },
+  {
+    id: 'effect-vowel',
+    label: 'Vowel Filter',
+    description: '.vowel("a") — superdough\'s BaseAudioContext.prototype.createVowelFilter patch.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').vowel('a'),
+  },
+  {
+    id: 'effect-tremolo',
+    label: 'Tremolo',
+    description: '.tremolo(6).tremolodepth(0.8) — GainNode amplitude-modulated by an LFO.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').tremolo(6).tremolodepth(0.8),
+  },
+  {
+    id: 'effect-compressor',
+    label: 'Compressor',
+    description: '.compressor("-20:20:10:.002:.02") — real DynamicsCompressorNode.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').compressor('-20:20:10:.002:.02'),
+  },
+  {
+    id: 'effect-pan',
+    label: 'Pan',
+    description: '.pan("0.1 0.9 0.1 0.9") — StereoPannerNode, alternating hard left/right per note.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').pan('0.1 0.9 0.1 0.9'),
+  },
+  {
+    id: 'effect-phaser',
+    label: 'Phaser',
+    description: '.phaser(4).phaserdepth(0.8) — a chain of BiquadFilters swept by an LFO.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').phaser(4).phaserdepth(0.8),
+  },
+  {
+    id: 'effect-crush',
+    label: 'Crush (via pattern)',
+    description: '.crush(4) — crush-processor worklet, via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').crush(4),
+  },
+  {
+    id: 'effect-coarse',
+    label: 'Coarse (via pattern)',
+    description: '.coarse(8) — coarse-processor worklet, via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').coarse(8),
+  },
+  {
+    id: 'effect-shape',
+    label: 'Shape (via pattern)',
+    description: '.shape(0.5) — shape-processor worklet, via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').shape(0.5),
+  },
+  {
+    id: 'effect-distort',
+    label: 'Distort (via pattern)',
+    description: '.distort(0.6) — distort-processor worklet, via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort(0.6),
+  },
+  {
+    id: 'effect-delay',
+    label: 'Delay (via pattern)',
+    description: '.delay(0.5).delaytime(0.25).delayfeedback(0.5) — via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').delay(0.5).delaytime(0.25).delayfeedback(0.5),
+  },
+  {
+    id: 'effect-djf',
+    label: 'DJ Filter (via pattern)',
+    description: '.djf(0.15) — djf-processor worklet, via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').djf(0.15),
+  },
+  {
+    id: 'effect-transient',
+    label: 'Transient Shaper (via pattern)',
+    description: '.transient(0.02).transsustain(0.1) — transient-processor worklet, via a real pattern chain method.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').transient(0.02).transsustain(0.1),
+  },
+];
+
+export function setupStrudelEffectDemos(): void {
+  const container = document.getElementById('demos')!;
+
+  for (const demo of effectDemos) {
+    const button = document.createElement('button');
+    button.className = 'card';
+    button.innerHTML = `
+      <div class="card-header">
+        <span class="card-label">${demo.label}</span>
+        <span class="badge">strudel</span>
+      </div>
+      <div class="card-description">${demo.description} Click again to stop.</div>
+    `;
+
+    button.addEventListener('click', () => {
+      void (async () => {
+        const s = ensureScheduler();
+
+        if (activeDemo === demo.id) {
+          s.stop();
+          activeDemo = null;
+          button.classList.remove('playing');
+          return;
+        }
+
+        s.setPattern(demo.buildPattern());
+        s.start();
+        activeDemo = demo.id;
+        button.classList.add('playing');
+      })();
+    });
+
+    container.appendChild(button);
+  }
 }
 
 export function setupStrudelSampleTest(): void {

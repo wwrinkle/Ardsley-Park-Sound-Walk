@@ -67,7 +67,7 @@ interface StrudelScheduler {
 // playing" once there's more than one.
 let scheduler: StrudelScheduler | null = null;
 let context: AudioContext | null = null;
-let activeDemo: 'synth' | 'sample' | 'effects' | null = null;
+let activeDemo: string | null = null;
 let sampleBankLoaded = false;
 
 async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; context: AudioContext }> {
@@ -110,19 +110,25 @@ export async function toggleStrudelProofOfLife(): Promise<boolean> {
     return false;
   }
 
-  // .room(0.6) — currently a known no-op on mobile (react-native-audio-
-  // api's ConvolverNode has open upstream bugs; the AudioContext polyfill
-  // this needed is correct, reverb itself isn't). Left in so it's trivial
-  // to re-check once upstream ships a fix — see rnGlobalPolyfills.ts and
-  // CLAUDE.md.
-  const pattern = (
-    note('c3 eb3 g3 c4') as {
-      s: (s: string) => { cutoff: (n: number) => { room: (n: number) => unknown } };
-    }
-  )
+  // DEVICE-VERIFIED CRASH (2026-09-24): this pattern used to include
+  // .room(0.6) to exercise the AudioContext/reverb polyfill fix. Pulled the
+  // actual crash report after a report of "the first Strudel button
+  // crashes" and found a real SIGSEGV, not a JS error: faulting thread
+  // AURemoteIO::IOThread, `audioapi::ConvolverNode::performConvolution()`
+  // -> `audioapi::ThreadPool::wait()` -> null-pointer dereference. This is
+  // inside react-native-audio-api's own native ConvolverNode -- the same
+  // component already confirmed to have two open, unmerged upstream bugs
+  // (see rnGlobalPolyfills.ts) for the *silent* reverb issue. This is a
+  // more severe symptom of the same broken component: not just "no
+  // sound," an outright native crash under some trigger condition (likely
+  // related to the shared-scheduler refactor causing repeated
+  // regeneration of the same orbit's reverb node -- not fully root-caused,
+  // and not something fixable from application code either way). Removed
+  // .room() from every demo pattern in this file as a result -- it's not
+  // safe to leave in something a user is expected to press repeatedly.
+  const pattern = (note('c3 eb3 g3 c4') as { s: (s: string) => { cutoff: (n: number) => unknown } })
     .s('sawtooth')
-    .cutoff(800)
-    .room(0.6);
+    .cutoff(800);
   s.setPattern(pattern);
   s.start();
   activeDemo = 'synth';
@@ -210,5 +216,140 @@ export async function toggleStrudelEffectSurfaceTest(): Promise<boolean> {
   s.setPattern(pattern);
   s.start();
   activeDemo = 'effects';
+  return true;
+}
+
+export interface EffectDemo {
+  id: string;
+  label: string;
+  description: string;
+  buildPattern: () => unknown;
+}
+
+// One real-Strudel-pattern demo per effect, isolated — the combined test
+// above (six effects stacked) reported as "very faint and clipped" on
+// on-device, and stacking six gain-affecting effects (compressor,
+// tremolo's depth-modulated gain, vowel's narrow-band summing, phaser's
+// own filtering) is plausibly just expected when combined, not a bug —
+// but that can't be told apart from a real per-effect problem without
+// testing each in isolation first. Also covers every other named effect
+// in superdough's fx surface not yet exercised through a real pattern
+// parameter (crush/coarse/shape/distort/djf/transient were previously
+// only tested via isolated native AudioWorkletNode demo buttons wired
+// directly, not through the pattern-chain method that real Strudel usage
+// actually goes through — a different code path in superdough.mjs).
+// .room() deliberately excluded entirely — confirmed to crash the app
+// natively, not just produce no sound, see toggleStrudelProofOfLife's
+// comment above.
+export const effectDemos: EffectDemo[] = [
+  {
+    id: 'effect-cutoff',
+    label: 'Cutoff (lowpass)',
+    description: '.cutoff(1200) — BiquadFilter lowpass, already confirmed as a native primitive; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').cutoff(1200),
+  },
+  {
+    id: 'effect-hcutoff',
+    label: 'Highpass',
+    description: '.hcutoff(800) — BiquadFilter highpass.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').hcutoff(800),
+  },
+  {
+    id: 'effect-bandf',
+    label: 'Bandpass',
+    description: '.bandf(1000).bandq(6) — BiquadFilter bandpass.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').bandf(1000).bandq(6),
+  },
+  {
+    id: 'effect-vowel',
+    label: 'Vowel Filter',
+    description: '.vowel("a") — superdough\'s own BaseAudioContext.prototype.createVowelFilter patch, fixed earlier this session (needed the GainNode + BaseAudioContext polyfills).',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').vowel('a'),
+  },
+  {
+    id: 'effect-tremolo',
+    label: 'Tremolo',
+    description: '.tremolo(6).tremolodepth(0.8) — GainNode amplitude-modulated by an LFO.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').tremolo(6).tremolodepth(0.8),
+  },
+  {
+    id: 'effect-compressor',
+    label: 'Compressor',
+    description: '.compressor("-20:20:10:.002:.02") — real DynamicsCompressorNode, already confirmed standalone; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').compressor('-20:20:10:.002:.02'),
+  },
+  {
+    id: 'effect-pan',
+    label: 'Pan',
+    description: '.pan("0.1 0.9 0.1 0.9") — StereoPannerNode, alternating hard left/right per note.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').pan('0.1 0.9 0.1 0.9'),
+  },
+  {
+    id: 'effect-phaser',
+    label: 'Phaser',
+    description: '.phaser(4).phaserdepth(0.8) — a chain of BiquadFilters swept by an LFO.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').phaser(4).phaserdepth(0.8),
+  },
+  {
+    id: 'effect-crush',
+    label: 'Crush (via pattern)',
+    description: '.crush(4) — crush-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').crush(4),
+  },
+  {
+    id: 'effect-coarse',
+    label: 'Coarse (via pattern)',
+    description: '.coarse(8) — coarse-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').coarse(8),
+  },
+  {
+    id: 'effect-shape',
+    label: 'Shape (via pattern)',
+    description: '.shape(0.5) — shape-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').shape(0.5),
+  },
+  {
+    id: 'effect-distort',
+    label: 'Distort (via pattern)',
+    description: '.distort(0.6) — distort-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort(0.6),
+  },
+  {
+    id: 'effect-delay',
+    label: 'Delay (via pattern)',
+    description: '.delay(0.5).delaytime(0.25).delayfeedback(0.5) — our worklet-based FeedbackDelayNode via BaseAudioContext.prototype.createFeedbackDelay, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').delay(0.5).delaytime(0.25).delayfeedback(0.5),
+  },
+  {
+    id: 'effect-djf',
+    label: 'DJ Filter (via pattern)',
+    description: '.djf(0.15) — djf-processor worklet, ported this session, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').djf(0.15),
+  },
+  {
+    id: 'effect-transient',
+    label: 'Transient Shaper (via pattern)',
+    description: '.transient(0.02).transsustain(0.1) — transient-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').transient(0.02).transsustain(0.1),
+  },
+];
+
+export async function toggleEffectDemo(id: string): Promise<boolean> {
+  const { scheduler: s } = await ensureSchedulerReady();
+
+  if (activeDemo === id) {
+    s.stop();
+    activeDemo = null;
+    return false;
+  }
+
+  const demo = effectDemos.find((d) => d.id === id);
+  if (!demo) {
+    throw new Error(`unknown effect demo id: ${id}`);
+  }
+
+  s.setPattern(demo.buildPattern());
+  s.start();
+  activeDemo = id;
   return true;
 }
