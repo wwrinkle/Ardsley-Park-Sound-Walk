@@ -225,8 +225,9 @@ const effectDemos: EffectDemo[] = [
   {
     id: 'effect-djf',
     label: 'DJ Filter (via pattern)',
-    description: '.djf(0.15) — djf-processor worklet, via a real pattern chain method.',
-    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').djf(0.15),
+    description:
+      '.djf("0.9 0.5 0.1 0.5") — swept bright -> bypass -> muffled -> bypass across the 4 notes so there\'s something to compare against.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').djf('0.9 0.5 0.1 0.5'),
   },
   {
     id: 'effect-transient',
