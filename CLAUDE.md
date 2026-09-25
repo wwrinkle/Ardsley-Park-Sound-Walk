@@ -1338,10 +1338,14 @@ the separate, unrelated question of whether Metro supports dynamic
 normally use), which has nothing to do with what this demo is actually
 testing.
 
-**Confirmed working, both platforms.** Web: identical output to the
-proof-of-life pattern, as expected (real browsers always support this).
-**Not yet confirmed on-device (mobile) as of this writing** — that's the
-one that actually answers the open question.
+**Confirmed working, both platforms — including on-device (2026-09-25).**
+Web: identical output to the proof-of-life pattern, as expected (real
+browsers always support this). Mobile: same result, clean syslog, no
+errors. **Hermes genuinely supports the `Function()`-constructor form of
+dynamic eval** — the open question this demo existed to answer. This
+means loading/running a pattern from raw text (a saved composition, a
+config file, a future in-app pattern editor) is architecturally viable on
+this platform, not just patterns hardcoded into the app's own TypeScript.
 
 ## Status (as of this handoff, 2026-09-22)
 

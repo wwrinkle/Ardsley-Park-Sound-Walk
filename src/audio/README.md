@@ -287,10 +287,9 @@ sample-name mixup all found and fixed along the way).
       real playback, no errors.
 - [x] **`evaluate()`** (turning a raw pattern-code string into a running
       pattern, via `@strudel/core`'s real `Function()`-constructor-based
-      eval — not a direct JS API call) — confirmed working on web; not
-      yet confirmed on mobile, which is the platform that actually
-      answers whether Hermes supports it. See CLAUDE.md's "Verified:
-      evaluate()" section.
+      eval — not a direct JS API call) — confirmed working on both web
+      and on-device. Hermes genuinely supports this form of dynamic eval.
+      See CLAUDE.md's "Verified: evaluate()" section.
 - [x] **Node pooling's `AudioParam` gap** — `LiveAudioParam` (our own
       automation shim, used by `DynamicsCompressorNode`, the only pooled
       node type that has it — `FeedbackDelayNode` is a per-orbit
