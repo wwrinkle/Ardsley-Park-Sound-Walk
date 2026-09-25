@@ -1241,10 +1241,52 @@ function, checked right after: `instanceof AudioScheduledSourceNode` —
 would have thrown next, immediately after fixing just the first one, so
 fixed both in the same pass. Both real exported classes from
 `react-native-audio-api`, confirmed via `api.ts`. See
-`rnGlobalPolyfills.ts` for the fix. Not yet re-confirmed on-device as of
-this writing — the combined test's faintness/clipping report is still
-what the individual demos are meant to help diagnose, on top of this new
-fix.
+`rnGlobalPolyfills.ts` for the fix.
+
+**Confirmed on-device (2026-09-25): the AudioNode/AudioScheduledSourceNode
+fix worked** — 20+ start/stop cycles across most of the demo buttons, no
+crash, no `AudioNode` error, sample loading clean. Two smaller findings
+from that same round:
+
+- **Vowel Filter (and by extension the combined "Effect Surface Test")
+  plays noticeably quieter than other effects.** A/B tested directly:
+  also quiet on `web-demo` (real, unmodified browser Strudel/superdough).
+  **Not a bug** — a narrow-formant bandpass filter genuinely discards
+  most of a sawtooth's harmonic energy by design; the `makeupGain: 8`
+  boost in `vowel.mjs` isn't enough to fully compensate. Real Strudel
+  behavior, same everywhere. No fix needed.
+- **Real bug: after pressing several demo buttons in a row (including a
+  filter-based one), the Sample Pattern demo's "bd" started sounding
+  thin/hi-hat-like instead of a bass drum — correct again after a fresh
+  app launch.** Traced to `nodePools.mjs`'s `getParams(node)`
+  (`if (value instanceof AudioParam)`) — `AudioParam` was never
+  polyfilled, and filters/compressor/supersaw all use pooling
+  (`getNodeFromPool()` in `helpers.mjs`/`superdough.mjs`/`synth.mjs`).
+  `releaseNodeToPool()` (called from `Chain.releaseNodes()`'s plain
+  `Array.prototype.forEach`) would throw on any pooled node's release,
+  which **aborts the forEach loop immediately** — every node positioned
+  after the failing one in that hap's list never gets disconnected,
+  leaking a still-connected node into the shared output bus. A leftover
+  filter left in the graph would keep coloring every sound afterward,
+  including a totally unrelated later sample — plausible explanation for
+  both the timbre change (a stuck highpass-ish leftover stripping bass)
+  and why a fresh launch fixed it (no leaked nodes yet). Fixed by
+  polyfilling `AudioParam` (a real react-native-audio-api export,
+  confirmed via `api.ts`) — see `rnGlobalPolyfills.ts`. Not yet
+  re-confirmed on-device as of this writing.
+
+**Related, still-open, lower-severity gap** (already flagged earlier in
+this file, in "LiveAudioParam needed real automation methods"): even with
+`AudioParam` now a resolvable global, `getParams()`'s `instanceof
+AudioParam` check still won't find `LiveAudioParam`-backed params (our
+own worklet shim's automation class, used by `DynamicsCompressorNode`/
+`FeedbackDelayNode` — both poolable) — `LiveAudioParam` isn't a subclass
+of the real `AudioParam`. So `cancelScheduledValues` still won't get
+called on THOSE specific params during pool release, meaning stale
+scheduled automation could still linger audibly on a reused pooled
+compressor node specifically. Narrower and less severe than the crash-
+class bug just fixed (this one doesn't throw or abort anything, it just
+silently misses those particular params), not addressed in this pass.
 
 ## Status (as of this handoff, 2026-09-22)
 

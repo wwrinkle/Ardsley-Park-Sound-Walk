@@ -27,6 +27,7 @@ import {
   BaseAudioContext,
   AudioContext,
   AudioNode,
+  AudioParam,
   AudioScheduledSourceNode,
   GainNode,
   ConstantSourceNode,
@@ -172,6 +173,30 @@ setGlobalIfMissing('AudioContext', AudioContext);
 // guessed.
 setGlobalIfMissing('AudioNode', AudioNode);
 setGlobalIfMissing('AudioScheduledSourceNode', AudioScheduledSourceNode);
+
+// DEVICE-VERIFIED (2026-09-25), found by reasoning through a reported bug
+// rather than a direct crash log this time: after pressing several demo
+// buttons in a row (including a filter-based one, e.g. "Cutoff"), the
+// Sample Pattern demo's "bd" started sounding thin/hi-hat-like instead of
+// like a bass drum — but sounded correct again after a fresh app launch.
+// Traced to `nodePools.mjs`'s `getParams(node)`, used by
+// `releaseNodeToPool()` (called from `Chain.releaseNodes()` for any
+// pooled node — filters/compressor/supersaw all use pooling, see
+// helpers.mjs/superdough.mjs/synth.mjs's `getNodeFromPool()` calls):
+// `if (value instanceof AudioParam) { params.add(value); }` — another
+// bare `instanceof` global, same category as AudioNode/
+// AudioScheduledSourceNode above. Since `Chain.releaseNodes()` calls this
+// inside a plain `Array.prototype.forEach`, an exception thrown partway
+// through (which this would cause, given AudioParam wasn't a global)
+// aborts the loop immediately — any node positioned AFTER the failing one
+// in that hap's node list never gets disconnected, left dangling and
+// still connected to the shared output bus. A leftover filter node stuck
+// in the graph would keep coloring every sound that plays afterward,
+// including a totally unrelated later sample — plausibly explaining both
+// the timbre change (a stuck highpass-ish leftover stripping bass
+// frequencies) and why a fresh launch (no leaked nodes yet) fixed it.
+// Real exported class from react-native-audio-api, confirmed via api.ts.
+setGlobalIfMissing('AudioParam', AudioParam);
 
 // Minimal no-op DOM stub — not a real document, just enough surface area
 // to stop code that assumes "window exists => document exists" (true in
