@@ -49,6 +49,21 @@ function ensureScheduler(): StrudelScheduler {
   return scheduler;
 }
 
+// The REAL default sample set strudel.cc itself loads, sequentially — see
+// strudelSetup.ts's matching comment for the full trace. Factored out once
+// a second demo (the transient-shaper effect demo, which needs a real drum
+// sample to actually demonstrate an attack transient) also needed it.
+async function ensureSampleBankLoaded(): Promise<void> {
+  if (sampleBankLoaded) {
+    return;
+  }
+  const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
+  for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
+    await samples(`${doughSamplesBase}${manifest}`);
+  }
+  sampleBankLoaded = true;
+}
+
 export function setupStrudelTest(): void {
   const button = document.createElement('button');
   button.className = 'card';
@@ -79,7 +94,7 @@ export function setupStrudelTest(): void {
       s.start();
       activeDemo = 'synth';
       button.classList.add('playing');
-    })();
+    })().catch((err) => console.error('[STRUDEL]', err));
   });
 
   const container = document.getElementById('demos')!;
@@ -122,7 +137,7 @@ export function setupStrudelEffectSurfaceTest(): void {
       s.start();
       activeDemo = 'effects';
       button.classList.add('playing');
-    })();
+    })().catch((err) => console.error('[STRUDEL]', err));
   });
 
   const container = document.getElementById('demos')!;
@@ -133,7 +148,7 @@ interface EffectDemo {
   id: string;
   label: string;
   description: string;
-  buildPattern: () => unknown;
+  buildPattern: () => unknown | Promise<unknown>;
 }
 
 // One real-Strudel-pattern demo per effect, isolated — mirrors
@@ -232,8 +247,12 @@ const effectDemos: EffectDemo[] = [
   {
     id: 'effect-transient',
     label: 'Transient Shaper (via pattern)',
-    description: '.transient(0.02).transsustain(0.1) — transient-processor worklet, via a real pattern chain method.',
-    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').transient(0.02).transsustain(0.1),
+    description:
+      's("bd*4").transient("1:-1") — a sustained sawtooth arpeggio barely has an attack transient to shape, so this uses a real drum sample instead (needs the same sample bank as the Sample Pattern demo), with a sharp contrast: attack boosted hard, sustain pulled down. transsustain is NOT a separate chainable method; the mini-notation colon form passes both values together, same convention as the compressor demo above.',
+    buildPattern: async () => {
+      await ensureSampleBankLoaded();
+      return sound('bd*4').transient('1:-1');
+    },
   },
 ];
 
@@ -262,11 +281,11 @@ export function setupStrudelEffectDemos(): void {
           return;
         }
 
-        s.setPattern(demo.buildPattern());
+        s.setPattern(await demo.buildPattern());
         s.start();
         activeDemo = demo.id;
         button.classList.add('playing');
-      })();
+      })().catch((err) => console.error('[STRUDEL]', demo.id, err));
     });
 
     container.appendChild(button);
@@ -295,27 +314,14 @@ export function setupStrudelSampleTest(): void {
         return;
       }
 
-      if (!sampleBankLoaded) {
-        // The REAL default sample set strudel.cc itself loads, in the same
-        // SEQUENTIAL order — see strudelSetup.ts's matching comment for
-        // the full trace (wrong bank + wrong sample name were both bugs in
-        // an earlier version of this demo; Promise.all's non-deterministic
-        // order was verified NOT to be the cause for "bd"/"sd" specifically,
-        // but was still a real correctness bug for other, overlapping
-        // names).
-        const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
-        for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
-          await samples(`${doughSamplesBase}${manifest}`);
-        }
-        sampleBankLoaded = true;
-      }
+      await ensureSampleBankLoaded();
 
       const pattern = sound('bd sd') as unknown;
       s.setPattern(pattern);
       s.start();
       activeDemo = 'sample';
       button.classList.add('playing');
-    })();
+    })().catch((err) => console.error('[STRUDEL]', err));
   });
 
   const container = document.getElementById('demos')!;

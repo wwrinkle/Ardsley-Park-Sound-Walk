@@ -135,6 +135,52 @@ export async function toggleStrudelProofOfLife(): Promise<boolean> {
   return true;
 }
 
+// The REAL default sample set strudel.cc itself loads — confirmed via
+// felixroos/dough-samples' own README, not guessed. An earlier version of
+// the sample demo only loaded `github:tidalcycles/dirt-samples`, which is
+// NOT what strudel.cc actually defaults to (that's just one of six); it
+// also used `s("bd sn")`, where "sn" and "sd" are genuinely different
+// dirt-samples entries — "sn" resolves to a raw synth-patch preset
+// (`sn/ST0T0S0.wav`), "sd" to an actual Elektron Analog Rytm drum-machine
+// recording (`sd/rytm-00-hard.wav`) — confirmed by fetching dirt-samples'
+// own strudel.json manifest directly. Both bugs compounded into a much
+// worse-sounding snare than real strudel.cc. `tidal-drum-machines.json`
+// alone has no plain "bd"/"sd" keys (684 keys, all machine-prefixed like
+// "AkaiLinn_bd" — confirmed by fetching it), so a plain `s("bd sd")` still
+// resolves through Dirt-Samples.json regardless, but loading the full
+// default set matters for anything using named drum machines or other
+// categories (piano, EmuSP12, vcsl, mridangam). Each `samples()` call
+// here only fetches a small JSON manifest and registers names — actual
+// audio files are fetched+decoded lazily on first trigger (sampler.mjs's
+// own loadBuffer/loadCache) — so loading all six is cheap, not six times
+// the audio-loading cost.
+//
+// Loaded SEQUENTIALLY, matching strudel.cc's own real load order —
+// verified directly (ran superdough's actual samples()/getSound() against
+// both a sequential and a Promise.all load in Node) that for "bd"/"sd"
+// specifically, both orders resolve identically (only EmuSP12.json
+// defines those two plain names among all six — no overlap to race), so
+// this wasn't the cause of a reported sound difference. But other names
+// DO overlap across these manifests, so Promise.all's non-deterministic
+// finish order was still a real, if not-yet-hit, correctness bug — fixed
+// here regardless.
+//
+// Factored out (originally inline in toggleStrudelSamplePattern) once a
+// second demo (the transient-shaper effect demo, which needs a real drum
+// sample to actually demonstrate an attack transient — a sustained
+// sawtooth arpeggio barely has one) also needed the sample bank loaded
+// first.
+async function ensureSampleBankLoaded(): Promise<void> {
+  if (sampleBankLoaded) {
+    return;
+  }
+  const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
+  for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
+    await samples(`${doughSamplesBase}${manifest}`);
+  }
+  sampleBankLoaded = true;
+}
+
 export async function toggleStrudelSamplePattern(): Promise<boolean> {
   const { scheduler: s } = await ensureSchedulerReady();
 
@@ -144,43 +190,7 @@ export async function toggleStrudelSamplePattern(): Promise<boolean> {
     return false;
   }
 
-  if (!sampleBankLoaded) {
-    // The REAL default sample set strudel.cc itself loads — confirmed via
-    // felixroos/dough-samples' own README, not guessed. An earlier version
-    // of this demo only loaded `github:tidalcycles/dirt-samples`, which is
-    // NOT what strudel.cc actually defaults to (that's just one of six);
-    // it also used `s("bd sn")`, where "sn" and "sd" are genuinely
-    // different dirt-samples entries — "sn" resolves to a raw synth-patch
-    // preset (`sn/ST0T0S0.wav`), "sd" to an actual Elektron Analog Rytm
-    // drum-machine recording (`sd/rytm-00-hard.wav`) — confirmed by
-    // fetching dirt-samples' own strudel.json manifest directly. Both
-    // bugs compounded into a much worse-sounding snare than real
-    // strudel.cc. `tidal-drum-machines.json` alone has no plain "bd"/"sd"
-    // keys (684 keys, all machine-prefixed like "AkaiLinn_bd" — confirmed
-    // by fetching it), so a plain `s("bd sd")` still resolves through
-    // Dirt-Samples.json regardless, but loading the full default set
-    // matters for anything using named drum machines or other categories
-    // (piano, EmuSP12, vcsl, mridangam). Each `samples()` call here only
-    // fetches a small JSON manifest and registers names — actual audio
-    // files are fetched+decoded lazily on first trigger (sampler.mjs's
-    // own loadBuffer/loadCache) — so loading all six is cheap, not six
-    // times the audio-loading cost.
-    //
-    // Loaded SEQUENTIALLY, matching strudel.cc's own real load order —
-    // verified directly (ran superdough's actual samples()/getSound()
-    // against both a sequential and a Promise.all load in Node) that for
-    // "bd"/"sd" specifically, both orders resolve identically (only
-    // EmuSP12.json defines those two plain names among all six — no
-    // overlap to race), so this wasn't the cause of a reported sound
-    // difference. But other names DO overlap across these manifests, so
-    // Promise.all's non-deterministic finish order was still a real,
-    // if not-yet-hit, correctness bug — fixed here regardless.
-    const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
-    for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
-      await samples(`${doughSamplesBase}${manifest}`);
-    }
-    sampleBankLoaded = true;
-  }
+  await ensureSampleBankLoaded();
 
   const pattern = sound('bd sd') as unknown;
   s.setPattern(pattern);
@@ -223,7 +233,7 @@ export interface EffectDemo {
   id: string;
   label: string;
   description: string;
-  buildPattern: () => unknown;
+  buildPattern: () => unknown | Promise<unknown>;
 }
 
 // One real-Strudel-pattern demo per effect, isolated — the combined test
@@ -330,8 +340,12 @@ export const effectDemos: EffectDemo[] = [
   {
     id: 'effect-transient',
     label: 'Transient Shaper (via pattern)',
-    description: '.transient(0.02).transsustain(0.1) — transient-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
-    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').transient(0.02).transsustain(0.1),
+    description:
+      's("bd*4").transient("1:-1") — a sustained sawtooth arpeggio barely has an attack transient to shape, so this one uses a real drum sample instead (needs the same sample bank as the Sample Pattern demo) with a sharp contrast: attack boosted hard, sustain pulled down. transsustain is NOT a separate chainable method (confirmed via controls.mjs — only "transient" has its own registerControl call); the mini-notation colon form passes both values together, same convention as the compressor demo above.',
+    buildPattern: async () => {
+      await ensureSampleBankLoaded();
+      return sound('bd*4').transient('1:-1');
+    },
   },
 ];
 
@@ -349,7 +363,7 @@ export async function toggleEffectDemo(id: string): Promise<boolean> {
     throw new Error(`unknown effect demo id: ${id}`);
   }
 
-  s.setPattern(demo.buildPattern());
+  s.setPattern(await demo.buildPattern());
   s.start();
   activeDemo = id;
   return true;
