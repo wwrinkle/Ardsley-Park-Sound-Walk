@@ -210,7 +210,7 @@ anything else, to catch the native crash report while it's still there.
       fixes. See CLAUDE.md's "Real Strudel integration" section for the
       full trace.
 
-- [ ] **DJ Filter** (`djf-processor`, used by `.djf()`) — a single-knob
+- [x] **DJ Filter** (`djf-processor`, used by `.djf()`) — a single-knob
       DJ mixer-style crossfade filter (center = bypass, one direction
       sweeps toward low-pass/muffled, the other toward high-pass/thin).
       Found while auditing superdough's full effect surface: superdough
@@ -221,8 +221,8 @@ anything else, to catch the native crash report while it's still there.
       difficulty tier as the other stateful processors (ladder, etc.) —
       no exotic dependencies. Parity-tested against superdough's real
       `DJFProcessor` (5 cases: bypass, both hipass positions, both lopass
-      positions), confirmed matching on web. **Not yet confirmed on
-      mobile.**
+      positions), confirmed matching on web. **Confirmed working
+      on-device.**
 
 ## Explicitly not ported this pass — real blockers, not oversights
 

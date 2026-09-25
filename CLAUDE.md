@@ -1134,7 +1134,7 @@ contained `process()`, per-channel state via `createState()`, matching
 parity-tested (5 cases, matches superdough's real `DJFProcessor`), added
 demo buttons to both `App.tsx` and `web-demo`, copied the verbatim
 processor source into `web-demo/public/worklets/superdough-processors.js`.
-Confirmed working on web. Not yet tested on mobile.
+Confirmed working on web, then confirmed working on-device too.
 
 Everything else in the effect surface (`.cutoff()`/`.hcutoff()`/
 `.bandf()` filters, `.pan()`, `.phaserrate()`, `.compressor()`,
