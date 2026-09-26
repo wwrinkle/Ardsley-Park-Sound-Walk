@@ -102,7 +102,21 @@ setGlobalIfMissing('ChannelSplitterNode', ChannelSplitterNode);
 // react-native-audio-api exports, just not globals; DynamicsCompressorNode
 // is our own shim (compressorNode.ts — react-native-audio-api has no
 // compressor node at all, see CLAUDE.md).
-setGlobalIfMissing('GainNode', GainNode);
+// react-native-audio-api's native graph gives a fan-out node's SECOND and
+// later consumers an all-zero buffer unless that node is in EXPLICIT
+// channel-count mode (GainNode::processNode works in place on its input's
+// buffer; the "already processed this quantum" cache returns the node's own,
+// never-written buffer). superdough's per-hap output gain feeds both the
+// orbit output and the delay/reverb sends, so with the default mode every
+// send received silence (no delay echoes). Explicit stereo mode makes the
+// node mix into its own buffer, fixing the cache. Applies to every bare
+// `new GainNode(...)` in superdough; `createGain()` results are unaffected.
+class ExplicitStereoGainNode extends GainNode {
+  constructor(context: ConstructorParameters<typeof GainNode>[0], options?: ConstructorParameters<typeof GainNode>[1]) {
+    super(context, { channelCount: 2, channelCountMode: 'explicit', ...options });
+  }
+}
+setGlobalIfMissing('GainNode', ExplicitStereoGainNode);
 setGlobalIfMissing('ConstantSourceNode', ConstantSourceNode);
 setGlobalIfMissing('StereoPannerNode', StereoPannerNode);
 setGlobalIfMissing('WaveShaperNode', WaveShaperNode);

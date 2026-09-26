@@ -85,6 +85,18 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     this.delayTime = new LiveAudioParam(sharedParams.delayTime, scheduleParams.delayTime);
     this.feedback = new LiveAudioParam(sharedParams.feedback, scheduleParams.feedback);
     this.wet = new LiveAudioParam(sharedParams.wet, scheduleParams.wet);
+
+    // No tail-time on this engine (see CLAUDE.md): once every upstream
+    // source is gone, this node stops being processed and the echo tail
+    // cuts off. superdough's orbit delay is fed by a per-hap send gain that
+    // gets disconnected when the hap ends, so keep a permanent silent
+    // source connected to keep the delay line running.
+    const keepAlive = context.createConstantSource();
+    // Held on the instance so it can't be garbage collected.
+    (this as unknown as { keepAlive: unknown }).keepAlive = keepAlive;
+    keepAlive.offset.value = 0;
+    keepAlive.connect(this);
+    keepAlive.start();
   }
 }
 
