@@ -118,8 +118,18 @@ class ExplicitStereoGainNode extends GainNode {
 }
 setGlobalIfMissing('GainNode', ExplicitStereoGainNode);
 setGlobalIfMissing('ConstantSourceNode', ConstantSourceNode);
-setGlobalIfMissing('StereoPannerNode', StereoPannerNode);
-setGlobalIfMissing('WaveShaperNode', WaveShaperNode);
+class ExplicitStereoPannerNode extends StereoPannerNode {
+  constructor(context: ConstructorParameters<typeof StereoPannerNode>[0], options?: ConstructorParameters<typeof StereoPannerNode>[1]) {
+    super(context, { channelCount: 2, channelCountMode: 'explicit', ...options });
+  }
+}
+setGlobalIfMissing('StereoPannerNode', ExplicitStereoPannerNode);
+class ExplicitWaveShaperNode extends WaveShaperNode {
+  constructor(context: ConstructorParameters<typeof WaveShaperNode>[0], options?: ConstructorParameters<typeof WaveShaperNode>[1]) {
+    super(context, { channelCount: 2, channelCountMode: 'explicit', ...options });
+  }
+}
+setGlobalIfMissing('WaveShaperNode', ExplicitWaveShaperNode);
 setGlobalIfMissing('DynamicsCompressorNode', DynamicsCompressorNode);
 
 // DEVICE-VERIFIED (2026-09-24), found via a real syslog capture at the

@@ -34,7 +34,15 @@
 // instances directly, which matters for superdough's own `node instanceof
 // AudioWorkletNode` check (helpers.mjs).
 
-import { type AudioNode, type BaseAudioContext } from 'react-native-audio-api';
+import {
+  BiquadFilterNode,
+  DelayNode,
+  GainNode,
+  StereoPannerNode,
+  WaveShaperNode,
+  type AudioNode,
+  type BaseAudioContext,
+} from 'react-native-audio-api';
 import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues, WorkletProcessorModule } from './types';
 import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
@@ -259,9 +267,21 @@ export class AudioWorkletNode {
 // scope for this pass (see CLAUDE.md Status). Safe to call once that starts.
 export function installWebAudioShim(context: BaseAudioContext): void {
   (globalThis as Record<string, unknown>).AudioWorkletNode = AudioWorkletNode;
+  // Every node superdough builds via the context's factory methods must be
+  // explicit-stereo: react-native-audio-api nodes otherwise process IN PLACE
+  // on their input's buffer, so fan-out (vowel's 5 parallel filters, the
+  // send taps) corrupts the shared source buffer for later consumers. See
+  // rnGlobalPolyfills.ts's ExplicitStereoGainNode for the full finding.
+  const explicit = { channelCount: 2, channelCountMode: 'explicit' } as const;
   Object.assign(context, {
     audioWorklet: {
       addModule: async () => {},
     },
+    createGain: () => new GainNode(context, explicit),
+    createBiquadFilter: () => new BiquadFilterNode(context, explicit),
+    createStereoPanner: () => new StereoPannerNode(context, explicit),
+    createWaveShaper: () => new WaveShaperNode(context, explicit),
+    createDelay: (maxDelayTime?: number) =>
+      new DelayNode(context, maxDelayTime === undefined ? explicit : { ...explicit, maxDelayTime }),
   });
 }
