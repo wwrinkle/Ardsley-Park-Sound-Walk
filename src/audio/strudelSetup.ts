@@ -51,7 +51,7 @@ import { installFeedbackDelay } from './worklets/feedbackDelay';
 import { repl, note, s as sound, evaluate } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { webaudioOutput } from '@strudel/webaudio';
-import { registerSynthSounds, setAudioContext, initAudio, samples } from 'superdough';
+import { registerSynthSounds, resetGlobalEffects, setAudioContext, initAudio, samples } from 'superdough';
 
 interface StrudelScheduler {
   setPattern: (pattern: unknown) => void;
@@ -107,6 +107,9 @@ async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; co
   const originalStart = s.start.bind(s);
   const originalStop = s.stop.bind(s);
   s.start = (...args: unknown[]) => {
+    // Orbit-level effects (djf, delay, ...) are created once per orbit and keep their last value; without a reset a
+    // previous pattern's .djf() keeps filtering every later pattern.
+    resetGlobalEffects();
     void startBackgroundPlayback();
     return (originalStart as (...a: unknown[]) => unknown)(...args);
   };

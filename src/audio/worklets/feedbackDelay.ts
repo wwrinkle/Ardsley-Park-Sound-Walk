@@ -98,6 +98,17 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     keepAlive.connect(this);
     keepAlive.start();
   }
+
+  // superdough's orbit reset disconnects the delay; stop the keep-alive so a discarded delay line stops processing.
+  disconnect(...args: unknown[]): void {
+    const keepAlive = (this as unknown as { keepAlive?: { stop: () => void } }).keepAlive;
+    try {
+      keepAlive?.stop();
+    } catch {
+      // already stopped
+    }
+    (super.disconnect as (...a: unknown[]) => void)(...args);
+  }
 }
 
 // Matches feedbackdelay.mjs's own top-level side effect:

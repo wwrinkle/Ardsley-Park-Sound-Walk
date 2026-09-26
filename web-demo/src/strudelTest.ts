@@ -11,7 +11,7 @@
 import { repl, note, s as sound, evaluate } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { initAudioOnFirstClick, getAudioContext, webaudioOutput } from '@strudel/webaudio';
-import { registerSynthSounds, samples } from 'superdough';
+import { registerSynthSounds, resetGlobalEffects, samples } from 'superdough';
 
 miniAllStrings();
 // Without this, .s("sawtooth") (and every other basic waveform name) throws
@@ -91,6 +91,7 @@ export function setupStrudelTest(): void {
         .cutoff(800);
 
       s.setPattern(pattern);
+      resetGlobalEffects();
       s.start();
       activeDemo = 'synth';
       button.classList.add('playing');
@@ -134,6 +135,7 @@ export function setupStrudelEffectSurfaceTest(): void {
         .compressor('-20:20:10:.002:.02');
 
       s.setPattern(pattern);
+      resetGlobalEffects();
       s.start();
       activeDemo = 'effects';
       button.classList.add('playing');
@@ -175,6 +177,7 @@ export function setupStrudelEvaluateTest(): void {
 
       const { pattern } = (await evaluate('note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)')) as { pattern: unknown };
       s.setPattern(pattern);
+      resetGlobalEffects();
       s.start();
       activeDemo = 'evaluate';
       button.classList.add('playing');
@@ -323,6 +326,7 @@ export function setupStrudelEffectDemos(): void {
         }
 
         s.setPattern(await demo.buildPattern());
+        resetGlobalEffects();
         s.start();
         activeDemo = demo.id;
         button.classList.add('playing');
@@ -359,6 +363,7 @@ export function setupStrudelSampleTest(): void {
 
       const pattern = sound('bd sd') as unknown;
       s.setPattern(pattern);
+      resetGlobalEffects();
       s.start();
       activeDemo = 'sample';
       button.classList.add('playing');
