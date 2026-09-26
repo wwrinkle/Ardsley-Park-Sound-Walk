@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
+import { startBackgroundPlayback, stopBackgroundPlayback } from './src/audio/backgroundPlayback';
 import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
@@ -693,11 +694,13 @@ export default function App() {
     const context = new AudioContext();
     contextRef.current = context;
 
+    void startBackgroundPlayback();
     demo.play(context);
 
     setPlayingId(demo.id);
     setTimeout(() => {
       context.close();
+      void stopBackgroundPlayback();
       setPlayingId((current) => (current === demo.id ? null : current));
     }, demo.durationMs);
   };

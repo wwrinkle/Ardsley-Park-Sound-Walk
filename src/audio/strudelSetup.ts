@@ -44,6 +44,8 @@
 
 import './rnGlobalPolyfills';
 import { AudioContext } from 'react-native-audio-api';
+import { createAudioClock } from './audioClock';
+import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPlayback';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
 import { repl, note, s as sound, evaluate } from '@strudel/core';
@@ -92,11 +94,26 @@ async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; co
 
   await initAudio({ disableWorklets: false });
 
+  const audioClock = createAudioClock(ctx);
+
   const { scheduler: s } = repl({
     defaultOutput: webaudioOutput,
     getTime: () => ctx.currentTime,
+    setInterval: audioClock.setInterval,
+    clearInterval: audioClock.clearInterval,
   }) as { scheduler: StrudelScheduler };
   scheduler = s;
+
+  const originalStart = s.start.bind(s);
+  const originalStop = s.stop.bind(s);
+  s.start = (...args: unknown[]) => {
+    void startBackgroundPlayback();
+    return (originalStart as (...a: unknown[]) => unknown)(...args);
+  };
+  s.stop = (...args: unknown[]) => {
+    void stopBackgroundPlayback();
+    return (originalStop as (...a: unknown[]) => unknown)(...args);
+  };
 
   return { scheduler: s, context: ctx };
 }
