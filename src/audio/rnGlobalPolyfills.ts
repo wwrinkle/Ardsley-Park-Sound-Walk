@@ -250,3 +250,20 @@ if (typeof (globalThis as { document?: unknown }).document === 'undefined') {
   };
   (globalThis as unknown as { document: unknown }).document = documentStub;
 }
+
+// superdough registers node cleanup via the standard `node.onended = fn`
+// (its `onceEnded` helper); react-native-audio-api only exposes the
+// camelCase `onEnded`, so the assignment used to be a silent no-op and NO
+// node was ever released (every hap leaked its whole effect chain; found
+// on Android via a live-node counter, growing per-block cost and eventual
+// crash). Alias it, calling back with the node as `this` like the DOM does.
+Object.defineProperty(AudioScheduledSourceNode.prototype, 'onended', {
+  configurable: true,
+  get(this: { __onended?: unknown }) {
+    return this.__onended ?? null;
+  },
+  set(this: { __onended?: ((ev: unknown) => void) | null; onEnded: unknown }, fn: ((ev: unknown) => void) | null) {
+    this.__onended = fn;
+    this.onEnded = fn ? (ev: unknown) => fn.call(this, ev) : null;
+  },
+});

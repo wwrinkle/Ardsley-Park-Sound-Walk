@@ -80,14 +80,23 @@ export const transientProcessor: WorkletProcessorModule<TransientState> = {
       return;
     }
 
-    const lerp = (a: number, b: number, n: number): number => n * (b - a) + a;
-    const dbToLin = (db: number): number => Math.pow(10, db / 20);
-
+    // Hot loop: everything hoisted/inlined on purpose (Hermes is an
+    // interpreter; per-sample closure calls and Math.pow were ~5us/sample on
+    // Android). dbToLin(x) = 10^(x/20) = exp(x * ln(10)/20).
+    const DB_TO_EXP = 0.11512925464970229;
     const channels = input.length;
     while (state.attackEnv.length < channels) {
       state.attackEnv.push(0);
       state.sustainEnv.push(0);
     }
+
+    const attackCoeff = state.attackCoeff;
+    const sustainCoeff = state.sustainCoeff;
+    const gainCoeff = state.gainCoeff;
+    const attackAmt18 = state.attackAmt * 18 * DB_TO_EXP;
+    const sustainAmt36 = state.sustainAmt * 36 * DB_TO_EXP;
+    const scaling = state.scaling;
+    const mix = state.mix;
 
     let avgGain = state.avgGain;
     for (let ch = 0; ch < channels; ch++) {
@@ -98,20 +107,19 @@ export const transientProcessor: WorkletProcessorModule<TransientState> = {
 
       for (let n = 0; n < framesToProcess; n++) {
         const sample = inChannel[n];
-        const x = Math.abs(sample);
-        attEnv = lerp(attEnv, x, state.attackCoeff);
-        susEnv = lerp(susEnv, x, state.sustainCoeff);
-        const peakiness = Math.min(Math.max((state.scaling * (attEnv - susEnv)) / (susEnv + 1e-6), -1.5), 1.5);
-        const attScale = peakiness > 0 ? peakiness : 0;
-        const susScale = peakiness < 0 ? -peakiness : 0;
-        const attackGain = dbToLin(state.attackAmt * attScale * 18);
-        const sustainGain = dbToLin(state.sustainAmt * susScale * 36);
-        const gain = Math.min(Math.max(attackGain * sustainGain, 0), 8);
-        avgGain = lerp(avgGain, gain, state.gainCoeff);
+        const x = sample < 0 ? -sample : sample;
+        attEnv += (x - attEnv) * attackCoeff;
+        susEnv += (x - susEnv) * sustainCoeff;
+        let peakiness = (scaling * (attEnv - susEnv)) / (susEnv + 1e-6);
+        peakiness = peakiness < -1.5 ? -1.5 : peakiness > 1.5 ? 1.5 : peakiness;
+        // attackGain*sustainGain = exp(att term + sus term); only one of the two scales is nonzero.
+        let gain = Math.exp(peakiness > 0 ? attackAmt18 * peakiness : -sustainAmt36 * peakiness);
+        gain = gain > 8 ? 8 : gain;
+        avgGain += (gain - avgGain) * gainCoeff;
         const makeup = avgGain > 1e-3 ? 1 / avgGain : 1;
         const wet = sample * gain * makeup;
-        let y = lerp(sample, wet, state.mix);
-        y /= 1 + Math.abs(y);
+        let y = sample + (wet - sample) * mix;
+        y /= 1 + (y < 0 ? -y : y);
         outChannel[n] = y;
       }
       state.attackEnv[ch] = attEnv;
