@@ -298,6 +298,13 @@ const effectDemos: EffectDemo[] = [
       return sound('bd*4').transient('1:-1');
     },
   },
+  {
+    id: 'effect-room',
+    label: 'Reverb (EXPERIMENTAL)',
+    description:
+      'note("c3 eb3 g3 c4").s("sawtooth").room(0.6) — EXPERIMENTAL on mobile. .room() was removed from every demo because it produced silence and then a native ConvolverNode SIGSEGV (upstream bugs, PRs #1308/#1309). The silence may have been the fan-out bug fixed since (reverb is fed by the same send tap as delay), so this button re-tests it. If the app crashes, it is the upstream ConvolverNode bug; leave reverb disabled.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').room(0.6),
+  },
 ];
 
 export function setupStrudelEffectDemos(): void {
