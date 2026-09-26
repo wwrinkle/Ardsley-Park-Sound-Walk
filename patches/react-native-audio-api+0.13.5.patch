@@ -106,3 +106,40 @@ index c7fd697..a239e93 100644
    if (shouldUseUiRuntime) {
      workletRuntime = context_->getRuntimeRegistry().uiRuntime;
    } else {
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp
+index 45dafd6..5e2792c 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp
+@@ -302,6 +302,14 @@ void AudioNode::cleanup() {
+   }
+ 
+   outputNodes_.clear();
++
++  // Sound_Walk patch: AudioParam::inputNodes_ holds raw AudioNode* pointers;
++  // without this a freed modulator node stays in its target param's list and
++  // the render thread dereferences it (SIGSEGV in AudioParam::processInputs).
++  for (const auto &param : outputParams_) {
++    param->removeInputNode(this);
++  }
++  outputParams_.clear();
+ }
+ 
+ } // namespace audioapi
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp
+index 36f5e93..0769209 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp
+@@ -209,6 +209,13 @@ void AudioGraphManager::handleDisconnectAllEvent(std::unique_ptr<Event> event) {
+     from->disconnectNode(*it);
+     it = next;
+   }
++  // Sound_Walk patch: disconnect() must also drop param connections.
++  for (auto it = from->outputParams_.begin(); it != from->outputParams_.end();) {
++    auto next = std::next(it);
++    auto param = *it;
++    from->disconnectParam(param);
++    it = next;
++  }
+   if (auto *mediaElement = dynamic_cast<MediaElementAudioSourceNode *>(from.get())) {
+     mediaElement->onOutputsDisconnected();
+   }
