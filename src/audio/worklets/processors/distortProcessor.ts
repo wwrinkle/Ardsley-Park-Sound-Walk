@@ -47,79 +47,92 @@ export const distortProcessor: WorkletProcessorModule<DistortState> = {
   process: (state, input, output, params, framesToProcess) => {
     'worklet';
 
-    const squash = (x: number): number => x / (1 + x);
-    const mod = (n: number, m: number): number => ((n % m) + m) % m;
-    const soft = (x: number, k: number): number => Math.tanh(x * (1 + k));
-    const fold = (x: number, k: number): number => {
-      const y = (1 + 0.5 * k) * x;
-      const window = mod(y + 1, 4);
-      return 1 - Math.abs(window - 2);
-    };
-
-    const applyAlgorithm = (x: number, k: number): number => {
-      switch (state.algorithmIndex) {
-        case 0: // scurve
-          return ((1 + k) * x) / (1 + k * Math.abs(x));
-        case 1: // soft
-          return soft(x, k);
-        case 2: // hard
-          return Math.min(Math.max((1 + k) * x, -1), 1);
-        case 3: { // cubic
-          const t = squash(Math.log1p(k));
-          const cubic = (x - (t / 3) * x * x * x) / (1 - t / 3);
-          return soft(cubic, k);
-        }
-        case 4: // diode
-        case 5: { // asym (diode with asym=true)
-          const asym = state.algorithmIndex === 5;
-          const g = 1 + 2 * k;
-          const t = squash(Math.log1p(k));
-          const bias = 0.07 * t;
-          const pos = soft(x + bias, 2 * k);
-          const neg = soft(asym ? bias : -x + bias, 2 * k);
-          const y = pos - neg;
-          const sech = 1 / Math.cosh(g * bias);
-          const sech2 = sech * sech;
-          const denom = Math.max(1e-8, (asym ? 1 : 2) * g * sech2);
-          return soft(y / denom, k);
-        }
-        case 6: // fold
-          return fold(x, k);
-        case 7: // sinefold
-          return Math.sin((Math.PI / 2) * fold(x, k));
-        case 8: { // chebyshev
-          const kl = 10 * Math.log1p(k);
-          let tnm1 = 1;
-          let tnm2 = x;
-          let tn = 0;
-          let y = 0;
-          for (let i = 1; i < 64; i++) {
-            if (i < 2) {
-              y += i === 0 ? tnm1 : tnm2;
-              continue;
-            }
-            tn = 2 * x * tnm1 - tnm2;
-            tnm2 = tnm1;
-            tnm1 = tn;
-            if (i % 2 === 0) {
-              y += Math.min((1.3 * kl) / i, 2) * tn;
-            }
-          }
-          return soft(y, kl / 20);
-        }
-        default:
-          return x;
-      }
-    };
-
+    // Everything that only depends on the block-constant params is hoisted
+    // out of the per-sample loop (Hermes is an interpreter: per-sample
+    // closure calls and repeated log1p/cosh cost real audio budget).
+    const algorithm = state.algorithmIndex;
     const postgain = Math.min(Math.max(params.postgain, 0.001), 1);
-    const shape = Math.expm1(params.distort);
+    const k = Math.expm1(params.distort);
+    const k1 = 1 + k;
+    const k2 = 1 + 2 * k;
+    const halfPi = Math.PI / 2;
+
+    // cubic (3)
+    const tCubic = Math.log1p(k) / (1 + Math.log1p(k));
+    const cubicA = tCubic / 3;
+    const cubicDenom = 1 - cubicA;
+
+    // diode (4) / asym (5)
+    const asym = algorithm === 5;
+    const g = 1 + 2 * k;
+    const bias = 0.07 * tCubic;
+    const sech = 1 / Math.cosh(g * bias);
+    const diodeDenom = Math.max(1e-8, (asym ? 1 : 2) * g * sech * sech);
+
+    // fold (6) / sinefold (7)
+    const foldGain = 1 + 0.5 * k;
+
+    // chebyshev (8)
+    const kl = 10 * Math.log1p(k);
+    const chebSoft = 1 + kl / 20;
 
     for (let channel = 0; channel < output.length; channel++) {
       const inChannel = input[channel];
       const outChannel = output[channel];
+
       for (let n = 0; n < framesToProcess; n++) {
-        outChannel[n] = postgain * applyAlgorithm(inChannel[n], shape);
+        const x = inChannel[n];
+        let y: number;
+        switch (algorithm) {
+          case 0: // scurve
+            y = (k1 * x) / (1 + k * (x < 0 ? -x : x));
+            break;
+          case 1: // soft
+            y = Math.tanh(x * k1);
+            break;
+          case 2: // hard
+            y = Math.min(Math.max(k1 * x, -1), 1);
+            break;
+          case 3: // cubic
+            y = Math.tanh(((x - cubicA * x * x * x) / cubicDenom) * k1);
+            break;
+          case 4: // diode
+          case 5: { // asym
+            const pos = Math.tanh((x + bias) * k2);
+            const neg = Math.tanh((asym ? bias : -x + bias) * k2);
+            y = Math.tanh(((pos - neg) / diodeDenom) * k1);
+            break;
+          }
+          case 6: { // fold
+            const w = (((foldGain * x + 1) % 4) + 4) % 4;
+            y = 1 - Math.abs(w - 2);
+            break;
+          }
+          case 7: { // sinefold
+            const w = (((foldGain * x + 1) % 4) + 4) % 4;
+            y = Math.sin(halfPi * (1 - Math.abs(w - 2)));
+            break;
+          }
+          case 8: { // chebyshev
+            let tnm1 = 1;
+            let tnm2 = x;
+            let acc = x; // i === 1 contributes tnm2 (= x)
+            for (let i = 2; i < 64; i++) {
+              const tn = 2 * x * tnm1 - tnm2;
+              tnm2 = tnm1;
+              tnm1 = tn;
+              if (i % 2 === 0) {
+                const w = (1.3 * kl) / i;
+                acc += (w < 2 ? w : 2) * tn;
+              }
+            }
+            y = Math.tanh(acc * chebSoft);
+            break;
+          }
+          default:
+            y = x;
+        }
+        outChannel[n] = postgain * y;
       }
     }
   },

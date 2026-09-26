@@ -37,48 +37,59 @@ export const djfProcessor: WorkletProcessorModule<TwoPoleFilterState[]> = {
   process: (channels, input, output, params, framesToProcess, sampleRate, _currentTime) => {
     'worklet';
 
-    // Same two-pole state-variable filter as the original's TwoPoleFilter
-    // class, nested here instead of declared as a sibling class.
-    const updateFilter = (state: TwoPoleFilterState, s: number, cutoff: number, resonance: number): number => {
-      const clampedResonance = Math.min(Math.max(resonance, 0), 1);
-      const clampedCutoff = Math.min(Math.max(cutoff, 0), sampleRate / 2 - 1);
-      const c = Math.min(Math.max(2 * Math.sin(clampedCutoff * Math.PI * (1 / sampleRate)), 0), 1.14);
-      const r = Math.pow(0.5, 8 * clampedResonance + 1);
-      const mrc = 1 - r * c;
-      state.s0 = mrc * state.s0 - c * state.s1 + c * s;
-      state.s1 = mrc * state.s1 + c * state.s0;
-      return state.s1;
-    };
-
     while (channels.length < output.length) {
       channels.push({ s0: 0, s1: 0 });
     }
 
     const value = Math.min(Math.max(params.value, 0), 1);
-    let filterType: 'none' | 'lopass' | 'hipass' = 'none';
+    let filterType = 0; // 0 none, 1 lopass, 2 hipass
     let v = 1;
     if (value > 0.51) {
-      filterType = 'hipass';
+      filterType = 2;
       v = (value - 0.5) * 2;
     } else if (value < 0.49) {
-      filterType = 'lopass';
+      filterType = 1;
       v = value * 2;
     }
+
+    if (filterType === 0) {
+      for (let channel = 0; channel < output.length; channel++) {
+        const inChannel = input[channel];
+        const outChannel = output[channel];
+        for (let n = 0; n < framesToProcess; n++) {
+          outChannel[n] = inChannel[n];
+        }
+      }
+      return;
+    }
+
+    // Same two-pole state-variable filter as the original's TwoPoleFilter,
+    // with its cutoff/resonance-dependent coefficients hoisted out of the
+    // per-sample loop (cutoff and resonance are constant across a block).
     const cutoff = Math.pow(v * 11, 4);
+    const resonance = 0.1;
+    const clampedCutoff = Math.min(Math.max(cutoff, 0), sampleRate / 2 - 1);
+    const c = Math.min(Math.max(2 * Math.sin(clampedCutoff * Math.PI * (1 / sampleRate)), 0), 1.14);
+    const r = Math.pow(0.5, 8 * resonance + 1);
+    const mrc = 1 - r * c;
+    const isLopass = filterType === 1;
 
     for (let channel = 0; channel < output.length; channel++) {
       const state = channels[channel];
       const inChannel = input[channel];
       const outChannel = output[channel];
+      let s0 = state.s0;
+      let s1 = state.s1;
 
       for (let n = 0; n < framesToProcess; n++) {
-        if (filterType === 'none') {
-          outChannel[n] = inChannel[n];
-        } else {
-          const lowpassed = updateFilter(state, inChannel[n], cutoff, 0.1);
-          outChannel[n] = filterType === 'lopass' ? lowpassed : inChannel[n] - lowpassed;
-        }
+        const x = inChannel[n];
+        s0 = mrc * s0 - c * s1 + c * x;
+        s1 = mrc * s1 + c * s0;
+        outChannel[n] = isLopass ? s1 : x - s1;
       }
+
+      state.s0 = s0;
+      state.s1 = s1;
     }
   },
 };

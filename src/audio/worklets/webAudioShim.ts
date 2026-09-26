@@ -110,17 +110,6 @@ class WorkletPort {
 
 const constructedNodes = new WeakSet<object>();
 
-// TEMPORARY diagnostic: track live worklet nodes to test the leak hypothesis (Android per-block cost grows over time).
-let diagCreated = 0;
-let diagDisconnected = 0;
-let diagLastLogged = '';
-setInterval(() => {
-  const line = `[WORKLET-NODES] created=${diagCreated} disconnected=${diagDisconnected} live=${diagCreated - diagDisconnected}`;
-  if (line !== diagLastLogged) {
-    diagLastLogged = line;
-    console.log(line);
-  }
-}, 1000);
 
 // Declaration merging: the constructor below returns a real AudioNode
 // subclass instance, not `this` (see the file header comment on why), so
@@ -241,17 +230,6 @@ export class AudioWorkletNode {
 
     Object.assign(node, { parameters, port });
     constructedNodes.add(node);
-
-    diagCreated++;
-    let diagCounted = false;
-    const originalDisconnect = node.disconnect.bind(node);
-    (node as unknown as { disconnect: (...a: unknown[]) => unknown }).disconnect = (...args: unknown[]) => {
-      if (!diagCounted) {
-        diagCounted = true;
-        diagDisconnected++;
-      }
-      return (originalDisconnect as (...a: unknown[]) => unknown)(...args);
-    };
 
     // Deliberate: see the file header comment on why this constructor
     // returns the real underlying node instead of `this`.
