@@ -1347,6 +1347,14 @@ means loading/running a pattern from raw text (a saved composition, a
 config file, a future in-app pattern editor) is architecturally viable on
 this platform, not just patterns hardcoded into the app's own TypeScript.
 
+## Android (2026-09-25): first device run, and a UI/audio-thread deadlock
+
+**Workflow.** Expo CNG, all local on Linux, no CI needed: `npx expo run:android --variant release --no-bundler` builds (Gradle, ~25 min cold, ~30s incremental) and `adb install`s to the USB-connected Pixel 10. Debug via `adb logcat -v threadtime ReactNativeJS:V AndroidRuntime:E DEBUG:V libc:F ActivityManager:E '*:S'` (start the tail BEFORE relaunching, same lesson as iOS; the buffer only holds a few minutes so capture to a file). Native crashes: `adb logcat -b crash`, tombstones in `/data/tombstones` (readable via `adb shell`). ANR/freeze (no crash, no log): `adb bugreport br.zip` then `unzip br.zip 'FS/data/anr/*'`; `/data/anr` isn't directly readable but the bugreport includes full thread stacks. The startup polyfill set from iOS transfers unchanged: app launched clean with no new missing globals.
+
+**The deadlock.** Tremolo/compressor/phaser froze the app (pattern plays 1-2s, a small chunk of audio loops, UI dead, Android offers to close it). No crash, no log; the ANR dump showed the audio thread (`AAudio_1`, inside `WorkletsRunner::executeOnRuntimeUnsafe`) and the UI thread (`UIScheduler::triggerUI`) each waiting on a lock the other held. Cause: a Reanimated `SharedValue` read from a non-UI worklet runtime (`mutable.getSync()`) does a synchronous hop onto the UI runtime, and a write (`setAsync`) queues a job onto the UI thread. Our audio worklets read every param via `.value` each block, and the shim also wrote leftover debug counters each block. **Fix: all state shared with an audio worklet uses `createSynchronizable` from `react-native-worklets` (`getBlocking()`/`setBlocking()`, a plain mutex, any thread) instead of `makeMutable`/`SharedValue`.** Applies to `LiveAudioParam`, `webAudioShim.ts` (params, schedule, port mailbox), `compressorNode.ts`, `feedbackDelay.ts`. Rule: never read or write a `SharedValue` from inside a `WorkletProcessingNode`/`WorkletSourceNode` callback. Confirmed on-device. (iOS never showed it, likely thread-timing luck; the fix applies there too.) `liveCrush.ts` (unused spike) still uses SharedValue.
+
+**Open on Android:** faint random "blips" were heard while on Bluetooth (A2DP) headphones; being isolated by testing the phone speaker. Screen-lock/background audio behavior on Android is untested.
+
 ## Status (as of this handoff, 2026-09-22)
 
 **`src/audio/README.md` is the actual source of truth for what's built vs.
