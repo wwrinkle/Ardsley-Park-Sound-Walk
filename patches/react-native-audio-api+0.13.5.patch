@@ -75,3 +75,34 @@ index 76c51aa..81f342a 100644
    return DataCallbackResult::Continue;
  }
  
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
+index c7fd697..a239e93 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
+@@ -97,7 +97,7 @@ JSI_HOST_FUNCTION_IMPL(BaseAudioContextHostObject, createWorkletSourceNode) {
+       worklets::extractSerializableOrThrow<worklets::SerializableWorklet>(runtime, args[0]);
+   std::weak_ptr<worklets::WorkletRuntime> workletRuntime;
+   auto shouldUseUiRuntime = args[1].getBool();
+-  auto shouldLockRuntime = shouldUseUiRuntime;
++  auto shouldLockRuntime = true; // Sound_Walk patch: AudioRuntime jobs raced with JS-thread node creation (Hermes SIGSEGV)
+   if (shouldUseUiRuntime) {
+     workletRuntime = context_->getRuntimeRegistry().uiRuntime;
+   } else {
+@@ -120,7 +120,7 @@ JSI_HOST_FUNCTION_IMPL(BaseAudioContextHostObject, createWorkletNode) {
+ 
+   std::weak_ptr<worklets::WorkletRuntime> workletRuntime;
+   auto shouldUseUiRuntime = args[1].getBool();
+-  auto shouldLockRuntime = shouldUseUiRuntime;
++  auto shouldLockRuntime = true; // Sound_Walk patch: AudioRuntime jobs raced with JS-thread node creation (Hermes SIGSEGV)
+   if (shouldUseUiRuntime) {
+     workletRuntime = context_->getRuntimeRegistry().uiRuntime;
+   } else {
+@@ -148,7 +148,7 @@ JSI_HOST_FUNCTION_IMPL(BaseAudioContextHostObject, createWorkletProcessingNode)
+ 
+   std::weak_ptr<worklets::WorkletRuntime> workletRuntime;
+   auto shouldUseUiRuntime = args[1].getBool();
+-  auto shouldLockRuntime = shouldUseUiRuntime;
++  auto shouldLockRuntime = true; // Sound_Walk patch: AudioRuntime jobs raced with JS-thread node creation (Hermes SIGSEGV)
+   if (shouldUseUiRuntime) {
+     workletRuntime = context_->getRuntimeRegistry().uiRuntime;
+   } else {
