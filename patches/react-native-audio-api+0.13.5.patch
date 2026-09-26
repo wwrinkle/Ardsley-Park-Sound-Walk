@@ -1,79 +1,24 @@
 diff --git a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
-index 76c51aa..81f342a 100644
+index 76c51aa..34bae47 100644
 --- a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
 +++ b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
-@@ -8,6 +8,7 @@
- #include <jni.h>
- 
- #include <algorithm>
-+#include <chrono>
- #include <memory>
- #include <mutex>
- 
-@@ -49,6 +50,20 @@ bool AudioPlayer::openAudioStream() {
+@@ -49,6 +49,9 @@ bool AudioPlayer::openAudioStream() {
      return false;
    }
  
-+  {
-+    // Sound_Walk patch: the default buffer is ~2 bursts, too little headroom for a JS worklet callback.
-+    int32_t burst = mStream_->getFramesPerBurst();
-+    int32_t target = mStream_->getBufferCapacityInFrames();
-+    mStream_->setBufferSizeInFrames(target);
-+    __android_log_print(
-+        ANDROID_LOG_INFO,
-+        "SoundWalkAudio",
-+        "burst=%d capacity=%d bufferSize=%d",
-+        burst,
-+        mStream_->getBufferCapacityInFrames(),
-+        mStream_->getBufferSizeInFrames());
-+  }
++  // Sound_Walk patch: the default Oboe buffer (~2 bursts) has no headroom for JS worklet callbacks; use the maximum.
++  mStream_->setBufferSizeInFrames(mStream_->getBufferCapacityInFrames());
 +
    buffer_ = std::make_shared<DSPAudioBuffer>(RENDER_QUANTUM_SIZE, channelCount_, sampleRate_);
    isInitialized_.store(true, std::memory_order_release);
    return true;
-@@ -114,6 +129,8 @@ AudioPlayer::onAudioReady(AudioStream *oboeStream, void *audioData, int32_t numF
+@@ -114,6 +117,7 @@ AudioPlayer::onAudioReady(AudioStream *oboeStream, void *audioData, int32_t numF
  
    const CurrentRenderScope renderScope(currentRenders_);
  
-+  const auto callbackStart = std::chrono::steady_clock::now();
 +
    auto *buffer = static_cast<float *>(audioData);
    int processedFrames = 0;
- 
-@@ -132,6 +149,34 @@ AudioPlayer::onAudioReady(AudioStream *oboeStream, void *audioData, int32_t numF
-     processedFrames += framesToProcess;
-   }
- 
-+  {
-+    static int callbackCount = 0;
-+    static double totalMs = 0;
-+    static double maxMs = 0;
-+    static int overBudget = 0;
-+    double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - callbackStart).count();
-+    double budgetMs = 1000.0 * numFrames / sampleRate_;
-+    totalMs += ms;
-+    maxMs = std::max(maxMs, ms);
-+    if (ms > budgetMs) overBudget++;
-+    if (++callbackCount % 400 == 0) {
-+      auto xruns = oboeStream->getXRunCount();
-+      __android_log_print(
-+          ANDROID_LOG_INFO,
-+          "SoundWalkAudio",
-+          "xruns=%d avgMs=%.2f maxMs=%.2f overBudget=%d/400 budgetMs=%.2f frames=%d",
-+          xruns ? xruns.value() : -1,
-+          totalMs / 400,
-+          maxMs,
-+          overBudget,
-+          budgetMs,
-+          numFrames);
-+      totalMs = 0;
-+      maxMs = 0;
-+      overBudget = 0;
-+    }
-+  }
-+
-   return DataCallbackResult::Continue;
- }
  
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
 index c7fd697..a239e93 100644
