@@ -14,14 +14,7 @@ import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
-import {
-  AudioWorkletNode,
-  debugAutomationParamName,
-  debugAutomationScheduleJson,
-  debugAutomationComputedValue,
-  debugAutomationCurrentTime,
-  debugAutomationCallCount,
-} from './src/audio/worklets/webAudioShim';
+import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
@@ -700,37 +693,12 @@ export default function App() {
     const context = new AudioContext();
     contextRef.current = context;
 
-    // TEMPORARY diagnostic for "Ladder Filter Envelope" — see
-    // webAudioShim.ts. Tailable over USB via
-    // `pymobiledevice3 syslog live --process-name SoundWalk`. Remove once
-    // resolved.
-    let debugInterval: ReturnType<typeof setInterval> | null = null;
-    if (demo.id === 'ladder-envelope') {
-      debugAutomationCallCount.value = 0;
-      debugAutomationParamName.value = '';
-      debugAutomationScheduleJson.value = '';
-      debugAutomationComputedValue.value = -999;
-      debugAutomationCurrentTime.value = -1;
-      console.log('[LADDERENV] === ladder-envelope demo started ===');
-      debugInterval = setInterval(() => {
-        console.log(
-          `[LADDERENV] calls=${debugAutomationCallCount.value} param=${debugAutomationParamName.value} ` +
-            `currentTime=${debugAutomationCurrentTime.value.toFixed(4)} computed=${debugAutomationComputedValue.value.toFixed(4)} ` +
-            `schedule=${debugAutomationScheduleJson.value}`
-        );
-      }, 150);
-    }
-
     demo.play(context);
 
     setPlayingId(demo.id);
     setTimeout(() => {
       context.close();
       setPlayingId((current) => (current === demo.id ? null : current));
-      if (debugInterval) {
-        clearInterval(debugInterval);
-        console.log('[LADDERENV] === ladder-envelope demo ended ===');
-      }
     }, demo.durationMs);
   };
 

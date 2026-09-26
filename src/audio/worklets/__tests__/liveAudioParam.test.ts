@@ -1,11 +1,17 @@
 import { LiveAudioParam, computeAutomatedValue } from '../liveAudioParam';
-import type { SharedValue } from 'react-native-reanimated';
+import type { Synchronizable } from 'react-native-worklets';
 
 // A plain {value} object satisfies everything LiveAudioParam/
-// computeAutomatedValue actually need from a SharedValue in this test —
+// computeAutomatedValue actually need from a Synchronizable in this test —
 // no reanimated runtime required to exercise the pure scheduling logic.
-function mockShared<T>(initial: T): SharedValue<T> {
-  return { value: initial } as SharedValue<T>;
+function mockShared<T>(initial: T): Synchronizable<T> {
+  let value = initial;
+  return {
+    getBlocking: () => value,
+    setBlocking: (next: T) => {
+      value = next;
+    },
+  } as unknown as Synchronizable<T>;
 }
 
 describe('computeAutomatedValue', () => {
@@ -64,17 +70,17 @@ describe('computeAutomatedValue', () => {
 });
 
 describe('LiveAudioParam', () => {
-  test('.value reads/writes the base SharedValue directly and clears any pending schedule', () => {
+  test('.value reads/writes the base Synchronizable directly and clears any pending schedule', () => {
     const base = mockShared(1);
     const schedule = mockShared('[]');
     const param = new LiveAudioParam(base, schedule);
 
     param.setValueAtTime(5, 1);
-    expect(schedule.value).not.toBe('[]');
+    expect(schedule.getBlocking()).not.toBe('[]');
 
     param.value = 99;
-    expect(base.value).toBe(99);
-    expect(schedule.value).toBe('[]');
+    expect(base.getBlocking()).toBe(99);
+    expect(schedule.getBlocking()).toBe('[]');
   });
 
   test('setValueAtTime/linearRampToValueAtTime/exponentialRampToValueAtTime chain and are readable via computeAutomatedValue', () => {
@@ -84,8 +90,8 @@ describe('LiveAudioParam', () => {
 
     param.setValueAtTime(0, 0).linearRampToValueAtTime(10, 1).exponentialRampToValueAtTime(1, 2);
 
-    expect(computeAutomatedValue(schedule.value, base.value, 0.5)).toBeCloseTo(5, 5);
-    expect(computeAutomatedValue(schedule.value, base.value, 1.5)).toBeCloseTo(10 * Math.pow(0.1, 0.5), 5);
+    expect(computeAutomatedValue(schedule.getBlocking(), base.getBlocking(), 0.5)).toBeCloseTo(5, 5);
+    expect(computeAutomatedValue(schedule.getBlocking(), base.getBlocking(), 1.5)).toBeCloseTo(10 * Math.pow(0.1, 0.5), 5);
   });
 
   test('cancelScheduledValues drops future events but keeps past ones', () => {
@@ -99,7 +105,7 @@ describe('LiveAudioParam', () => {
 
     param.cancelScheduledValues(1.5);
 
-    const events = JSON.parse(schedule.value) as { t: number }[];
+    const events = JSON.parse(schedule.getBlocking()) as { t: number }[];
     expect(events.map((e) => e.t)).toEqual([0, 1]);
   });
 
@@ -111,6 +117,6 @@ describe('LiveAudioParam', () => {
     param.linearRampToValueAtTime(10, 1);
     param.setValueAtTime(0, 0);
 
-    expect(computeAutomatedValue(schedule.value, base.value, 0.5)).toBeCloseTo(5, 5);
+    expect(computeAutomatedValue(schedule.getBlocking(), base.getBlocking(), 0.5)).toBeCloseTo(5, 5);
   });
 });

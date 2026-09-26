@@ -35,7 +35,7 @@
 // AudioWorkletNode` check (helpers.mjs).
 
 import { type AudioNode, type BaseAudioContext } from 'react-native-audio-api';
-import { makeMutable, type SharedValue } from 'react-native-reanimated';
+import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues, WorkletProcessorModule } from './types';
 import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
 import { crushProcessor } from './processors/crushProcessor';
@@ -49,20 +49,6 @@ import { transientProcessor } from './processors/transientProcessor';
 import { pulseOscillatorProcessor } from './processors/pulseOscillatorProcessor';
 import { supersawOscillatorProcessor } from './processors/supersawOscillatorProcessor';
 import { djfProcessor } from './processors/djfProcessor';
-
-// TEMPORARY diagnostic (2026-09-24): "Ladder Filter Envelope" plays no
-// sound at all, first real on-device exercise of computeAutomatedValue's
-// non-trivial branch (an actual non-empty schedule) — everything else
-// only ever hits the `scheduleJson === '[]'` fast path. Track whatever
-// param actually has a live schedule, each block, in the effect-branch
-// callback (ladder-processor is effect-kind). Cheap/harmless for every
-// other processor (one string comparison, only fires when a schedule is
-// non-empty, i.e. nowhere else right now). Remove once resolved.
-export const debugAutomationParamName: SharedValue<string> = makeMutable('');
-export const debugAutomationScheduleJson: SharedValue<string> = makeMutable('');
-export const debugAutomationComputedValue: SharedValue<number> = makeMutable(-999);
-export const debugAutomationCurrentTime: SharedValue<number> = makeMutable(-1);
-export const debugAutomationCallCount: SharedValue<number> = makeMutable(0);
 
 // The registry is intentionally heterogeneous (each module's State type
 // differs and is only known where it's registered); `any` here is the
@@ -104,13 +90,13 @@ class WorkletPort {
   onmessage: ((event: { data: unknown }) => void) | null = null;
 
   constructor(
-    private readonly outbox: SharedValue<string>,
-    private readonly generation: SharedValue<number>
+    private readonly outbox: Synchronizable<string>,
+    private readonly generation: Synchronizable<number>
   ) {}
 
   postMessage(data: unknown): void {
-    this.outbox.value = JSON.stringify(data);
-    this.generation.value = this.generation.value + 1;
+    this.outbox.setBlocking(JSON.stringify(data));
+    this.generation.setBlocking(this.generation.getBlocking() + 1);
   }
 }
 
@@ -142,12 +128,12 @@ export class AudioWorkletNode {
     // worklet closure-capture boundary. SharedValues (HostObjects) are
     // confirmed to cross by reference; keep everything around them as
     // plain data to avoid introducing an untested capture type.
-    const sharedParams: Record<string, SharedValue<number>> = {};
-    const scheduleParams: Record<string, SharedValue<string>> = {};
+    const sharedParams: Record<string, Synchronizable<number>> = {};
+    const scheduleParams: Record<string, Synchronizable<string>> = {};
     const paramNames: string[] = [];
     for (const descriptor of module.parameterDescriptors) {
-      sharedParams[descriptor.name] = makeMutable(descriptor.defaultValue);
-      scheduleParams[descriptor.name] = makeMutable('[]');
+      sharedParams[descriptor.name] = createSynchronizable(descriptor.defaultValue);
+      scheduleParams[descriptor.name] = createSynchronizable('[]');
       paramNames.push(descriptor.name);
     }
 
@@ -155,18 +141,13 @@ export class AudioWorkletNode {
     const process = module.process;
     const onMessage = module.onMessage;
     const sampleRate = context.sampleRate;
-    const portOutbox = makeMutable('');
-    const portGeneration = makeMutable(0);
+    const portOutbox = createSynchronizable('');
+    const portGeneration = createSynchronizable(0);
     // Local re-binding, not a reference to the module-level export name —
     // see liveAudioParam.ts's header and CLAUDE.md's crash section for why
     // this specific indirection is required for a worklet-tagged callback
     // to safely call it.
     const computeAutomatedValue = computeAutomatedValueImport;
-    const debugParamName = debugAutomationParamName;
-    const debugScheduleJson = debugAutomationScheduleJson;
-    const debugComputedValue = debugAutomationComputedValue;
-    const debugCurrentTime = debugAutomationCurrentTime;
-    const debugCallCount = debugAutomationCallCount;
 
     let node: AudioNode;
 
@@ -185,14 +166,14 @@ export class AudioWorkletNode {
           const params: ParamValues = {};
           for (let i = 0; i < paramNames.length; i++) {
             const name = paramNames[i];
-            params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+            params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
           }
 
           if (onMessage) {
-            const generation = portGeneration.value;
+            const generation = portGeneration.getBlocking();
             if (generation !== 0) {
-              onMessage(state, JSON.parse(portOutbox.value));
-              portGeneration.value = 0;
+              onMessage(state, JSON.parse(portOutbox.getBlocking()));
+              portGeneration.setBlocking(0);
             }
           }
           process(state, [], audioData, params, framesToProcess, sampleRate, currentTime);
@@ -209,28 +190,17 @@ export class AudioWorkletNode {
         'worklet';
 
         try {
-          debugCallCount.value = debugCallCount.value + 1;
-
           const params: ParamValues = {};
           for (let i = 0; i < paramNames.length; i++) {
             const name = paramNames[i];
-            const scheduleJson = scheduleParams[name].value;
-            const computed = computeAutomatedValue(scheduleJson, sharedParams[name].value, currentTime);
-            params[name] = computed;
-
-            if (scheduleJson !== '[]') {
-              debugParamName.value = name;
-              debugScheduleJson.value = scheduleJson;
-              debugComputedValue.value = computed;
-              debugCurrentTime.value = currentTime;
-            }
+            params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
           }
 
           if (onMessage) {
-            const generation = portGeneration.value;
+            const generation = portGeneration.getBlocking();
             if (generation !== 0) {
-              onMessage(state, JSON.parse(portOutbox.value));
-              portGeneration.value = 0;
+              onMessage(state, JSON.parse(portOutbox.getBlocking()));
+              portGeneration.setBlocking(0);
             }
           }
           process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);

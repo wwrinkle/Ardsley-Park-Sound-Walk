@@ -25,7 +25,7 @@
 // function from inside a 'worklet'-tagged callback — see CLAUDE.md's
 // crash section) rather than duplicating this logic per file.
 
-import type { SharedValue } from 'react-native-reanimated';
+import type { Synchronizable } from 'react-native-worklets';
 
 type AutomationEventType = 'set' | 'linear' | 'exponential';
 
@@ -132,20 +132,20 @@ export class LiveAudioParam {
   // worklet. Callers create it up front alongside the base value SharedValue
   // (see webAudioShim.ts/compressorNode.ts/feedbackDelay.ts) and pass it in.
   constructor(
-    private readonly base: SharedValue<number>,
-    readonly schedule: SharedValue<string>
+    private readonly base: Synchronizable<number>,
+    readonly schedule: Synchronizable<string>
   ) {}
 
   get value(): number {
-    return this.base.value;
+    return this.base.getBlocking();
   }
 
   set value(next: number) {
-    this.base.value = next;
+    this.base.setBlocking(next);
     // A direct .value assignment is a hard reset in real Web Audio too —
     // clears any pending automation rather than letting it resume later.
     this.events.length = 0;
-    this.schedule.value = EMPTY_SCHEDULE;
+    this.schedule.setBlocking(EMPTY_SCHEDULE);
   }
 
   setValueAtTime(value: number, startTime: number): this {
@@ -178,6 +178,6 @@ export class LiveAudioParam {
   }
 
   private publish(): void {
-    this.schedule.value = this.events.length === 0 ? EMPTY_SCHEDULE : JSON.stringify(this.events);
+    this.schedule.setBlocking(this.events.length === 0 ? EMPTY_SCHEDULE : JSON.stringify(this.events));
   }
 }

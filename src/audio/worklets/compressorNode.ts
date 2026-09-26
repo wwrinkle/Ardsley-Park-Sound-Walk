@@ -12,7 +12,7 @@
 // returns-different-object trick needed.
 
 import { WorkletProcessingNode, type BaseAudioContext } from 'react-native-audio-api';
-import { makeMutable, type SharedValue } from 'react-native-reanimated';
+import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues } from './types';
 import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
 import { compressorProcessor } from './processors/compressorProcessor';
@@ -33,13 +33,13 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
   readonly release: LiveAudioParam;
 
   constructor(context: BaseAudioContext, options?: DynamicsCompressorOptions) {
-    const sharedParams: Record<string, SharedValue<number>> = {};
-    const scheduleParams: Record<string, SharedValue<string>> = {};
+    const sharedParams: Record<string, Synchronizable<number>> = {};
+    const scheduleParams: Record<string, Synchronizable<string>> = {};
     const paramNames: string[] = [];
     for (const descriptor of compressorProcessor.parameterDescriptors) {
       const initial = (options as Record<string, number> | undefined)?.[descriptor.name] ?? descriptor.defaultValue;
-      sharedParams[descriptor.name] = makeMutable(initial);
-      scheduleParams[descriptor.name] = makeMutable('[]');
+      sharedParams[descriptor.name] = createSynchronizable(initial);
+      scheduleParams[descriptor.name] = createSynchronizable('[]');
       paramNames.push(descriptor.name);
     }
 
@@ -55,7 +55,7 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
         const params: ParamValues = {};
         for (let i = 0; i < paramNames.length; i++) {
           const name = paramNames[i];
-          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+          params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
         }
         process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
       } catch {

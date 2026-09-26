@@ -34,7 +34,7 @@
 //      way if forgotten.
 
 import { WorkletProcessingNode, BaseAudioContext } from 'react-native-audio-api';
-import { makeMutable, type SharedValue } from 'react-native-reanimated';
+import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues } from './types';
 import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
 import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
@@ -51,12 +51,12 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
       wet: Math.abs(wet),
     };
 
-    const sharedParams: Record<string, SharedValue<number>> = {};
-    const scheduleParams: Record<string, SharedValue<string>> = {};
+    const sharedParams: Record<string, Synchronizable<number>> = {};
+    const scheduleParams: Record<string, Synchronizable<string>> = {};
     const paramNames: string[] = [];
     for (const descriptor of feedbackDelayProcessor.parameterDescriptors) {
-      sharedParams[descriptor.name] = makeMutable(initial[descriptor.name] ?? descriptor.defaultValue);
-      scheduleParams[descriptor.name] = makeMutable('[]');
+      sharedParams[descriptor.name] = createSynchronizable(initial[descriptor.name] ?? descriptor.defaultValue);
+      scheduleParams[descriptor.name] = createSynchronizable('[]');
       paramNames.push(descriptor.name);
     }
 
@@ -72,7 +72,7 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
         const params: ParamValues = {};
         for (let i = 0; i < paramNames.length; i++) {
           const name = paramNames[i];
-          params[name] = computeAutomatedValue(scheduleParams[name].value, sharedParams[name].value, currentTime);
+          params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
         }
         process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
       } catch {
