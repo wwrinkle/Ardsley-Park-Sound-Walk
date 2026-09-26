@@ -1,0 +1,40 @@
+diff --git a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
+index 76c51aa..b76e9ff 100644
+--- a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
++++ b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
+@@ -49,6 +49,20 @@ bool AudioPlayer::openAudioStream() {
+     return false;
+   }
+ 
++  {
++    // Sound_Walk patch: the default buffer is ~2 bursts, too little headroom for a JS worklet callback.
++    int32_t burst = mStream_->getFramesPerBurst();
++    int32_t target = mStream_->getBufferCapacityInFrames();
++    mStream_->setBufferSizeInFrames(target);
++    __android_log_print(
++        ANDROID_LOG_INFO,
++        "SoundWalkAudio",
++        "burst=%d capacity=%d bufferSize=%d",
++        burst,
++        mStream_->getBufferCapacityInFrames(),
++        mStream_->getBufferSizeInFrames());
++  }
++
+   buffer_ = std::make_shared<DSPAudioBuffer>(RENDER_QUANTUM_SIZE, channelCount_, sampleRate_);
+   isInitialized_.store(true, std::memory_order_release);
+   return true;
+@@ -114,6 +128,14 @@ AudioPlayer::onAudioReady(AudioStream *oboeStream, void *audioData, int32_t numF
+ 
+   const CurrentRenderScope renderScope(currentRenders_);
+ 
++  {
++    static int callbackCount = 0;
++    if (++callbackCount % 400 == 0) {
++      auto xruns = oboeStream->getXRunCount();
++      __android_log_print(ANDROID_LOG_INFO, "SoundWalkAudio", "xruns=%d", xruns ? xruns.value() : -1);
++    }
++  }
++
+   auto *buffer = static_cast<float *>(audioData);
+   int processedFrames = 0;
+ 
