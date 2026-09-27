@@ -31,8 +31,8 @@ export const OPTIMIZATIONS: OptimizationInfo[] = [
     id: 'fdnReverb',
     label: 'Algorithmic reverb (FDN, C++)',
     description:
-      '.room() uses a C++ feedback-delay-network reverb instead of convolution. Cost no longer grows with reverb length, so .roomsize is used uncapped (convolution is capped at 0.6 s). Level matched to a browser; the sound is smoother/less grainy than a noise IR, so judge by ear. Takes effect on the next pattern start.',
-    defaultOn: false,
+      '.room() uses a C++ feedback-delay-network reverb instead of convolution. Cost no longer grows with reverb length, so .roomsize is used uncapped (convolution is capped at 0.6 s). Level matched to a browser. Off = convolution (on the Pixel: 78% audio load with 625 over-budget callbacks in 8 s vs 41% and 3 for the FDN). Takes effect on the next pattern start.',
+    defaultOn: true,
   },
   {
     id: 'crackleCache',

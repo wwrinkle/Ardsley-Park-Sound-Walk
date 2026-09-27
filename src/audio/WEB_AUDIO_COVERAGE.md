@@ -24,7 +24,7 @@ Column key:
   offline render/export, `dough()`). No = never referenced.
 - **Savings left?** Whether real per-block audio-thread CPU (or notable
   JS-thread cost) could still be saved. "—" = nothing meaningful. Savings
-  already built are marked **Done** with their runtime switch
+  already built (all confirmed on a Pixel 10) are marked **Done** with their runtime switch
   (`src/audio/optimizations.ts`, "CPU savings (A/B)" panel in the demo app).
 
 Percentages are at the bottom.
@@ -190,7 +190,7 @@ Percentages are at the bottom.
 
 | Name | Covered? | How | Source | Strudel? | Savings left? |
 |---|---|---|---|---|---|
-| `ConvolverNode.buffer` | Partial | RNAA (patched) + `reverbGuard.ts`: output connected only once the IR is set (else SIGSEGV); live IR swaps still race upstream | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140), [patch](../../patches/react-native-audio-api+0.13.5.patch) | Yes (`.room()`) | **Done** (two switches). `fdnReverb` (off by default): `.room()` uses a C++ feedback-delay-network reverb instead ([SoundWalkKernels.cpp:592](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L592), [reverbGuard.ts:102](worklets/reverbGuard.ts#L102)); cost independent of length, so uncapped. `reverbIrCache` (on): generated IRs are cached instead of regenerated per orbit/param change ([reverbIr.ts](worklets/reverbIr.ts)). |
+| `ConvolverNode.buffer` | Partial | RNAA (patched) + `reverbGuard.ts`: output connected only once the IR is set (else SIGSEGV); live IR swaps still race upstream | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140), [patch](../../patches/react-native-audio-api+0.13.5.patch) | Yes (`.room()`) | **Done** (two switches). `fdnReverb` (on by default since 2026-09-27): `.room()` uses a C++ feedback-delay-network reverb instead ([SoundWalkKernels.cpp:592](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L592), [reverbGuard.ts:102](worklets/reverbGuard.ts#L102)); cost independent of length, so uncapped. `reverbIrCache` (on): generated IRs are cached instead of regenerated per orbit/param change ([reverbIr.ts](worklets/reverbIr.ts)). |
 | `ConvolverNode.normalize` | Yes | RNAA (output is quieter than browsers; `reverbGuard.ts` adds makeup gain) | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140) | Yes | — |
 
 ### WaveShaperNode
@@ -302,7 +302,7 @@ one more, and superdough patches three methods onto `BaseAudioContext`.
 | Name | Covered? | How | Source | Strudel? | Savings left? |
 |---|---|---|---|---|---|
 | `BaseAudioContext.createFeedbackDelay()` (`.delay()`) | Yes | Shim, native C++ kernel (`feedbackDelay.ts` replaces superdough's graph-cycle version; kept alive by a silent `ConstantSourceNode`) | [feedbackDelay.ts:160](worklets/feedbackDelay.ts#L160), [feedbackDelay.ts:49](worklets/feedbackDelay.ts#L49), [SoundWalkKernels.cpp:199](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L199) | Yes | — |
-| `BaseAudioContext.createReverb()` (`.room()`) | Partial | superdough's own code on RNAA `ConvolverNode`, wrapped by `reverbGuard.ts` (IR capped at 0.6s, makeup gain); or the C++ FDN reverb (`fdnReverb` switch) | [superdough/reverb.mjs](../../node_modules/superdough/reverb.mjs), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140) | Yes | **Done**: see ConvolverNode (FDN kernel, IR cache). |
+| `BaseAudioContext.createReverb()` (`.room()`) | Partial | superdough's own code on RNAA `ConvolverNode`, wrapped by `reverbGuard.ts` (IR capped at 0.6s, makeup gain); or, by default, the C++ FDN reverb (`fdnReverb` switch) | [superdough/reverb.mjs](../../node_modules/superdough/reverb.mjs), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140) | Yes | **Done**: see ConvolverNode (FDN kernel, IR cache). |
 | `BaseAudioContext.createVowelFilter()` (`.vowel()`) | Yes | superdough's own code on native `BiquadFilterNode`s (explicit stereo fix) | [superdough/vowel.mjs:83](../../node_modules/superdough/vowel.mjs#L83) | Yes | — |
 | Noise sources (`s("white/pink/brown/crackle")`) | Yes | superdough's own JS-generated `AudioBuffer`s on RNAA; crackle from our buffer pool (`crackleCache` switch) | [superdough/noise.mjs:7](../../node_modules/superdough/noise.mjs#L7), [crackleCache.ts:52](crackleCache.ts#L52) | Yes | **Done** (`crackleCache`, on): crackle no longer regenerates a 2 s buffer per note. |
 | Node pooling (`nodePools.mjs`) | Yes | superdough's own code; works via the `instanceof` polyfills | [superdough/nodePools.mjs:67](../../node_modules/superdough/nodePools.mjs#L67), [rnGlobalPolyfills.ts:258](rnGlobalPolyfills.ts#L258) | Yes | — |
