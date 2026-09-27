@@ -23,7 +23,9 @@ Column key:
   feature (audio device selection, `.scope()`/`.analyze()` visualizations,
   offline render/export, `dough()`). No = never referenced.
 - **Savings left?** Whether real per-block audio-thread CPU (or notable
-  JS-thread cost) could still be saved. "—" = nothing meaningful.
+  JS-thread cost) could still be saved. "—" = nothing meaningful. Savings
+  already built are marked **Done** with their runtime switch
+  (`src/audio/optimizations.ts`, "CPU savings (A/B)" panel in the demo app).
 
 Percentages are at the bottom.
 
@@ -48,7 +50,7 @@ Percentages are at the bottom.
 | `createChannelMerger()` | No | — (Strudel uses the constructor, see below) | — | No | — |
 | `createChannelSplitter()` | No | — | — | No | — |
 | `createConstantSource()` | Yes | RNAA | [BaseAudioContext.ts](../../node_modules/react-native-audio-api/src/core/BaseAudioContext.ts) | No | — |
-| `createConvolver()` | Yes | RNAA (patched); guarded by `reverbGuard.ts` | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:51](worklets/reverbGuard.ts#L51), [patch](../../patches/react-native-audio-api+0.13.5.patch) | Yes | Yes: see ConvolverNode |
+| `createConvolver()` | Yes | RNAA (patched); guarded by `reverbGuard.ts` | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140), [patch](../../patches/react-native-audio-api+0.13.5.patch) | Yes | Done: see ConvolverNode |
 | `createDelay()` | Yes | RNAA + shim wrapper (explicit stereo) | [webAudioShim.ts:307](worklets/webAudioShim.ts#L307) | No | — |
 | `createDynamicsCompressor()` | No | — (Strudel uses the constructor) | — | No | — |
 | `createGain()` | Yes | RNAA + shim wrapper (explicit stereo) | [webAudioShim.ts:303](worklets/webAudioShim.ts#L303) | Yes | — |
@@ -188,8 +190,8 @@ Percentages are at the bottom.
 
 | Name | Covered? | How | Source | Strudel? | Savings left? |
 |---|---|---|---|---|---|
-| `ConvolverNode.buffer` | Partial | RNAA (patched) + `reverbGuard.ts`: output connected only once the IR is set (else SIGSEGV); live IR swaps still race upstream | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:51](worklets/reverbGuard.ts#L51), [patch](../../patches/react-native-audio-api+0.13.5.patch) | Yes (`.room()`) | **Yes.** Cost scales with IR length (capped at 0.6s decay / 0.9s IR). Options: an algorithmic (FDN) reverb as a C++ kernel is much cheaper than partitioned convolution; or cache IRs so `.room()` param changes don't regenerate (~5 ms of JS-thread work each). |
-| `ConvolverNode.normalize` | Yes | RNAA (output is quieter than browsers; `reverbGuard.ts` adds makeup gain) | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:51](worklets/reverbGuard.ts#L51) | Yes | — |
+| `ConvolverNode.buffer` | Partial | RNAA (patched) + `reverbGuard.ts`: output connected only once the IR is set (else SIGSEGV); live IR swaps still race upstream | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140), [patch](../../patches/react-native-audio-api+0.13.5.patch) | Yes (`.room()`) | **Done** (two switches). `fdnReverb` (off by default): `.room()` uses a C++ feedback-delay-network reverb instead ([SoundWalkKernels.cpp:592](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L592), [reverbGuard.ts:102](worklets/reverbGuard.ts#L102)); cost independent of length, so uncapped. `reverbIrCache` (on): generated IRs are cached instead of regenerated per orbit/param change ([reverbIr.ts](worklets/reverbIr.ts)). |
+| `ConvolverNode.normalize` | Yes | RNAA (output is quieter than browsers; `reverbGuard.ts` adds makeup gain) | [ConvolverNode.ts](../../node_modules/react-native-audio-api/src/core/ConvolverNode.ts), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140) | Yes | — |
 
 ### WaveShaperNode
 
@@ -222,8 +224,8 @@ Percentages are at the bottom.
 
 | Name | Covered? | How | Source | Strudel? | Savings left? |
 |---|---|---|---|---|---|
-| `ChannelMergerNode` constructor | Partial | Shim, native nodes: pass-through `GainNode` (stereo only, no per-channel routing) | [channelRoutingNodes.ts:52](worklets/channelRoutingNodes.ts#L52), [rnGlobalPolyfills.ts:106](rnGlobalPolyfills.ts#L106) | Yes (every sound) | Small: the splitter per voice and the merger could be dropped entirely (connect straight through), saving one native node per voice. |
-| `ChannelSplitterNode` constructor | Partial | Shim, native nodes: pass-through `GainNode` | [channelRoutingNodes.ts:62](worklets/channelRoutingNodes.ts#L62), [rnGlobalPolyfills.ts:107](rnGlobalPolyfills.ts#L107) | Yes (every voice) | Same as above. |
+| `ChannelMergerNode` constructor | Partial | Shim, native nodes: pass-through `GainNode` (stereo only, no per-channel routing) | [channelRoutingNodes.ts:52](worklets/channelRoutingNodes.ts#L52), [rnGlobalPolyfills.ts:106](rnGlobalPolyfills.ts#L106) | Yes (once) | Not worth it: superdough creates the merger once and a splitter once per orbit (not per voice), so dropping them saves two pass-through gain nodes, a few µs per block. |
+| `ChannelSplitterNode` constructor | Partial | Shim, native nodes: pass-through `GainNode` | [channelRoutingNodes.ts:62](worklets/channelRoutingNodes.ts#L62), [rnGlobalPolyfills.ts:107](rnGlobalPolyfills.ts#L107) | Yes (once per orbit) | Same as above. |
 
 ### PannerNode and AudioListener (3D spatialization)
 
@@ -283,10 +285,10 @@ one more, and superdough patches three methods onto `BaseAudioContext`.
 | `distort-processor` (`.distort()`) | Yes | Shim, native nodes (`WaveShaperNode`; clamps very hot input) | [nativeShapers.ts:99](worklets/nativeShapers.ts#L99) (JS: [distortProcessor.ts](worklets/processors/distortProcessor.ts)) | Yes | — |
 | `coarse-processor` (`.coarse()`) | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:35](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L35) (JS: [coarseProcessor.ts](worklets/processors/coarseProcessor.ts)) | Yes | — |
 | `transient-processor` (`.transient()`) | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:47](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L47) (JS: [transientProcessor.ts](worklets/processors/transientProcessor.ts)) | Yes | — |
-| `djf-processor` (`.djf()`) | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:119](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L119) (JS: [djfProcessor.ts](worklets/processors/djfProcessor.ts)) | Yes | Marginal: could become a native `BiquadFilterNode` (saves only the kernel's own small DSP). |
+| `djf-processor` (`.djf()`) | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:119](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L119) (JS: [djfProcessor.ts](worklets/processors/djfProcessor.ts)) | Yes | — (already C++; a `BiquadFilterNode` would swap one native loop for another and change the sound) |
 | `ladder-processor` (`.ftype('ladder')`) | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:165](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L165) (JS: [ladderProcessor.ts](worklets/processors/ladderProcessor.ts)) | Yes | — |
-| `lfo-processor` (`.tremolo()` etc.) | Partial | Shim, native C++ kernel (array-valued custom shape unsupported) | [SoundWalkKernels.cpp:340](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L340) (JS: [lfoProcessor.ts](worklets/processors/lfoProcessor.ts)) | Yes | Marginal: could be a native `OscillatorNode` into the param. |
-| `envelope-processor` | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:392](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L392) (JS: [envelopeProcessor.ts](worklets/processors/envelopeProcessor.ts)) | Yes | Marginal: could be native `AudioParam` automation on a `ConstantSourceNode`. |
+| `lfo-processor` (`.tremolo()` etc.) | Partial | Shim, native C++ kernel (array-valued custom shape unsupported) | [SoundWalkKernels.cpp:340](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L340) (JS: [lfoProcessor.ts](worklets/processors/lfoProcessor.ts)) | Yes | — (already C++) |
+| `envelope-processor` | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:392](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L392) (JS: [envelopeProcessor.ts](worklets/processors/envelopeProcessor.ts)) | Yes | — (already C++) |
 | `pulse-oscillator` (`s("pulse")`) | Yes | Shim, native C++ kernel | [SoundWalkKernels.cpp:458](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L458) (JS: [pulseOscillatorProcessor.ts](worklets/processors/pulseOscillatorProcessor.ts)) | Yes | — |
 | `supersaw-oscillator` (`s("supersaw")`) | Partial | Shim, native C++ kernel; mono (no `outputChannelCount: [2]` in RNAA) | [SoundWalkKernels.cpp:512](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L512) (JS: [supersawOscillatorProcessor.ts](worklets/processors/supersawOscillatorProcessor.ts)) | Yes | — |
 | `wavetable-oscillator-processor` (`s("wt_...")`) | No | — (needs wavetable sample data + ~18 warp modes) | upstream only: [superdough/worklets.mjs:1151](../../node_modules/superdough/worklets.mjs#L1151) | Yes | When ported, write it as a C++ kernel from the start. |
@@ -300,20 +302,20 @@ one more, and superdough patches three methods onto `BaseAudioContext`.
 | Name | Covered? | How | Source | Strudel? | Savings left? |
 |---|---|---|---|---|---|
 | `BaseAudioContext.createFeedbackDelay()` (`.delay()`) | Yes | Shim, native C++ kernel (`feedbackDelay.ts` replaces superdough's graph-cycle version; kept alive by a silent `ConstantSourceNode`) | [feedbackDelay.ts:160](worklets/feedbackDelay.ts#L160), [feedbackDelay.ts:49](worklets/feedbackDelay.ts#L49), [SoundWalkKernels.cpp:199](../../node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp#L199) | Yes | — |
-| `BaseAudioContext.createReverb()` (`.room()`) | Partial | superdough's own code on RNAA `ConvolverNode`, wrapped by `reverbGuard.ts` (IR capped at 0.6s, makeup gain) | [superdough/reverb.mjs](../../node_modules/superdough/reverb.mjs), [reverbGuard.ts:51](worklets/reverbGuard.ts#L51) | Yes | **Yes**: see ConvolverNode (FDN kernel or IR cache). |
+| `BaseAudioContext.createReverb()` (`.room()`) | Partial | superdough's own code on RNAA `ConvolverNode`, wrapped by `reverbGuard.ts` (IR capped at 0.6s, makeup gain); or the C++ FDN reverb (`fdnReverb` switch) | [superdough/reverb.mjs](../../node_modules/superdough/reverb.mjs), [reverbGuard.ts:140](worklets/reverbGuard.ts#L140) | Yes | **Done**: see ConvolverNode (FDN kernel, IR cache). |
 | `BaseAudioContext.createVowelFilter()` (`.vowel()`) | Yes | superdough's own code on native `BiquadFilterNode`s (explicit stereo fix) | [superdough/vowel.mjs:83](../../node_modules/superdough/vowel.mjs#L83) | Yes | — |
-| Noise sources (`s("white/pink/brown/crackle")`) | Yes | superdough's own JS-generated `AudioBuffer`s on RNAA | [superdough/noise.mjs:7](../../node_modules/superdough/noise.mjs#L7) | Yes | Yes (JS thread): crackle regenerates a buffer on every note (~3 ms); could be cached or become a C++ source kernel. |
+| Noise sources (`s("white/pink/brown/crackle")`) | Yes | superdough's own JS-generated `AudioBuffer`s on RNAA; crackle from our buffer pool (`crackleCache` switch) | [superdough/noise.mjs:7](../../node_modules/superdough/noise.mjs#L7), [crackleCache.ts:52](crackleCache.ts#L52) | Yes | **Done** (`crackleCache`, on): crackle no longer regenerates a 2 s buffer per note. |
 | Node pooling (`nodePools.mjs`) | Yes | superdough's own code; works via the `instanceof` polyfills | [superdough/nodePools.mjs:67](../../node_modules/superdough/nodePools.mjs#L67), [rnGlobalPolyfills.ts:258](rnGlobalPolyfills.ts#L258) | Yes | — |
 
 ## Outside the Web Audio API, but on the audio thread
 
 - **Scheduler clock** (`src/audio/audioClock.ts`, replaces `setInterval` for
-  Strudel's Cyclist so patterns keep going under screen lock on Android). It
-  is a silent JS `WorkletSourceNode`, so it runs Hermes on the audio thread
-  for every render block (plus a `getBlocking()` read, 10-20 us). **Savings
-  left: yes.** It is now the only JS left on the audio thread in a normal
-  pattern. A C++ source kernel that only signals JS every ~10 ms (through
-  RNAA's native event path) would remove it.
+  Strudel's Cyclist so patterns keep going under screen lock on Android).
+  **Done** (`nativeClock`, on by default): ticks come from a looping silent
+  `AudioBufferSourceNode`'s native `onPositionChanged` event
+  ([audioClock.ts:84](audioClock.ts#L84)), so no JS runs on the audio thread
+  in a normal pattern any more. The original JS `WorkletSourceNode` clock
+  ([audioClock.ts:56](audioClock.ts#L56)) is the switch-off fallback.
 
 ## Coverage percentages
 
