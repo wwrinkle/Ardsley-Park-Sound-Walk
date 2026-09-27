@@ -289,6 +289,18 @@ const effectDemos: EffectDemo[] = [
     buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').djf('0.9 0.5 0.1 0.5'),
   },
   {
+    id: 'effect-distort-fold',
+    label: 'Distort fold (reference)',
+    description: '.distort("3:0.6:fold") — fold algorithm, browser reference for the mobile native-vs-JS comparison.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort('3:0.6:fold'),
+  },
+  {
+    id: 'stress-distort',
+    label: 'Stress: 6-note chord + distort (reference)',
+    description: 'Six-voice chord through distort, browser reference for the mobile stress demos.',
+    buildPattern: () => note('<[c3,eb3,g3,bb3,d4,f4] [ab2,c3,eb3,g3,bb3,d4]>').s('sawtooth').distort(0.6),
+  },
+  {
     id: 'effect-transient',
     label: 'Transient Shaper (via pattern)',
     description:

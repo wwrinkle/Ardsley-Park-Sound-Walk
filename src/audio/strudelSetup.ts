@@ -46,6 +46,7 @@ import './rnGlobalPolyfills';
 import { AudioContext } from 'react-native-audio-api';
 import { createAudioClock } from './audioClock';
 import { installReverbGuard } from './worklets/reverbGuard';
+import { setNativeShapersEnabled } from './worklets/nativeShapers';
 import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPlayback';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
@@ -316,6 +317,8 @@ export interface EffectDemo {
   label: string;
   description: string;
   buildPattern: () => unknown | Promise<unknown>;
+  // A/B: run this demo with the original JS worklet versions of shape/distort instead of the native wave-shaper ones.
+  jsWorklets?: boolean;
 }
 
 // One real-Strudel-pattern demo per effect, isolated — the combined test
@@ -396,15 +399,55 @@ export const effectDemos: EffectDemo[] = [
   },
   {
     id: 'effect-shape',
-    label: 'Shape (via pattern)',
+    label: 'Shape (native wave shaper)',
     description: '.shape(0.5) — shape-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
     buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').shape(0.5),
   },
   {
     id: 'effect-distort',
-    label: 'Distort (via pattern)',
+    label: 'Distort (native wave shaper)',
     description: '.distort(0.6) — distort-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
     buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort(0.6),
+  },
+  {
+    id: 'effect-shape-js',
+    label: 'Shape (JS worklet, A/B)',
+    description: '.shape(0.5) — the original JS worklet version, for comparing against the native wave-shaper one above.',
+    jsWorklets: true,
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').shape(0.5),
+  },
+  {
+    id: 'effect-distort-js',
+    label: 'Distort (JS worklet, A/B)',
+    description: '.distort(0.6) — the original JS worklet version, for comparing against the native wave-shaper one above.',
+    jsWorklets: true,
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort(0.6),
+  },
+  {
+    id: 'effect-distort-fold',
+    label: 'Distort fold (native wave shaper)',
+    description: '.distort("3:0.6:fold") — fold algorithm, the kind most sensitive to the wave shaper input clamp.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort('3:0.6:fold'),
+  },
+  {
+    id: 'effect-distort-fold-js',
+    label: 'Distort fold (JS worklet, A/B)',
+    description: '.distort("3:0.6:fold") — the original JS worklet version.',
+    jsWorklets: true,
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').distort('3:0.6:fold'),
+  },
+  {
+    id: 'stress-distort-native',
+    label: 'Stress: 6-note chord + distort (native)',
+    description: 'Six simultaneous voices each through distort, with the native wave shaper. Listen for blips/drift; compare with the JS version below.',
+    buildPattern: () => note('<[c3,eb3,g3,bb3,d4,f4] [ab2,c3,eb3,g3,bb3,d4]>').s('sawtooth').distort(0.6),
+  },
+  {
+    id: 'stress-distort-js',
+    label: 'Stress: 6-note chord + distort (JS worklet)',
+    description: 'Same six-voice chord through the original JS worklet distort. Expect blips/drift if the JS cost really stacks.',
+    jsWorklets: true,
+    buildPattern: () => note('<[c3,eb3,g3,bb3,d4,f4] [ab2,c3,eb3,g3,bb3,d4]>').s('sawtooth').distort(0.6),
   },
   {
     id: 'effect-delay',
@@ -452,6 +495,7 @@ export async function toggleEffectDemo(id: string): Promise<boolean> {
     throw new Error(`unknown effect demo id: ${id}`);
   }
 
+  setNativeShapersEnabled(!demo.jsWorklets);
   s.setPattern(await demo.buildPattern());
   s.start();
   activeDemo = id;

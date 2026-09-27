@@ -24,6 +24,8 @@ import { transientProcessor } from './worklets/processors/transientProcessor';
 import { AudioContext } from 'react-native-audio-api';
 import { createSynchronizable } from 'react-native-worklets';
 import { audioSleep, toggleEffectDemo } from './strudelSetup';
+import { AudioWorkletNode, installWebAudioShim } from './worklets/webAudioShim';
+import { setNativeShapersEnabled } from './worklets/nativeShapers';
 import type { WorkletProcessorModule } from './worklets/types';
 
 const SAMPLE_RATE = 48000;
@@ -278,4 +280,65 @@ export async function runAutoBenchmark(): Promise<void> {
   await runAudioRuntimeBenchmark(() => {});
   await runLiveDemoSequence();
   console.log('[AUTO-BENCH] ALL DONE');
+}
+
+// Level/shape check: a 0.3-amplitude sine through the native (WaveShaper) and JS (worklet) versions of shape/distort,
+// measured with an analyser, next to what the processor math predicts for the same sine.
+export async function runShaperComparison(): Promise<void> {
+  const cfgs: { label: string; name: 'shape-processor' | 'distort-processor'; algorithm?: string; amount: number }[] = [
+    { label: 'shape 0.5', name: 'shape-processor', amount: 0.5 },
+    { label: 'distort 0.6 (scurve)', name: 'distort-processor', amount: 0.6 },
+    { label: 'distort 3 fold', name: 'distort-processor', algorithm: 'fold', amount: 3 },
+  ];
+  const stats = (data: ArrayLike<number>): string => {
+    let peak = 0;
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) {
+      peak = Math.max(peak, Math.abs(data[i]));
+      sum += data[i] * data[i];
+    }
+    return `peak=${peak.toFixed(3)} rms=${Math.sqrt(sum / data.length).toFixed(3)}`;
+  };
+  for (const cfg of cfgs) {
+    // expected, from the processor math itself
+    const N = 2048;
+    const inp = new Float32Array(N).map((_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / 48000));
+    const exp = new Float32Array(N);
+    if (cfg.name === 'shape-processor') {
+      shapeProcessor.process(null, [inp], [exp], { shape: cfg.amount, postgain: 1 }, N, 48000, 0);
+    } else {
+      const st = distortProcessor.createState(48000, { algorithm: cfg.algorithm });
+      distortProcessor.process(st, [inp], [exp], { distort: cfg.amount, postgain: 1 }, N, 48000, 0);
+    }
+    console.log(`[SHAPER-CHECK] ${cfg.label} expected ${stats(exp)}`);
+    for (const native of [true, false]) {
+      setNativeShapersEnabled(native);
+      const ctx = new AudioContext();
+      installWebAudioShim(ctx);
+      const osc = ctx.createOscillator();
+      osc.frequency.value = 220;
+      const amp = ctx.createGain();
+      amp.gain.value = 0.3;
+      const node = new AudioWorkletNode(ctx, cfg.name, cfg.algorithm ? { processorOptions: { algorithm: cfg.algorithm } } : undefined) as any;
+      node.parameters.get(cfg.name === 'shape-processor' ? 'shape' : 'distort').value = cfg.amount;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      osc.connect(amp);
+      amp.connect(node);
+      node.connect(analyser);
+      analyser.connect(mute);
+      mute.connect(ctx.destination);
+      osc.start();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const data = new Float32Array(2048);
+      analyser.getFloatTimeDomainData(data);
+      console.log(`[SHAPER-CHECK] ${cfg.label} ${native ? 'NATIVE' : 'JS    '} measured ${stats(data)}`);
+      osc.stop();
+      await ctx.close();
+    }
+  }
+  setNativeShapersEnabled(true);
+  console.log('[SHAPER-CHECK] done');
 }
