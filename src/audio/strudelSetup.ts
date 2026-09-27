@@ -45,6 +45,7 @@
 import './rnGlobalPolyfills';
 import { AudioContext } from 'react-native-audio-api';
 import { createAudioClock } from './audioClock';
+import { installReverbGuard } from './worklets/reverbGuard';
 import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPlayback';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
@@ -87,6 +88,7 @@ async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; co
   // already resolved — so this patch wins over superdough's own broken
   // feedbackdelay.mjs version, not the other way around.
   installFeedbackDelay();
+  installReverbGuard();
 
   setAudioContext(ctx);
   miniAllStrings();
