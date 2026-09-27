@@ -3,7 +3,7 @@
 // of use (or subscribes, when a running thing has to be swapped live, like the scheduler clock).
 
 // One id per saving; each saving's commit adds its id here and its entry below.
-export type OptimizationId = 'nativeClock';
+export type OptimizationId = 'nativeClock' | 'reverbIrCache';
 
 export interface OptimizationInfo {
   id: OptimizationId;
@@ -18,6 +18,13 @@ export const OPTIMIZATIONS: OptimizationInfo[] = [
     label: 'Native scheduler clock',
     description:
       "Strudel's clock ticks come from a looping silent buffer source's native onPositionChanged event (no JS on the audio thread). Off = the original JS worklet clock, which runs Hermes on the audio thread every block. Check patterns still play in time with the screen locked.",
+    defaultOn: true,
+  },
+  {
+    id: 'reverbIrCache',
+    label: 'Reverb IR cache',
+    description:
+      '.room() reuses a previously generated impulse response with the same parameters instead of regenerating it (about 5 ms of JS-thread work each time an orbit is created, e.g. every pattern start, and on every .roomsize/.roomlp change). Same sound. Off = superdough regenerates every time.',
     defaultOn: true,
   },
 ];
