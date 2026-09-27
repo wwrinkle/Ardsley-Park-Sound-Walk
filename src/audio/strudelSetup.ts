@@ -42,111 +42,39 @@
 // rnGlobalPolyfills.ts, a side-effect-only leaf module with no imports of
 // its own, imported FIRST below — see that file for the full story.
 
-import './rnGlobalPolyfills';
-import { AudioContext } from 'react-native-audio-api';
-import { createAudioClock } from './audioClock';
-import { installReverbGuard } from './worklets/reverbGuard';
-import { setNativeShapersEnabled } from './worklets/nativeShapers';
-import { setNativeKernelsEnabled } from './worklets/nativeKernels';
-import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPlayback';
-import { installWebAudioShim } from './worklets/webAudioShim';
-import { installFeedbackDelay } from './worklets/feedbackDelay';
-import { OPTIMIZATIONS, isOptimizationEnabled } from './optimizations';
-import { installCrackleCache } from './crackleCache';
-import { repl, note, s as sound, evaluate } from '@strudel/core';
-import { miniAllStrings } from '@strudel/mini';
-import { webaudioOutput } from '@strudel/webaudio';
-import { registerSynthSounds, resetGlobalEffects, setAudioContext, initAudio, samples } from 'superdough';
+import 'rn-strudel/environment';
+import { setNativeProcessorsEnabled } from 'rn-web-audio-compat';
+import { initStrudel, loadDefaultSamples, setStrudelOptions, type StrudelEngine } from 'rn-strudel';
+import { OPTIMIZATIONS, isOptimizationEnabled, subscribeOptimizations } from './optimizations';
+import { note, s as sound, evaluate } from '@strudel/core';
 
-interface StrudelScheduler {
-  setPattern: (pattern: unknown) => void;
-  start: () => void;
-  stop: () => void;
-}
+type StrudelScheduler = StrudelEngine['scheduler'];
 
-// One shared scheduler/AudioContext for every demo button in this file —
-// real Strudel usage is one engine with a switchable pattern, not one
-// engine per pattern, and standing up a second AudioContext + a second
-// repl() just to demo a second pattern would double the audio engine load
-// for no reason. `activeDemo` tracks which demo's pattern is the one
-// currently playing (or null if stopped), since `started` alone can't
-// distinguish "the synth demo is playing" from "the sample demo is
-// playing" once there's more than one.
-let scheduler: StrudelScheduler | null = null;
-let context: AudioContext | null = null;
+let engineRef: StrudelEngine | null = null;
 let activeDemo: string | null = null;
-let sampleBankLoaded = false;
 
-async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; context: AudioContext }> {
-  if (scheduler && context) {
-    return { scheduler, context };
+// One shared engine (rn-strudel's initStrudel) for every demo; the CPU-saving switches in optimizations.ts are
+// forwarded to the libraries: nativeClock -> the engine's clock, the rest -> rn-strudel options.
+async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; context: StrudelEngine['context'] }> {
+  const engine = await initStrudel({ nativeClock: isOptimizationEnabled('nativeClock') });
+  if (!engineRef) {
+    engineRef = engine;
+    setStrudelOptions({
+      fdnReverb: isOptimizationEnabled('fdnReverb'),
+      reverbIrCache: isOptimizationEnabled('reverbIrCache'),
+      crackleCache: isOptimizationEnabled('crackleCache'),
+    });
+    subscribeOptimizations((id, on) => {
+      if (id === 'nativeClock') engine.clock.setNative(on);
+      else setStrudelOptions({ [id]: on });
+    });
   }
-
-  const ctx = new AudioContext();
-  context = ctx;
-
-  installWebAudioShim(ctx);
-  // Per CLAUDE.md's install-order note: must run after superdough's own
-  // modules have evaluated. Already true here — this is the first
-  // statement in this module's own body, after every import above has
-  // already resolved — so this patch wins over superdough's own broken
-  // feedbackdelay.mjs version, not the other way around.
-  installFeedbackDelay();
-  installReverbGuard();
-
-  setAudioContext(ctx);
-  miniAllStrings();
-  registerSynthSounds();
-  installCrackleCache();
-
-  await initAudio({ disableWorklets: false });
-
-  const audioClock = createAudioClock(ctx);
-  sharedAudioClock = audioClock;
-
-  const { scheduler: s } = repl({
-    defaultOutput: webaudioOutput,
-    getTime: () => ctx.currentTime,
-    setInterval: audioClock.setInterval,
-    clearInterval: audioClock.clearInterval,
-  }) as { scheduler: StrudelScheduler };
-  scheduler = s;
-
-  const originalStart = s.start.bind(s);
-  const originalStop = s.stop.bind(s);
-  s.start = (...args: unknown[]) => {
-    // Orbit-level effects (djf, delay, ...) are created once per orbit and keep their last value; without a reset a
-    // previous pattern's .djf() keeps filtering every later pattern.
-    resetGlobalEffects();
-    void startBackgroundPlayback();
-    return (originalStart as (...a: unknown[]) => unknown)(...args);
-  };
-  s.stop = (...args: unknown[]) => {
-    void stopBackgroundPlayback();
-    return (originalStop as (...a: unknown[]) => unknown)(...args);
-  };
-
-  return { scheduler: s, context: ctx };
+  return { scheduler: engine.scheduler, context: engine.context };
 }
-
-let sharedAudioClock: ReturnType<typeof createAudioClock> | null = null;
 
 // Wait using the audio-driven clock (keeps running with the screen off, unlike RN's setTimeout on Android).
 export function audioSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const clock = sharedAudioClock;
-    if (!clock) {
-      setTimeout(resolve, ms);
-      return;
-    }
-    const start = Date.now();
-    const id = clock.setInterval(() => {
-      if (Date.now() - start >= ms) {
-        clock.clearInterval(id);
-        resolve();
-      }
-    }, 50);
-  });
+  return engineRef ? engineRef.sleep(ms) : new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 interface TimingEntry {
@@ -264,14 +192,7 @@ export async function toggleStrudelProofOfLife(): Promise<boolean> {
 // sawtooth arpeggio barely has one) also needed the sample bank loaded
 // first.
 async function ensureSampleBankLoaded(): Promise<void> {
-  if (sampleBankLoaded) {
-    return;
-  }
-  const doughSamplesBase = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/';
-  for (const manifest of ['tidal-drum-machines.json', 'piano.json', 'Dirt-Samples.json', 'EmuSP12.json', 'vcsl.json', 'mridangam.json']) {
-    await samples(`${doughSamplesBase}${manifest}`);
-  }
-  sampleBankLoaded = true;
+  await loadDefaultSamples();
 }
 
 export async function toggleStrudelEvaluateTest(): Promise<boolean> {
@@ -609,8 +530,7 @@ export async function toggleEffectDemo(id: string): Promise<boolean> {
     throw new Error(`unknown effect demo id: ${id}`);
   }
 
-  setNativeShapersEnabled(!demo.jsWorklets);
-  setNativeKernelsEnabled(!demo.jsWorklets);
+  setNativeProcessorsEnabled(!demo.jsWorklets);
   s.setPattern(await demo.buildPattern());
   s.start();
   activeDemo = id;

@@ -10,15 +10,20 @@
 // checklist of what's confirmed working on-device vs. what still needs
 // testing — that's the actual source of truth, not this file.
 
+import 'rn-strudel/environment';
 import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
 import { runAudioRuntimeBenchmark, runEffectBenchmark, runNativeKernelBenchmark } from './src/audio/benchmark';
-import { startBackgroundPlayback, stopBackgroundPlayback } from './src/audio/backgroundPlayback';
-import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
-import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
-import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
+import {
+  AudioWorkletNode,
+  DynamicsCompressorNode,
+  FeedbackDelayNode,
+  startBackgroundPlayback,
+  stopBackgroundPlayback,
+} from 'rn-web-audio-compat';
+import { registerStrudelProcessors } from 'rn-strudel';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
 import { OPTIMIZATIONS, isOptimizationEnabled, setOptimizationEnabled } from './src/audio/optimizations';
 import {
@@ -30,6 +35,9 @@ import {
   toggleEffectDemo,
   effectDemos,
 } from './src/audio/strudelSetup';
+
+// The native demos below construct superdough's processors by name, so register them up front.
+registerStrudelProcessors();
 
 type Source = 'native' | 'shim' | 'planned';
 

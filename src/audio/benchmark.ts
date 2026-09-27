@@ -8,28 +8,36 @@
 // effects, so treat the numbers as a close approximation of the real cost of
 // ONE live voice of that effect. Run it with the app otherwise idle.
 
-import { compressorProcessor } from './worklets/processors/compressorProcessor';
-import { coarseProcessor } from './worklets/processors/coarseProcessor';
-import { crushProcessor } from './worklets/processors/crushProcessor';
-import { distortProcessor } from './worklets/processors/distortProcessor';
-import { djfProcessor } from './worklets/processors/djfProcessor';
-import { envelopeProcessor } from './worklets/processors/envelopeProcessor';
-import { feedbackDelayProcessor } from './worklets/processors/feedbackDelayProcessor';
-import { ladderProcessor } from './worklets/processors/ladderProcessor';
-import { lfoProcessor } from './worklets/processors/lfoProcessor';
-import { pulseOscillatorProcessor } from './worklets/processors/pulseOscillatorProcessor';
-import { shapeProcessor } from './worklets/processors/shapeProcessor';
-import { supersawOscillatorProcessor } from './worklets/processors/supersawOscillatorProcessor';
-import { transientProcessor } from './worklets/processors/transientProcessor';
+import {
+  AudioWorkletNode,
+  DynamicsCompressorNode,
+  FeedbackDelayNode,
+  compressorProcessor,
+  createNativeKernelNode,
+  feedbackDelayProcessor,
+  installWebAudioCompat,
+  setNativeProcessorsEnabled,
+  type WorkletProcessorModule,
+} from 'rn-web-audio-compat';
+import { registerStrudelProcessors } from 'rn-strudel';
+import {
+  coarseProcessor,
+  crushProcessor,
+  distortProcessor,
+  djfProcessor,
+  envelopeProcessor,
+  ladderProcessor,
+  lfoProcessor,
+  pulseOscillatorProcessor,
+  shapeProcessor,
+  supersawOscillatorProcessor,
+  transientProcessor,
+} from 'rn-strudel/processors';
 import { AudioContext } from 'react-native-audio-api';
 import { createSynchronizable } from 'react-native-worklets';
 import { audioSleep, toggleEffectDemo } from './strudelSetup';
-import { AudioWorkletNode, installWebAudioShim } from './worklets/webAudioShim';
-import { DynamicsCompressorNode } from './worklets/compressorNode';
-import { FeedbackDelayNode } from './worklets/feedbackDelay';
-import { setNativeShapersEnabled } from './worklets/nativeShapers';
-import { createNativeKernelNode, setNativeKernelsEnabled } from './worklets/nativeKernels';
-import type { WorkletProcessorModule } from './worklets/types';
+
+registerStrudelProcessors();
 
 const SAMPLE_RATE = 48000;
 const FRAMES = 128;
@@ -290,7 +298,7 @@ export async function runNativeKernelBenchmark(onLine: (line: string) => void): 
     onLine(line);
   };
   const wasEnabled = true; // benchmark always exercises the kernel path regardless of the app's current A/B setting
-  setNativeKernelsEnabled(true);
+  setNativeProcessorsEnabled(true);
 
   const ctx = new AudioContext();
   const kctx = ctx as unknown as KernelTimingsContext;
@@ -339,7 +347,7 @@ export async function runNativeKernelBenchmark(onLine: (line: string) => void): 
   } finally {
     for (const n of cleanup) n.stop?.();
     await ctx.close();
-    setNativeKernelsEnabled(wasEnabled);
+    setNativeProcessorsEnabled(wasEnabled);
   }
   emit('done');
 }
@@ -387,10 +395,9 @@ export async function runShaperComparison(): Promise<void> {
     return { peak, rms: Math.sqrt(sum / data.length), held: held / data.length };
   };
   const measure = async (cfg: Cfg, native: boolean): Promise<{ peak: number; rms: number; held: number }> => {
-    setNativeShapersEnabled(native);
-    setNativeKernelsEnabled(native);
+    setNativeProcessorsEnabled(native);
     const ctx = new AudioContext();
-    installWebAudioShim(ctx);
+    installWebAudioCompat(ctx);
     let node: any;
     if (cfg.kind === 'compressor') {
       node = new DynamicsCompressorNode(ctx as never, cfg.values);
@@ -441,8 +448,7 @@ export async function runShaperComparison(): Promise<void> {
       console.log(`[NATIVE-CHECK] FAIL ${cfg.label} threw ${String(err)}`);
     }
   }
-  setNativeShapersEnabled(true);
-  setNativeKernelsEnabled(true);
+  setNativeProcessorsEnabled(true);
   console.log(`[NATIVE-CHECK] done failures=${failures}`);
 }
 
