@@ -70,6 +70,21 @@ index 45dafd6..5e2792c 100644
  }
  
  } // namespace audioapi
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/ConvolverNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/ConvolverNode.cpp
+index fa65999..7dea7b0 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/ConvolverNode.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/ConvolverNode.cpp
+@@ -83,6 +83,10 @@ float ConvolverNode::calculateNormalizationScale(const std::shared_ptr<AudioBuff
+ void ConvolverNode::onInputDisabled() {
+   numberOfEnabledInputNodes_ -= 1;
+   if (isEnabled() && numberOfEnabledInputNodes_ == 0) {
++    // Sound_Walk patch: convolvers_ is empty until a buffer is set; .at(0) threw std::out_of_range on the render thread.
++    if (convolvers_.empty()) {
++      return;
++    }
+     signalledToStop_ = true;
+     remainingSegments_ = convolvers_.at(0)->getSegCount();
+   }
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp
 index 36f5e93..0769209 100644
 --- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp

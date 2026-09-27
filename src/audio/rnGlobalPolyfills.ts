@@ -80,7 +80,20 @@ if (typeof globalWithEvents.addEventListener === 'undefined') {
   globalWithEvents.postMessage = noop;
 }
 
-setGlobalIfMissing('OfflineAudioContext', OfflineAudioContext);
+// Browser OfflineAudioContext reports completion via `oncomplete` (event.renderedBuffer);
+// react-native-audio-api's only returns a Promise from startRendering(). superdough's reverb
+// impulse-response generator (reverbGen.mjs) relies on `oncomplete`, so without this the
+// IR callback never fires, the convolver never gets a buffer, and .room() is silent.
+class CompatOfflineAudioContext extends OfflineAudioContext {
+  oncomplete: ((event: { renderedBuffer: unknown }) => void) | null = null;
+
+  async startRendering() {
+    const renderedBuffer = await super.startRendering();
+    this.oncomplete?.({ renderedBuffer });
+    return renderedBuffer;
+  }
+}
+setGlobalIfMissing('OfflineAudioContext', CompatOfflineAudioContext);
 
 // superdough/superdoughoutput.mjs's SuperdoughOutput class — the default
 // output routing used for EVERY sound, not an optional feature — builds a
