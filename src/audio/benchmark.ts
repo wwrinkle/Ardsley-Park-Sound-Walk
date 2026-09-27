@@ -28,7 +28,7 @@ import { AudioWorkletNode, installWebAudioShim } from './worklets/webAudioShim';
 import { DynamicsCompressorNode } from './worklets/compressorNode';
 import { FeedbackDelayNode } from './worklets/feedbackDelay';
 import { setNativeShapersEnabled } from './worklets/nativeShapers';
-import { setNativeKernelsEnabled } from './worklets/nativeKernels';
+import { createNativeKernelNode, setNativeKernelsEnabled } from './worklets/nativeKernels';
 import type { WorkletProcessorModule } from './worklets/types';
 
 const SAMPLE_RATE = 48000;
@@ -249,6 +249,101 @@ export async function runAudioRuntimeBenchmark(onLine: (line: string) => void): 
   emit('done');
 }
 
+interface KernelTimingsContext {
+  resetKernelTimings(): void;
+  getKernelTimings(): { id: number; name: string; count: number; avgUs: number; maxUs: number }[];
+}
+
+const ACTIVE_SRC = { begin: 0, end: 1e9 };
+
+// One representative case per ported C++ kernel (src/audio/worklets/nativeKernels.ts's KERNELS registry) — same
+// params as runEffectBenchmark/runShaperComparison's cases, just addressed by the createNativeKernelNode processor
+// name instead of the WorkletProcessorModule.
+const KERNEL_CASES: {
+  label: string;
+  processorName: string;
+  source?: boolean;
+  options?: Record<string, unknown>;
+  values?: Record<string, number>;
+}[] = [
+  { label: 'coarse', processorName: 'coarse-processor', values: { coarse: 8 } },
+  { label: 'transient', processorName: 'transient-processor', options: { ...ACTIVE_SRC, attack: 1, sustain: -1 } },
+  { label: 'djf', processorName: 'djf-processor', values: { value: 0.2 } },
+  { label: 'ladder filter', processorName: 'ladder-processor', values: { frequency: 800, q: 4, drive: 1 } },
+  { label: 'feedback delay', processorName: 'feedback-delay', values: { delayTime: 0.25, feedback: 0.5, wet: 1 } },
+  { label: 'compressor', processorName: 'compressor', values: { threshold: -30, knee: 10, ratio: 8 } },
+  { label: 'lfo', processorName: 'lfo-processor', source: true, options: ACTIVE_SRC, values: { frequency: 5, depth: 1 } },
+  { label: 'envelope', processorName: 'envelope-processor', source: true, options: ACTIVE_SRC },
+  { label: 'pulse oscillator', processorName: 'pulse-oscillator', source: true, options: ACTIVE_SRC, values: { frequency: 220, pulsewidth: 0.5 } },
+  { label: 'supersaw (9 voices)', processorName: 'supersaw-oscillator', source: true, options: ACTIVE_SRC, values: { frequency: 220, voices: 9 } },
+];
+
+// Real on-device cost of the C++ kernel path, measured natively (std::chrono around each runKernel call, see
+// dsp/SoundWalkKernels.h's g_kernelTiming and BaseAudioContextHostObject's getKernelTimings/resetKernelTimings JSI
+// functions added for this). Unlike runAudioRuntimeBenchmark (which times the JS-worklet fallback in a tight loop),
+// this runs all 10 kernels concurrently through a real graph, at real render cadence, and reads back the actual
+// per-call wall time the audio render thread spent inside each kernel — the number the JS-worklet numbers are meant
+// to be compared against.
+export async function runNativeKernelBenchmark(onLine: (line: string) => void): Promise<void> {
+  const emit = (line: string): void => {
+    console.log(`[BENCH-KERNEL] ${line}`);
+    onLine(line);
+  };
+  const wasEnabled = true; // benchmark always exercises the kernel path regardless of the app's current A/B setting
+  setNativeKernelsEnabled(true);
+
+  const ctx = new AudioContext();
+  const kctx = ctx as unknown as KernelTimingsContext;
+  const cleanup: { stop?: () => void }[] = [];
+  try {
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    mute.connect(ctx.destination);
+
+    for (const c of KERNEL_CASES) {
+      const node: any = createNativeKernelNode(ctx, c.processorName, c.options);
+      for (const [k, v] of Object.entries(c.values ?? {})) {
+        node.parameters.get(k).value = v;
+      }
+      if (!c.source) {
+        const osc = ctx.createOscillator();
+        osc.frequency.value = 220;
+        const amp = ctx.createGain();
+        amp.gain.value = 0.3;
+        osc.connect(amp);
+        amp.connect(node);
+        osc.start();
+        cleanup.push(osc);
+      }
+      node.connect(mute);
+    }
+
+    kctx.resetKernelTimings();
+    emit('running all 10 kernels concurrently for 2s (real audio-thread wall time per call)...');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const timings = kctx.getKernelTimings();
+
+    const BUDGET_US = (FRAMES / SAMPLE_RATE) * 1e6;
+    timings
+      .filter((t) => t.count > 0)
+      .sort((a, b) => b.avgUs - a.avgUs)
+      .forEach((t) => {
+        emit(
+          `${t.name.padEnd(16)} ${t.avgUs.toFixed(1).padStart(7)} us/block avg  ${t.maxUs.toFixed(1).padStart(7)} us max  ${((t.avgUs / BUDGET_US) * 100).toFixed(2).padStart(6)}% of budget  (n=${t.count})`
+        );
+      });
+    const missing = timings.filter((t) => t.count === 0).map((t) => t.name);
+    if (missing.length > 0) {
+      emit(`no calls recorded for: ${missing.join(', ')}`);
+    }
+  } finally {
+    for (const n of cleanup) n.stop?.();
+    await ctx.close();
+    setNativeKernelsEnabled(wasEnabled);
+  }
+  emit('done');
+}
+
 // Plays each effect demo alone for a few seconds so the per-callback cost instrumentation in webAudioShim
 // ([CALLBACK-COST] log lines) captures real live numbers. Fully automatic.
 export async function runLiveDemoSequence(): Promise<void> {
@@ -281,6 +376,7 @@ export async function runAutoBenchmark(): Promise<void> {
   console.log('[AUTO-BENCH] start');
   await runEffectBenchmark(() => {});
   await runAudioRuntimeBenchmark(() => {});
+  await runNativeKernelBenchmark(() => {});
   await runLiveDemoSequence();
   console.log('[AUTO-BENCH] ALL DONE');
 }

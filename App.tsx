@@ -14,7 +14,7 @@ import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
-import { runAudioRuntimeBenchmark, runEffectBenchmark } from './src/audio/benchmark';
+import { runAudioRuntimeBenchmark, runEffectBenchmark, runNativeKernelBenchmark } from './src/audio/benchmark';
 import { startBackgroundPlayback, stopBackgroundPlayback } from './src/audio/backgroundPlayback';
 import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
@@ -638,6 +638,7 @@ export default function App() {
     setBenchRunning(true);
     runEffectBenchmark((line) => setBenchLines((prev) => [...prev, line]))
       .then(() => runAudioRuntimeBenchmark((line) => setBenchLines((prev) => [...prev, line])))
+      .then(() => runNativeKernelBenchmark((line) => setBenchLines((prev) => [...prev, line])))
       .catch((err) => console.log('[BENCH] failed', err))
       .finally(() => setBenchRunning(false));
   };
