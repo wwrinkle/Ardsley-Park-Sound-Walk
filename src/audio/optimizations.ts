@@ -3,7 +3,7 @@
 // of use (or subscribes, when a running thing has to be swapped live, like the scheduler clock).
 
 // One id per saving; each saving's commit adds its id here and its entry below.
-export type OptimizationId = never;
+export type OptimizationId = 'nativeClock';
 
 export interface OptimizationInfo {
   id: OptimizationId;
@@ -12,7 +12,15 @@ export interface OptimizationInfo {
   defaultOn: boolean;
 }
 
-export const OPTIMIZATIONS: OptimizationInfo[] = [];
+export const OPTIMIZATIONS: OptimizationInfo[] = [
+  {
+    id: 'nativeClock',
+    label: 'Native scheduler clock',
+    description:
+      "Strudel's clock ticks come from a looping silent buffer source's native onPositionChanged event (no JS on the audio thread). Off = the original JS worklet clock, which runs Hermes on the audio thread every block. Check patterns still play in time with the screen locked.",
+    defaultOn: true,
+  },
+];
 
 const enabled = new Map<OptimizationId, boolean>(OPTIMIZATIONS.map((o) => [o.id, o.defaultOn]));
 const listeners = new Set<(id: OptimizationId, on: boolean) => void>();
