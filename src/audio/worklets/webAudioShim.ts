@@ -137,7 +137,7 @@ export class AudioWorkletNode {
 
   constructor(context: BaseAudioContext, processorName: string, options?: AudioWorkletNodeOptions) {
     if (isNativeKernelName(processorName)) {
-      return createNativeKernelNode(context, processorName) as unknown as AudioWorkletNode;
+      return createNativeKernelNode(context, processorName, options?.processorOptions) as unknown as AudioWorkletNode;
     }
     if (isNativeShaperName(processorName)) {
       return createNativeShaper(context, processorName, options?.processorOptions) as unknown as AudioWorkletNode;

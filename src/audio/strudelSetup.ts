@@ -487,7 +487,51 @@ export const effectDemos: EffectDemo[] = [
       'note("c3 eb3 g3 c4").s("sawtooth").room(0.6) — EXPERIMENTAL on mobile. .room() was removed from every demo because it produced silence and then a native ConvolverNode SIGSEGV (upstream bugs, PRs #1308/#1309). The silence may have been the fan-out bug fixed since (reverb is fed by the same send tap as delay), so this button re-tests it. If the app crashes, it is the upstream ConvolverNode bug; leave reverb disabled.',
     buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').room(0.6),
   },
+  {
+    id: 'effect-ladder',
+    label: 'Ladder filter',
+    description: '.lpf(800).ftype("ladder") — the Moog-style ladder filter processor.',
+    buildPattern: () => note('c2 eb2 g2 c3').s('sawtooth').lpf(800).ftype('ladder'),
+  },
+  {
+    id: 'effect-supersaw',
+    label: 'Supersaw',
+    description: 's("supersaw") — detuned multi-voice sawtooth oscillator.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('supersaw'),
+  },
+  {
+    id: 'effect-pulse',
+    label: 'Pulse oscillator',
+    description: 's("pulse") — the pulse-width oscillator.',
+    buildPattern: () => note('c3 eb3 g3 c4').s('pulse'),
+  },
 ];
+
+// Every effect that now runs natively (C++ kernel or wave shaper) gets a "(native)" label plus a JS-worklet twin so the two
+// can be compared by ear. The twin runs with jsWorklets: true (see toggleEffectDemo).
+const NATIVE_TWIN_IDS = [
+  'effect-crush',
+  'effect-transient',
+  'effect-djf',
+  'effect-compressor',
+  'effect-tremolo',
+  'effect-delay',
+  'effect-ladder',
+  'effect-supersaw',
+  'effect-pulse',
+];
+for (const id of NATIVE_TWIN_IDS) {
+  const base = effectDemos.find((d) => d.id === id);
+  if (!base) continue;
+  effectDemos.push({
+    ...base,
+    id: `${id}-js`,
+    label: `${base.label} (JS worklet, A/B)`,
+    description: `${base.description} — JS worklet version, for comparing against the native one.`,
+    jsWorklets: true,
+  });
+  base.label = `${base.label} (native)`;
+}
 
 export async function toggleEffectDemo(id: string): Promise<boolean> {
   const { scheduler: s } = await ensureSchedulerReady();

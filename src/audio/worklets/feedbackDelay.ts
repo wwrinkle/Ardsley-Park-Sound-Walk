@@ -36,6 +36,7 @@
 import { WorkletProcessingNode, BaseAudioContext } from 'react-native-audio-api';
 import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues } from './types';
+import { attachKernel, areNativeKernelsEnabled, noopWorklet } from './nativeKernels';
 import {
   LiveAudioParam,
   ParamVersion,
@@ -75,7 +76,8 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     const paramVersion = new ParamVersion(versionSync);
     const paramCache: ParamCache = { v: -1, base: {}, sched: {} };
 
-    super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
+    const useKernel = areNativeKernelsEnabled();
+    const workletCallback = (inputData: Float32Array[], outputData: Float32Array[], framesToProcess: number, currentTime: number): void => {
       'worklet';
 
       try {
@@ -94,11 +96,21 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
           outputData[ch].fill(0);
         }
       }
-    });
+    };
 
-    this.delayTime = new LiveAudioParam(sharedParams.delayTime, scheduleParams.delayTime, paramVersion);
-    this.feedback = new LiveAudioParam(sharedParams.feedback, scheduleParams.feedback, paramVersion);
-    this.wet = new LiveAudioParam(sharedParams.wet, scheduleParams.wet, paramVersion);
+    super(context, 'AudioRuntime', useKernel ? noopWorklet : workletCallback);
+
+    if (useKernel) {
+      // C++ kernel mode: no JS runs on the audio thread (see nativeKernels.ts).
+      const { parameters } = attachKernel(this as unknown as Parameters<typeof attachKernel>[0], 'feedback-delay', initial);
+      this.delayTime = parameters.get('delayTime') as unknown as LiveAudioParam;
+      this.feedback = parameters.get('feedback') as unknown as LiveAudioParam;
+      this.wet = parameters.get('wet') as unknown as LiveAudioParam;
+    } else {
+      this.delayTime = new LiveAudioParam(sharedParams.delayTime, scheduleParams.delayTime, paramVersion);
+      this.feedback = new LiveAudioParam(sharedParams.feedback, scheduleParams.feedback, paramVersion);
+      this.wet = new LiveAudioParam(sharedParams.wet, scheduleParams.wet, paramVersion);
+    }
 
     // No tail-time on this engine (see CLAUDE.md): once every upstream
     // source is gone, this node stops being processed and the echo tail

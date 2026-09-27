@@ -12,10 +12,13 @@
 //    connecting, so the curve is built lazily on first connect to avoid building it twice.
 
 import { WaveShaperNode, type BaseAudioContext } from 'react-native-audio-api';
+import { crushProcessor } from './processors/crushProcessor';
 import { distortProcessor } from './processors/distortProcessor';
 import { shapeProcessor } from './processors/shapeProcessor';
 
 const CURVE_SIZE = 8192;
+// crush is a staircase with 2^bits steps, so it needs a finer table than the smooth curves.
+const CRUSH_CURVE_SIZE = 32768;
 const MAX_CACHED_CURVES = 32;
 const curveCache = new Map<string, Float32Array>();
 
@@ -26,23 +29,29 @@ export function setNativeShapersEnabled(enabled: boolean): void {
 }
 
 export function isNativeShaperName(processorName: string): boolean {
-  return nativeShapersEnabled && (processorName === 'shape-processor' || processorName === 'distort-processor');
+  return (
+    nativeShapersEnabled &&
+    (processorName === 'shape-processor' || processorName === 'distort-processor' || processorName === 'crush-processor')
+  );
 }
 
-function buildCurve(kind: 'shape' | 'distort', algorithm: string | undefined, amount: number): Float32Array {
+function buildCurve(kind: 'shape' | 'distort' | 'crush', algorithm: string | undefined, amount: number): Float32Array {
   const key = `${kind}:${algorithm ?? ''}:${amount}`;
   const cached = curveCache.get(key);
   if (cached) return cached;
 
-  const ramp = new Float32Array(CURVE_SIZE);
-  for (let i = 0; i < CURVE_SIZE; i++) ramp[i] = -1 + (2 * i) / (CURVE_SIZE - 1);
-  const out = new Float32Array(CURVE_SIZE);
+  const size = kind === 'crush' ? CRUSH_CURVE_SIZE : CURVE_SIZE;
+  const ramp = new Float32Array(size);
+  for (let i = 0; i < size; i++) ramp[i] = -1 + (2 * i) / (size - 1);
+  const out = new Float32Array(size);
 
   if (kind === 'shape') {
-    shapeProcessor.process(null, [ramp], [out], { shape: amount, postgain: 1 }, CURVE_SIZE, 48000, 0);
+    shapeProcessor.process(null, [ramp], [out], { shape: amount, postgain: 1 }, size, 48000, 0);
+  } else if (kind === 'crush') {
+    crushProcessor.process(null, [ramp], [out], { crush: amount }, size, 48000, 0);
   } else {
     const state = distortProcessor.createState(48000, { algorithm });
-    distortProcessor.process(state, [ramp], [out], { distort: amount, postgain: 1 }, CURVE_SIZE, 48000, 0);
+    distortProcessor.process(state, [ramp], [out], { distort: amount, postgain: 1 }, size, 48000, 0);
   }
 
   if (curveCache.size >= MAX_CACHED_CURVES) curveCache.delete(curveCache.keys().next().value as string);
@@ -92,7 +101,7 @@ export function createNativeShaper(
   processorName: string,
   processorOptions?: Record<string, unknown>
 ): unknown {
-  const kind = processorName === 'shape-processor' ? 'shape' : 'distort';
+  const kind = processorName === 'shape-processor' ? 'shape' : processorName === 'crush-processor' ? 'crush' : 'distort';
   const algorithm = processorOptions?.algorithm as string | undefined;
   let amount = 0;
 

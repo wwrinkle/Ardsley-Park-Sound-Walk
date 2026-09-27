@@ -25,6 +25,8 @@ import { AudioContext } from 'react-native-audio-api';
 import { createSynchronizable } from 'react-native-worklets';
 import { audioSleep, toggleEffectDemo } from './strudelSetup';
 import { AudioWorkletNode, installWebAudioShim } from './worklets/webAudioShim';
+import { DynamicsCompressorNode } from './worklets/compressorNode';
+import { FeedbackDelayNode } from './worklets/feedbackDelay';
 import { setNativeShapersEnabled } from './worklets/nativeShapers';
 import { setNativeKernelsEnabled } from './worklets/nativeKernels';
 import type { WorkletProcessorModule } from './worklets/types';
@@ -283,16 +285,38 @@ export async function runAutoBenchmark(): Promise<void> {
   console.log('[AUTO-BENCH] ALL DONE');
 }
 
-// Level/shape check: a 0.3-amplitude sine through the native (WaveShaper) and JS (worklet) versions of shape/distort,
-// measured with an analyser, next to what the processor math predicts for the same sine.
+// Native-vs-JS check through the real audio graph: every natively implemented effect is run once with the native version
+// and once with the JS worklet, on the same 0.3-amplitude 220Hz sine (effects) or on its own (sources), and the analyser
+// statistics (peak / rms / fraction of held samples) are compared. The bit-exact math check lives in
+// scripts/kernel-parity (desktop); this catches wiring problems (params not applied, wrong channels, missing signal).
 export async function runShaperComparison(): Promise<void> {
-  const cfgs: { label: string; name: 'shape-processor' | 'distort-processor' | 'coarse-processor'; algorithm?: string; amount: number }[] = [
-    { label: 'shape 0.5', name: 'shape-processor', amount: 0.5 },
-    { label: 'distort 0.6 (scurve)', name: 'distort-processor', amount: 0.6 },
-    { label: 'distort 3 fold', name: 'distort-processor', algorithm: 'fold', amount: 3 },
-    { label: 'coarse 8', name: 'coarse-processor', amount: 8 },
+  type Cfg = {
+    label: string;
+    kind: 'worklet' | 'compressor' | 'delay';
+    name: string;
+    options?: Record<string, unknown>;
+    values: Record<string, number>;
+    source?: boolean;
+    tolerance?: number;
+  };
+  const ACTIVE = { begin: 0, end: 1e9 };
+  const cfgs: Cfg[] = [
+    { label: 'shape 0.5', kind: 'worklet', name: 'shape-processor', values: { shape: 0.5 } },
+    { label: 'distort 0.6', kind: 'worklet', name: 'distort-processor', values: { distort: 0.6 } },
+    { label: 'distort 3 fold', kind: 'worklet', name: 'distort-processor', options: { algorithm: 'fold' }, values: { distort: 3 } },
+    { label: 'crush 4', kind: 'worklet', name: 'crush-processor', values: { crush: 4 } },
+    { label: 'coarse 8', kind: 'worklet', name: 'coarse-processor', values: { coarse: 8 } },
+    { label: 'transient', kind: 'worklet', name: 'transient-processor', options: { ...ACTIVE, attack: 1, sustain: -1 }, values: {} },
+    { label: 'djf 0.2', kind: 'worklet', name: 'djf-processor', values: { value: 0.2 } },
+    { label: 'ladder', kind: 'worklet', name: 'ladder-processor', values: { frequency: 800, q: 4, drive: 1 } },
+    { label: 'compressor', kind: 'compressor', name: 'compressor', values: { threshold: -30, knee: 10, ratio: 8 } },
+    { label: 'delay', kind: 'delay', name: 'delay', values: { delayTime: 0.02, feedback: 0.6, wet: 1 } },
+    // 500Hz so the 43ms analyser window spans many cycles (a slow LFO would just compare two different phases).
+    { label: 'lfo 500Hz', kind: 'worklet', name: 'lfo-processor', source: true, values: { ...ACTIVE, frequency: 500, depth: 0.8, shape: 1 } },
+    { label: 'pulse 220', kind: 'worklet', name: 'pulse-oscillator', source: true, values: { ...ACTIVE, frequency: 220, pulsewidth: 0.5 } },
+    { label: 'supersaw 5', kind: 'worklet', name: 'supersaw-oscillator', source: true, values: { ...ACTIVE, frequency: 220, voices: 5 }, tolerance: 0.7 }, // random start phases in both versions: level is phase dependent, so only a sanity range is checked here
   ];
-  const stats = (data: ArrayLike<number>): string => {
+  const stats = (data: ArrayLike<number>): { peak: number; rms: number; held: number } => {
     let peak = 0;
     let sum = 0;
     let held = 0;
@@ -301,54 +325,81 @@ export async function runShaperComparison(): Promise<void> {
       sum += data[i] * data[i];
       if (i > 0 && data[i] === data[i - 1]) held++;
     }
-    return `peak=${peak.toFixed(3)} rms=${Math.sqrt(sum / data.length).toFixed(3)} held=${(held / data.length).toFixed(3)}`;
+    return { peak, rms: Math.sqrt(sum / data.length), held: held / data.length };
   };
-  for (const cfg of cfgs) {
-    // expected, from the processor math itself
-    const N = 2048;
-    const inp = new Float32Array(N).map((_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / 48000));
-    const exp = new Float32Array(N);
-    if (cfg.name === 'shape-processor') {
-      shapeProcessor.process(null, [inp], [exp], { shape: cfg.amount, postgain: 1 }, N, 48000, 0);
-    } else if (cfg.name === 'coarse-processor') {
-      for (let b = 0; b < N; b += 128) {
-        coarseProcessor.process(null, [inp.subarray(b, b + 128)], [exp.subarray(b, b + 128)], { coarse: cfg.amount }, 128, 48000, 0);
-      }
+  const measure = async (cfg: Cfg, native: boolean): Promise<{ peak: number; rms: number; held: number }> => {
+    setNativeShapersEnabled(native);
+    setNativeKernelsEnabled(native);
+    const ctx = new AudioContext();
+    installWebAudioShim(ctx);
+    let node: any;
+    if (cfg.kind === 'compressor') {
+      node = new DynamicsCompressorNode(ctx as never, cfg.values);
+    } else if (cfg.kind === 'delay') {
+      node = new FeedbackDelayNode(ctx as never, cfg.values.wet, cfg.values.delayTime, cfg.values.feedback);
     } else {
-      const st = distortProcessor.createState(48000, { algorithm: cfg.algorithm });
-      distortProcessor.process(st, [inp], [exp], { distort: cfg.amount, postgain: 1 }, N, 48000, 0);
+      node = new AudioWorkletNode(ctx, cfg.name, cfg.options ? { processorOptions: cfg.options } : undefined) as any;
+      for (const [k, v] of Object.entries(cfg.values)) node.parameters.get(k).value = v;
     }
-    console.log(`[SHAPER-CHECK] ${cfg.label} expected ${stats(exp)}`);
-    for (const native of [true, false]) {
-      setNativeShapersEnabled(native);
-      setNativeKernelsEnabled(native);
-      const ctx = new AudioContext();
-      installWebAudioShim(ctx);
-      const osc = ctx.createOscillator();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    let osc: any = null;
+    if (!cfg.source) {
+      osc = ctx.createOscillator();
       osc.frequency.value = 220;
       const amp = ctx.createGain();
       amp.gain.value = 0.3;
-      const node = new AudioWorkletNode(ctx, cfg.name, cfg.algorithm ? { processorOptions: { algorithm: cfg.algorithm } } : undefined) as any;
-      node.parameters.get(cfg.name === 'shape-processor' ? 'shape' : cfg.name === 'coarse-processor' ? 'coarse' : 'distort').value = cfg.amount;
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      const mute = ctx.createGain();
-      mute.gain.value = 0;
       osc.connect(amp);
       amp.connect(node);
-      node.connect(analyser);
-      analyser.connect(mute);
-      mute.connect(ctx.destination);
-      osc.start();
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      const data = new Float32Array(2048);
-      analyser.getFloatTimeDomainData(data);
-      console.log(`[SHAPER-CHECK] ${cfg.label} ${native ? 'NATIVE' : 'JS    '} measured ${stats(data)}`);
-      osc.stop();
-      await ctx.close();
+    }
+    node.connect(analyser);
+    analyser.connect(mute);
+    mute.connect(ctx.destination);
+    osc?.start();
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const data = new Float32Array(2048);
+    analyser.getFloatTimeDomainData(data);
+    const result = stats(data);
+    osc?.stop();
+    await ctx.close();
+    return result;
+  };
+  const rel = (a: number, b: number): number => Math.abs(a - b) / Math.max(1e-6, Math.abs(b));
+  let failures = 0;
+  for (const cfg of cfgs) {
+    try {
+      const nat = await measure(cfg, true);
+      const js = await measure(cfg, false);
+      const tol = cfg.tolerance ?? 0.03;
+      const ok = rel(nat.peak, js.peak) <= tol && rel(nat.rms, js.rms) <= tol && Math.abs(nat.held - js.held) <= 0.05;
+      if (!ok) failures++;
+      const f = (r: { peak: number; rms: number; held: number }): string => `peak=${r.peak.toFixed(3)} rms=${r.rms.toFixed(3)} held=${r.held.toFixed(2)}`;
+      console.log(`[NATIVE-CHECK] ${ok ? 'PASS' : 'FAIL'} ${cfg.label.padEnd(16)} native ${f(nat)} | js ${f(js)}`);
+    } catch (err) {
+      failures++;
+      console.log(`[NATIVE-CHECK] FAIL ${cfg.label} threw ${String(err)}`);
     }
   }
   setNativeShapersEnabled(true);
   setNativeKernelsEnabled(true);
-  console.log('[SHAPER-CHECK] done');
+  console.log(`[NATIVE-CHECK] done failures=${failures}`);
+}
+
+// Plays every (native-mode) effect demo through the real Strudel/superdough pipeline for a few seconds each, logging
+// [SMOKE] lines; superdough's own "[getTrigger] error" log lines flag anything that throws.
+export async function runDemoSmokeTest(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    console.log(`[SMOKE] start ${id}`);
+    try {
+      await toggleEffectDemo(id);
+      await audioSleep(4000);
+      await toggleEffectDemo(id);
+    } catch (err) {
+      console.log(`[SMOKE] FAILED ${id} ${String(err)}`);
+    }
+    await audioSleep(500);
+  }
+  console.log('[SMOKE] done');
 }

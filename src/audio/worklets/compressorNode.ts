@@ -14,6 +14,7 @@
 import { WorkletProcessingNode, type BaseAudioContext } from 'react-native-audio-api';
 import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues } from './types';
+import { attachKernel, areNativeKernelsEnabled, noopWorklet } from './nativeKernels';
 import {
   LiveAudioParam,
   ParamVersion,
@@ -58,7 +59,8 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
     const paramVersion = new ParamVersion(versionSync);
     const paramCache: ParamCache = { v: -1, base: {}, sched: {} };
 
-    super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
+    const useKernel = areNativeKernelsEnabled();
+    const workletCallback = (inputData: Float32Array[], outputData: Float32Array[], framesToProcess: number, currentTime: number): void => {
       'worklet';
 
       try {
@@ -77,12 +79,24 @@ export class DynamicsCompressorNode extends WorkletProcessingNode {
           outputData[ch].fill(0);
         }
       }
-    });
+    };
 
-    this.threshold = new LiveAudioParam(sharedParams.threshold, scheduleParams.threshold, paramVersion);
-    this.knee = new LiveAudioParam(sharedParams.knee, scheduleParams.knee, paramVersion);
-    this.ratio = new LiveAudioParam(sharedParams.ratio, scheduleParams.ratio, paramVersion);
-    this.attack = new LiveAudioParam(sharedParams.attack, scheduleParams.attack, paramVersion);
-    this.release = new LiveAudioParam(sharedParams.release, scheduleParams.release, paramVersion);
+    super(context, 'AudioRuntime', useKernel ? noopWorklet : workletCallback);
+
+    if (useKernel) {
+      // C++ kernel mode: no JS runs on the audio thread (see nativeKernels.ts).
+      const { parameters } = attachKernel(this as unknown as Parameters<typeof attachKernel>[0], 'compressor', options as Record<string, number> | undefined);
+      this.threshold = parameters.get('threshold') as unknown as LiveAudioParam;
+      this.knee = parameters.get('knee') as unknown as LiveAudioParam;
+      this.ratio = parameters.get('ratio') as unknown as LiveAudioParam;
+      this.attack = parameters.get('attack') as unknown as LiveAudioParam;
+      this.release = parameters.get('release') as unknown as LiveAudioParam;
+    } else {
+      this.threshold = new LiveAudioParam(sharedParams.threshold, scheduleParams.threshold, paramVersion);
+      this.knee = new LiveAudioParam(sharedParams.knee, scheduleParams.knee, paramVersion);
+      this.ratio = new LiveAudioParam(sharedParams.ratio, scheduleParams.ratio, paramVersion);
+      this.attack = new LiveAudioParam(sharedParams.attack, scheduleParams.attack, paramVersion);
+      this.release = new LiveAudioParam(sharedParams.release, scheduleParams.release, paramVersion);
+    }
   }
 }
