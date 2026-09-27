@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AudioContext } from 'react-native-audio-api';
+import { runEffectBenchmark } from './src/audio/benchmark';
 import { startBackgroundPlayback, stopBackgroundPlayback } from './src/audio/backgroundPlayback';
 import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
@@ -630,6 +631,15 @@ export default function App() {
   // playing/busy at a time.
   const [activeEffectDemoId, setActiveEffectDemoId] = useState<string | null>(null);
   const [busyEffectDemoId, setBusyEffectDemoId] = useState<string | null>(null);
+  const [benchLines, setBenchLines] = useState<string[]>([]);
+  const [benchRunning, setBenchRunning] = useState(false);
+  const onBenchmarkPress = () => {
+    setBenchLines([]);
+    setBenchRunning(true);
+    runEffectBenchmark((line) => setBenchLines((prev) => [...prev, line]))
+      .catch((err) => console.log('[BENCH] failed', err))
+      .finally(() => setBenchRunning(false));
+  };
 
   const onStrudelPress = () => {
     if (strudelBusy) return;
@@ -804,6 +814,22 @@ export default function App() {
                   ? 'starting…'
                   : 'evaluate(\'note("c3 eb3 g3 c4").s("sawtooth").cutoff(800)\') — turns a raw pattern-code STRING into a running pattern via @strudel/core\'s real Function()-constructor-based eval, not a direct JS API call like every other demo here. Verifies Hermes actually supports this. Tap again to stop.'}
               </Text>
+            </Pressable>
+            <Pressable style={styles.card} disabled={benchRunning} onPress={onBenchmarkPress}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>Effect Benchmark</Text>
+                <Text style={[styles.badge, styles.badgeShim]}>bench</Text>
+              </View>
+              <Text style={styles.cardDescription}>
+                {benchRunning
+                  ? 'running… (about 30 seconds, keep the app idle)'
+                  : 'Times every worklet processor in Hermes (us per 128-sample block vs the 2.67ms budget) plus noise/reverb-IR generation. Results also go to the log as [BENCH] lines.'}
+              </Text>
+              {benchLines.map((line, i) => (
+                <Text key={i} style={styles.cardDescription}>
+                  {line}
+                </Text>
+              ))}
             </Pressable>
             {effectDemos.map((demo) => {
               const isPlaying = activeEffectDemoId === demo.id;
