@@ -344,43 +344,6 @@ export async function runNativeKernelBenchmark(onLine: (line: string) => void): 
   emit('done');
 }
 
-// Plays each effect demo alone for a few seconds so the per-callback cost instrumentation in webAudioShim
-// ([CALLBACK-COST] log lines) captures real live numbers. Fully automatic.
-export async function runLiveDemoSequence(): Promise<void> {
-  const ids = [
-    'effect-coarse',
-    'effect-crush',
-    'effect-shape',
-    'effect-distort',
-    'effect-transient',
-    'effect-djf',
-    'effect-compressor',
-    'effect-tremolo',
-    'effect-delay',
-  ];
-  for (const id of ids) {
-    console.log(`[AUTO-BENCH] live demo ${id}`);
-    try {
-      await toggleEffectDemo(id);
-      await audioSleep(8000);
-      await toggleEffectDemo(id);
-    } catch (err) {
-      console.log(`[AUTO-BENCH] live demo ${id} failed`, err);
-    }
-    await audioSleep(1000);
-  }
-  console.log('[AUTO-BENCH] live sequence done');
-}
-
-export async function runAutoBenchmark(): Promise<void> {
-  console.log('[AUTO-BENCH] start');
-  await runEffectBenchmark(() => {});
-  await runAudioRuntimeBenchmark(() => {});
-  await runNativeKernelBenchmark(() => {});
-  await runLiveDemoSequence();
-  console.log('[AUTO-BENCH] ALL DONE');
-}
-
 // Native-vs-JS check through the real audio graph: every natively implemented effect is run once with the native version
 // and once with the JS worklet, on the same 0.3-amplitude 220Hz sine (effects) or on its own (sources), and the analyser
 // statistics (peak / rms / fraction of held samples) are compared. The bit-exact math check lives in

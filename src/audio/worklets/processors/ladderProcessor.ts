@@ -1,6 +1,7 @@
-// Real-time port of superdough's LadderProcessor (worklets.mjs) — see
-// ../../dsp/ladder.ts for the one-shot-renderer version this supersedes, and
-// for attribution (AGPL, via @strudel/superdough). Registered in
+// Real-time port of superdough's LadderProcessor (worklets.mjs), a
+// Moog-style ladder filter. Superdough source: https://codeberg.org/uzu/strudel
+// (AGPL-3.0-or-later), packages/superdough/worklets.mjs, class
+// LadderProcessor. Registered in
 // webAudioShim.ts under the same processor name superdough uses:
 // 'ladder-processor'.
 //

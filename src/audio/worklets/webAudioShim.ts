@@ -14,7 +14,7 @@
 // below, which does exactly that — not yet called anywhere, since actual
 // Strudel/superdough integration is still out of scope for this pass, see
 // CLAUDE.md Status). This class is usable directly by app code in the
-// meantime, the same way liveCrush.ts was used in the spike.
+// meantime, the same way the original liveCrush.ts spike was (removed; see git history).
 //
 // SOURCE vs EFFECT: real Web Audio's AudioWorkletNode unifies source-style
 // processors (no input, e.g. lfo, envelope, oscillators) and effect-style

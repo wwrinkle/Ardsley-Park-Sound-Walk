@@ -1,6 +1,8 @@
-// Real-time port of superdough's CrushProcessor (worklets.mjs) — see
-// ../../dsp/crush.ts for the one-shot-renderer version this supersedes, and
-// for attribution (dktr0's WebDirt, GPLv3). Registered in webAudioShim.ts
+// Real-time port of superdough's CrushProcessor (worklets.mjs).
+// superdough itself credits this processor's bitcrush math to dktr0's
+// WebDirt (GPLv3): https://github.com/dktr0/WebDirt/blob/5ce3d698362c54d6e1b68acc47eb2955ac62c793/dist/AudioWorklets.js
+// Superdough source: https://codeberg.org/uzu/strudel (AGPL-3.0-or-later),
+// packages/superdough/worklets.mjs, class CrushProcessor. Registered in webAudioShim.ts
 // under the same processor name superdough uses: 'crush-processor'
 // (superdough.mjs: `getWorklet(ac, 'crush-processor', { crush: fx.crush })`).
 //
