@@ -52,6 +52,7 @@ import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPla
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
 import { OPTIMIZATIONS, isOptimizationEnabled } from './optimizations';
+import { installCrackleCache } from './crackleCache';
 import { repl, note, s as sound, evaluate } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { webaudioOutput } from '@strudel/webaudio';
@@ -96,6 +97,7 @@ async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; co
   setAudioContext(ctx);
   miniAllStrings();
   registerSynthSounds();
+  installCrackleCache();
 
   await initAudio({ disableWorklets: false });
 
@@ -539,6 +541,13 @@ export const effectDemos: EffectDemo[] = [
     description:
       'note("c3 ~ g3 ~").s("sawtooth").room(0.7).roomsize(4) — a 4 s reverb. Compare with the "Algorithmic reverb (FDN)" switch on and off (it applies from the next start): convolution is capped at 0.6 s, the FDN plays the full 4 s at the same CPU cost as a short one.',
     buildPattern: () => note('c3 ~ g3 ~').s('sawtooth').room(0.7).roomsize(4),
+  },
+  {
+    id: 'noise-crackle',
+    label: 'Crackle noise',
+    description:
+      's("crackle*8").density("<0.05 0.2>") — superdough regenerates a 2 s random buffer on every crackle note (~3 ms of JS each). Compare with the "Crackle buffer pool" switch on and off; it should sound the same.',
+    buildPattern: () => sound('crackle*8').density('<0.05 0.2>'),
   },
   {
     id: 'effect-ladder',

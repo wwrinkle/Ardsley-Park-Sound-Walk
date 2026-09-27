@@ -3,7 +3,7 @@
 // of use (or subscribes, when a running thing has to be swapped live, like the scheduler clock).
 
 // One id per saving; each saving's commit adds its id here and its entry below.
-export type OptimizationId = 'nativeClock' | 'reverbIrCache' | 'fdnReverb';
+export type OptimizationId = 'nativeClock' | 'reverbIrCache' | 'fdnReverb' | 'crackleCache';
 
 export interface OptimizationInfo {
   id: OptimizationId;
@@ -33,6 +33,13 @@ export const OPTIMIZATIONS: OptimizationInfo[] = [
     description:
       '.room() uses a C++ feedback-delay-network reverb instead of convolution. Cost no longer grows with reverb length, so .roomsize is used uncapped (convolution is capped at 0.6 s). Level matched to a browser; the sound is smoother/less grainy than a noise IR, so judge by ear. Takes effect on the next pattern start.',
     defaultOn: false,
+  },
+  {
+    id: 'crackleCache',
+    label: 'Crackle buffer pool',
+    description:
+      's("crackle") plays one of a few pre-generated crackle buffers per density, from a random offset, instead of generating a new 2 s random buffer for every note (about 3 ms of JS-thread work and a 384 KB allocation each). Should sound the same. Off = superdough regenerates per note.',
+    defaultOn: true,
   },
 ];
 
