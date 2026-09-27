@@ -1,4 +1,4 @@
-import { LiveAudioParam, computeAutomatedValue } from '../liveAudioParam';
+import { LiveAudioParam, ParamVersion, computeAutomatedValue } from '../liveAudioParam';
 import type { Synchronizable } from 'react-native-worklets';
 
 // A plain {value} object satisfies everything LiveAudioParam/
@@ -73,7 +73,7 @@ describe('LiveAudioParam', () => {
   test('.value reads/writes the base Synchronizable directly and clears any pending schedule', () => {
     const base = mockShared(1);
     const schedule = mockShared('[]');
-    const param = new LiveAudioParam(base, schedule);
+    const param = new LiveAudioParam(base, schedule, new ParamVersion(mockShared(0)));
 
     param.setValueAtTime(5, 1);
     expect(schedule.getBlocking()).not.toBe('[]');
@@ -86,7 +86,7 @@ describe('LiveAudioParam', () => {
   test('setValueAtTime/linearRampToValueAtTime/exponentialRampToValueAtTime chain and are readable via computeAutomatedValue', () => {
     const base = mockShared(0);
     const schedule = mockShared('[]');
-    const param = new LiveAudioParam(base, schedule);
+    const param = new LiveAudioParam(base, schedule, new ParamVersion(mockShared(0)));
 
     param.setValueAtTime(0, 0).linearRampToValueAtTime(10, 1).exponentialRampToValueAtTime(1, 2);
 
@@ -97,7 +97,7 @@ describe('LiveAudioParam', () => {
   test('cancelScheduledValues drops future events but keeps past ones', () => {
     const base = mockShared(0);
     const schedule = mockShared('[]');
-    const param = new LiveAudioParam(base, schedule);
+    const param = new LiveAudioParam(base, schedule, new ParamVersion(mockShared(0)));
 
     param.setValueAtTime(1, 0);
     param.linearRampToValueAtTime(2, 1);
@@ -112,7 +112,7 @@ describe('LiveAudioParam', () => {
   test('events pushed out of chronological order are still resolved correctly (sorted internally)', () => {
     const base = mockShared(0);
     const schedule = mockShared('[]');
-    const param = new LiveAudioParam(base, schedule);
+    const param = new LiveAudioParam(base, schedule, new ParamVersion(mockShared(0)));
 
     param.linearRampToValueAtTime(10, 1);
     param.setValueAtTime(0, 0);

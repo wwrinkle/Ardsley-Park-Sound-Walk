@@ -21,6 +21,9 @@ import { pulseOscillatorProcessor } from './worklets/processors/pulseOscillatorP
 import { shapeProcessor } from './worklets/processors/shapeProcessor';
 import { supersawOscillatorProcessor } from './worklets/processors/supersawOscillatorProcessor';
 import { transientProcessor } from './worklets/processors/transientProcessor';
+import { AudioContext } from 'react-native-audio-api';
+import { createSynchronizable } from 'react-native-worklets';
+import { audioSleep, toggleEffectDemo } from './strudelSetup';
 import type { WorkletProcessorModule } from './worklets/types';
 
 const SAMPLE_RATE = 48000;
@@ -173,4 +176,106 @@ export async function runEffectBenchmark(onLine: (line: string) => void): Promis
     emit(`${name.padEnd(48)} ${ms.toFixed(1)} ms`);
   }
   emit('done');
+}
+
+// Same processors, but the timing loop runs INSIDE an audio-runtime worklet callback (back-to-back calls in one
+// callback, warm caches). Compare with runEffectBenchmark (JS thread) and the live [CALLBACK-COST] numbers to
+// tell "audio-runtime Hermes is slow" apart from "real-time cadence (cold caches, low CPU clock) is slow".
+export async function runAudioRuntimeBenchmark(onLine: (line: string) => void): Promise<void> {
+  const emit = (line: string): void => {
+    console.log(`[BENCH-AUDIO] ${line}`);
+    onLine(line);
+  };
+  const names = ['coarse', 'crush', 'shape', 'distort (soft)', 'distort (chebyshev)', 'transient', 'djf (lowpass)', 'ladder filter'];
+  const picked = cases.filter((c) => names.includes(c.name));
+  emit('runs the loop inside the audio-thread worklet runtime (each case blocks audio ~0.5s)');
+  for (const c of picked) {
+    const ctx = new AudioContext();
+    const params: Record<string, number> = {};
+    for (const d of c.module.parameterDescriptors) params[d.name] = d.defaultValue;
+    Object.assign(params, c.params);
+    const state = c.module.createState(SAMPLE_RATE, c.options);
+    const process = c.module.process;
+    const result = createSynchronizable(-1);
+    const coldFirst = createSynchronizable(-1);
+    const localResult = createSynchronizable(-1);
+    const done = createSynchronizable(0);
+    const node = ctx.createWorkletProcessingNode((inputData, outputData, frames, currentTime) => {
+      'worklet';
+      if (done.getBlocking() === 1) return;
+      done.setBlocking(1);
+      try {
+        const a = performance.now();
+        process(state, inputData, outputData, params, frames, 48000, 1);
+        const b = performance.now();
+        coldFirst.setBlocking((b - a) * 1000);
+        const start = performance.now();
+        const N = 1000;
+        for (let i = 0; i < N; i++) process(state, inputData, outputData, params, frames, 48000, 1 + i * 0.00267);
+        result.setBlocking(((performance.now() - start) * 1000) / N);
+
+        // Variant: same work on ordinary worklet-local typed arrays (copy in, process, copy out).
+        const localIn = [new Float32Array(frames), new Float32Array(frames)];
+        const localOut = [new Float32Array(frames), new Float32Array(frames)];
+        const start2 = performance.now();
+        for (let i = 0; i < N; i++) {
+          localIn[0].set(inputData[0]);
+          localIn[1].set(inputData[inputData.length > 1 ? 1 : 0]);
+          process(state, localIn, localOut, params, frames, 48000, 1 + i * 0.00267);
+          outputData[0].set(localOut[0]);
+          if (outputData.length > 1) outputData[1].set(localOut[1]);
+        }
+        localResult.setBlocking(((performance.now() - start2) * 1000) / N);
+      } catch {
+        result.setBlocking(-2);
+      }
+    }, 'AudioRuntime');
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 220;
+    osc.connect(node);
+    node.connect(ctx.destination);
+    osc.start();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    emit(`${c.name.padEnd(24)} warm loop ${result.getBlocking().toFixed(0)} us/block   with local buffers ${localResult.getBlocking().toFixed(0)} us/block   first call ${coldFirst.getBlocking().toFixed(0)} us`);
+    osc.stop();
+    await ctx.close();
+  }
+  emit('done');
+}
+
+// Plays each effect demo alone for a few seconds so the per-callback cost instrumentation in webAudioShim
+// ([CALLBACK-COST] log lines) captures real live numbers. Fully automatic.
+export async function runLiveDemoSequence(): Promise<void> {
+  const ids = [
+    'effect-coarse',
+    'effect-crush',
+    'effect-shape',
+    'effect-distort',
+    'effect-transient',
+    'effect-djf',
+    'effect-compressor',
+    'effect-tremolo',
+    'effect-delay',
+  ];
+  for (const id of ids) {
+    console.log(`[AUTO-BENCH] live demo ${id}`);
+    try {
+      await toggleEffectDemo(id);
+      await audioSleep(8000);
+      await toggleEffectDemo(id);
+    } catch (err) {
+      console.log(`[AUTO-BENCH] live demo ${id} failed`, err);
+    }
+    await audioSleep(1000);
+  }
+  console.log('[AUTO-BENCH] live sequence done');
+}
+
+export async function runAutoBenchmark(): Promise<void> {
+  console.log('[AUTO-BENCH] start');
+  await runEffectBenchmark(() => {});
+  await runAudioRuntimeBenchmark(() => {});
+  await runLiveDemoSequence();
+  console.log('[AUTO-BENCH] ALL DONE');
 }

@@ -36,7 +36,13 @@
 import { WorkletProcessingNode, BaseAudioContext } from 'react-native-audio-api';
 import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues } from './types';
-import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
+import {
+  LiveAudioParam,
+  ParamVersion,
+  readCachedParams as readCachedParamsImport,
+  computeAutomatedValue as computeAutomatedValueImport,
+  type ParamCache,
+} from './liveAudioParam';
 import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
 
 export class FeedbackDelayNode extends WorkletProcessingNode {
@@ -64,16 +70,24 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
     const process = feedbackDelayProcessor.process;
     const sampleRate = context.sampleRate;
     const computeAutomatedValue = computeAutomatedValueImport;
+    const readCachedParams = readCachedParamsImport;
+    const versionSync = createSynchronizable(0);
+    const paramVersion = new ParamVersion(versionSync);
+    const paramCache: ParamCache = { v: -1, base: {}, sched: {} };
 
     super(context, 'AudioRuntime', (inputData, outputData, framesToProcess, currentTime) => {
       'worklet';
 
       try {
-        const params: ParamValues = {};
-        for (let i = 0; i < paramNames.length; i++) {
-          const name = paramNames[i];
-          params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
-        }
+        const params: ParamValues = readCachedParams(
+          versionSync,
+          paramCache,
+          paramNames,
+          sharedParams,
+          scheduleParams,
+          currentTime,
+          computeAutomatedValue
+        );
         process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
       } catch {
         for (let ch = 0; ch < outputData.length; ch++) {
@@ -82,9 +96,9 @@ export class FeedbackDelayNode extends WorkletProcessingNode {
       }
     });
 
-    this.delayTime = new LiveAudioParam(sharedParams.delayTime, scheduleParams.delayTime);
-    this.feedback = new LiveAudioParam(sharedParams.feedback, scheduleParams.feedback);
-    this.wet = new LiveAudioParam(sharedParams.wet, scheduleParams.wet);
+    this.delayTime = new LiveAudioParam(sharedParams.delayTime, scheduleParams.delayTime, paramVersion);
+    this.feedback = new LiveAudioParam(sharedParams.feedback, scheduleParams.feedback, paramVersion);
+    this.wet = new LiveAudioParam(sharedParams.wet, scheduleParams.wet, paramVersion);
 
     // No tail-time on this engine (see CLAUDE.md): once every upstream
     // source is gone, this node stops being processed and the echo tail

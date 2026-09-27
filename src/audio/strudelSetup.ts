@@ -97,6 +97,7 @@ async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; co
   await initAudio({ disableWorklets: false });
 
   const audioClock = createAudioClock(ctx);
+  sharedAudioClock = audioClock;
 
   const { scheduler: s } = repl({
     defaultOutput: webaudioOutput,
@@ -121,6 +122,26 @@ async function ensureSchedulerReady(): Promise<{ scheduler: StrudelScheduler; co
   };
 
   return { scheduler: s, context: ctx };
+}
+
+let sharedAudioClock: ReturnType<typeof createAudioClock> | null = null;
+
+// Wait using the audio-driven clock (keeps running with the screen off, unlike RN's setTimeout on Android).
+export function audioSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const clock = sharedAudioClock;
+    if (!clock) {
+      setTimeout(resolve, ms);
+      return;
+    }
+    const start = Date.now();
+    const id = clock.setInterval(() => {
+      if (Date.now() - start >= ms) {
+        clock.clearInterval(id);
+        resolve();
+      }
+    }, 50);
+  });
 }
 
 export async function toggleStrudelProofOfLife(): Promise<boolean> {

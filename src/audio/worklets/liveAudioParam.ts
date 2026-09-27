@@ -106,6 +106,57 @@ export function computeAutomatedValue(scheduleJson: string, baseValue: number, c
   return fromValue;
 }
 
+// Audio-thread reads of a Synchronizable cost ~10-20us each on Android, so the
+// worklet reads ONE per-node version counter per block and only re-reads the
+// per-param values/schedules when it changed (see readCachedParams).
+export class ParamVersion {
+  private n = 0;
+
+  constructor(readonly sync: Synchronizable<number>) {}
+
+  bump(): void {
+    this.n += 1;
+    this.sync.setBlocking(this.n);
+  }
+}
+
+export interface ParamCache {
+  v: number;
+  base: Record<string, number>;
+  sched: Record<string, string>;
+}
+
+// Runs on the audio thread: cached-parameter read. `compute` is
+// computeAutomatedValue, passed in (not referenced) so this stays a
+// self-contained worklet function.
+export function readCachedParams(
+  versionSync: Synchronizable<number>,
+  cache: ParamCache,
+  paramNames: string[],
+  sharedParams: Record<string, Synchronizable<number>>,
+  scheduleParams: Record<string, Synchronizable<string>>,
+  currentTime: number,
+  compute: (scheduleJson: string, baseValue: number, currentTime: number) => number
+): Record<string, number> {
+  'worklet';
+
+  const v = versionSync.getBlocking();
+  if (v !== cache.v) {
+    for (let i = 0; i < paramNames.length; i++) {
+      const name = paramNames[i];
+      cache.base[name] = sharedParams[name].getBlocking();
+      cache.sched[name] = scheduleParams[name].getBlocking();
+    }
+    cache.v = v;
+  }
+  const params: Record<string, number> = {};
+  for (let i = 0; i < paramNames.length; i++) {
+    const name = paramNames[i];
+    params[name] = compute(cache.sched[name], cache.base[name], currentTime);
+  }
+  return params;
+}
+
 export class LiveAudioParam {
   // DEVICE-VERIFIED BUG FIX (2026-09-24): the schedule used to be
   // read-modify-written straight through `schedule.value` on every call
@@ -133,7 +184,8 @@ export class LiveAudioParam {
   // (see webAudioShim.ts/compressorNode.ts/feedbackDelay.ts) and pass it in.
   constructor(
     private readonly base: Synchronizable<number>,
-    readonly schedule: Synchronizable<string>
+    readonly schedule: Synchronizable<string>,
+    private readonly version: ParamVersion
   ) {}
 
   get value(): number {
@@ -146,6 +198,7 @@ export class LiveAudioParam {
     // clears any pending automation rather than letting it resume later.
     this.events.length = 0;
     this.schedule.setBlocking(EMPTY_SCHEDULE);
+    this.version.bump();
   }
 
   setValueAtTime(value: number, startTime: number): this {
@@ -179,5 +232,6 @@ export class LiveAudioParam {
 
   private publish(): void {
     this.schedule.setBlocking(this.events.length === 0 ? EMPTY_SCHEDULE : JSON.stringify(this.events));
+    this.version.bump();
   }
 }

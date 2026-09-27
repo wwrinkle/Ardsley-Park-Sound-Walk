@@ -45,7 +45,13 @@ import {
 } from 'react-native-audio-api';
 import { createSynchronizable, type Synchronizable } from 'react-native-worklets';
 import type { ParamValues, WorkletProcessorModule } from './types';
-import { LiveAudioParam, computeAutomatedValue as computeAutomatedValueImport } from './liveAudioParam';
+import {
+  LiveAudioParam,
+  ParamVersion,
+  readCachedParams as readCachedParamsImport,
+  computeAutomatedValue as computeAutomatedValueImport,
+  type ParamCache,
+} from './liveAudioParam';
 import { crushProcessor } from './processors/crushProcessor';
 import { ladderProcessor } from './processors/ladderProcessor';
 import { coarseProcessor } from './processors/coarseProcessor';
@@ -111,6 +117,7 @@ class WorkletPort {
 const constructedNodes = new WeakSet<object>();
 
 
+
 // Declaration merging: the constructor below returns a real AudioNode
 // subclass instance, not `this` (see the file header comment on why), so
 // TypeScript's normal inference from the class body alone wouldn't know
@@ -157,6 +164,14 @@ export class AudioWorkletNode {
     // this specific indirection is required for a worklet-tagged callback
     // to safely call it.
     const computeAutomatedValue = computeAutomatedValueImport;
+    const readCachedParams = readCachedParamsImport;
+    const versionSync = createSynchronizable(0);
+    const paramVersion = new ParamVersion(versionSync);
+    const paramCache: ParamCache = { v: -1, base: {}, sched: {} };
+    // Ordinary worklet-local buffers: reading/writing the library's own per-block typed arrays from JS is
+    // 1.5-3x slower than plain local Float32Arrays (measured on-device), so copy in/out around process().
+    const localIn = [new Float32Array(128), new Float32Array(128)];
+    const localOut = [new Float32Array(128), new Float32Array(128)];
 
     let node: AudioNode;
 
@@ -172,11 +187,15 @@ export class AudioWorkletNode {
         // directive — see liveAudioParam.ts). Silence the block and keep
         // going rather than risk the app over any single bad line here.
         try {
-          const params: ParamValues = {};
-          for (let i = 0; i < paramNames.length; i++) {
-            const name = paramNames[i];
-            params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
-          }
+          const params: ParamValues = readCachedParams(
+            versionSync,
+            paramCache,
+            paramNames,
+            sharedParams,
+            scheduleParams,
+            currentTime,
+            computeAutomatedValue
+          );
 
           if (onMessage) {
             const generation = portGeneration.getBlocking();
@@ -185,7 +204,13 @@ export class AudioWorkletNode {
               portGeneration.setBlocking(0);
             }
           }
-          process(state, [], audioData, params, framesToProcess, sampleRate, currentTime);
+          if (audioData.length === 2 && framesToProcess === 128) {
+            process(state, [], localOut, params, framesToProcess, sampleRate, currentTime);
+            audioData[0].set(localOut[0]);
+            audioData[1].set(localOut[1]);
+          } else {
+            process(state, [], audioData, params, framesToProcess, sampleRate, currentTime);
+          }
         } catch {
           for (let ch = 0; ch < audioData.length; ch++) {
             audioData[ch].fill(0);
@@ -199,11 +224,15 @@ export class AudioWorkletNode {
         'worklet';
 
         try {
-          const params: ParamValues = {};
-          for (let i = 0; i < paramNames.length; i++) {
-            const name = paramNames[i];
-            params[name] = computeAutomatedValue(scheduleParams[name].getBlocking(), sharedParams[name].getBlocking(), currentTime);
-          }
+          const params: ParamValues = readCachedParams(
+            versionSync,
+            paramCache,
+            paramNames,
+            sharedParams,
+            scheduleParams,
+            currentTime,
+            computeAutomatedValue
+          );
 
           if (onMessage) {
             const generation = portGeneration.getBlocking();
@@ -212,7 +241,15 @@ export class AudioWorkletNode {
               portGeneration.setBlocking(0);
             }
           }
-          process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
+          if (inputData.length === 2 && outputData.length === 2 && framesToProcess === 128) {
+            localIn[0].set(inputData[0]);
+            localIn[1].set(inputData[1]);
+            process(state, localIn, localOut, params, framesToProcess, sampleRate, currentTime);
+            outputData[0].set(localOut[0]);
+            outputData[1].set(localOut[1]);
+          } else {
+            process(state, inputData, outputData, params, framesToProcess, sampleRate, currentTime);
+          }
         } catch {
           for (let ch = 0; ch < outputData.length; ch++) {
             outputData[ch].fill(0);
@@ -223,7 +260,7 @@ export class AudioWorkletNode {
 
     const parameters = new Map<string, LiveAudioParam>();
     for (const name of paramNames) {
-      parameters.set(name, new LiveAudioParam(sharedParams[name], scheduleParams[name]));
+      parameters.set(name, new LiveAudioParam(sharedParams[name], scheduleParams[name], paramVersion));
     }
 
     const port = new WorkletPort(portOutbox, portGeneration);
