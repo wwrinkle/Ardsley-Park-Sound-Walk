@@ -26,6 +26,7 @@ interface Case {
   values?: Record<string, number>;
   options?: Record<string, unknown>;
   presetSupersawPhases?: number;
+  blocks?: number;
 }
 
 const ACTIVE = { begin: 0, end: 1e9 };
@@ -53,6 +54,9 @@ const cases: Case[] = [
   { name: 'pulse_a', entryName: 'pulse-oscillator', values: { ...ACTIVE, frequency: 220, pulsewidth: 0.5 } },
   { name: 'pulse_b', entryName: 'pulse-oscillator', values: { ...ACTIVE, frequency: 440, detune: 50, pulsewidth: -0.3 } },
   { name: 'supersaw_5', entryName: 'supersaw-oscillator', values: { ...ACTIVE, frequency: 220, voices: 5 }, presetSupersawPhases: 5 },
+  { name: 'fdn_default', entryName: 'fdn-reverb', blocks: 400 },
+  { name: 'fdn_short_dark', entryName: 'fdn-reverb', values: { decayTime: 0.4, lpFreqStart: 5000, lpFreqEnd: 400 }, blocks: 400 },
+  { name: 'fdn_no_lowpass', entryName: 'fdn-reverb', values: { decayTime: 4, lpFreqStart: 0 }, blocks: 400 },
   { name: 'supersaw_9', entryName: 'supersaw-oscillator', values: { ...ACTIVE, frequency: 330, voices: 9, panspread: 0.8, freqspread: 0.4, detune: 30 }, presetSupersawPhases: 9 },
 ];
 
@@ -84,10 +88,11 @@ test('write kernel parity references', () => {
     const kernelParams = buildKernelParams(entry, c.values, c.options);
     const isSource = entry.kind === 'source';
     const lines: string[] = [];
-    lines.push(`${c.name} ${entry.id} ${isSource ? 1 : 0} 2 ${FRAMES} ${BLOCKS} ${T0} ${FRAMES / SR} ${kernelParams.length}`);
+    const blocks = c.blocks ?? BLOCKS;
+    lines.push(`${c.name} ${entry.id} ${isSource ? 1 : 0} 2 ${FRAMES} ${blocks} ${T0} ${FRAMES / SR} ${kernelParams.length}`);
     lines.push(kernelParams.map((x) => Number(x).toPrecision(17)).join(' '));
 
-    for (let b = 0; b < BLOCKS; b++) {
+    for (let b = 0; b < blocks; b++) {
       const t = T0 + (b * FRAMES) / SR;
       const inL = new Float32Array(FRAMES);
       const inR = new Float32Array(FRAMES);

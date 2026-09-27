@@ -534,6 +534,13 @@ export const effectDemos: EffectDemo[] = [
     buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').room(0.6),
   },
   {
+    id: 'effect-room-long',
+    label: 'Long reverb (.roomsize(4))',
+    description:
+      'note("c3 ~ g3 ~").s("sawtooth").room(0.7).roomsize(4) — a 4 s reverb. Compare with the "Algorithmic reverb (FDN)" switch on and off (it applies from the next start): convolution is capped at 0.6 s, the FDN plays the full 4 s at the same CPU cost as a short one.',
+    buildPattern: () => note('c3 ~ g3 ~').s('sawtooth').room(0.7).roomsize(4),
+  },
+  {
     id: 'effect-ladder',
     label: 'Ladder filter',
     description: '.lpf(800).ftype("ladder") — the Moog-style ladder filter processor.',

@@ -536,10 +536,10 @@ index 36f5e93..0769209 100644
    }
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp
 new file mode 100644
-index 0000000..c8371aa
+index 0000000..a7d1683
 --- /dev/null
 +++ b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp
-@@ -0,0 +1,623 @@
+@@ -0,0 +1,772 @@
 +#include <audioapi/dsp/SoundWalkKernels.h>
 +
 +#include <algorithm>
@@ -1114,6 +1114,152 @@ index 0000000..c8371aa
 +  }
 +}
 +
++// ---------------------------------------------------------------------------------------------------------------------
++// fdnReverb: params [decayTime, fadeInTime, lpFreqStart, lpFreqEnd]. Mirrors src/audio/worklets/processors/
++// fdnReverbProcessor.ts (the spec; see its header for the design). State: bufs[0..7] delay lines, bufs[8..15] allpasses
++// (first 4 left, last 4 right); x[0..7] damping, x[8..15] line gains, x[16..17] input lowpass, x[18..20] the params the
++// coefficients were computed for, x[21] aIn, x[22] aDamp, x[23] outGain.
++constexpr int kFdnLineLengths48k[8] = {1601, 1867, 2053, 2251, 2399, 2617, 2797, 3011};
++constexpr int kFdnAllpassLengths48k[8] = {142, 107, 379, 277, 151, 113, 389, 263};
++constexpr double kInvSqrt8 = 0.35355339059327373;
++
++inline double fdnFlush(double v) {
++  return (v > -1e-15 && v < 1e-15) ? 0.0 : v;
++}
++
++inline double onePolePower(double a, double w) {
++  return (a * a) / (1 - 2 * (1 - a) * std::cos(w) + (1 - a) * (1 - a));
++}
++
++void fdnReverb(
++    const float *const *in,
++    float *const *out,
++    int channels,
++    int frames,
++    const double *p,
++    KernelState &s,
++    double sr) {
++  if (!s.init) {
++    const double scale = sr / 48000.0;
++    for (int i = 0; i < 8; ++i) {
++      s.bufs[i].assign(static_cast<size_t>(std::max(1.0, std::round(kFdnLineLengths48k[i] * scale))), 0.0f);
++      s.bufs[8 + i].assign(static_cast<size_t>(std::max(1.0, std::round(kFdnAllpassLengths48k[i] * scale))), 0.0f);
++      s.bufIdx[i] = 0;
++      s.bufIdx[8 + i] = 0;
++    }
++    for (double &v : s.x) v = 0.0;
++    s.x[18] = s.x[19] = s.x[20] = std::numeric_limits<double>::quiet_NaN();
++    s.x[21] = 1.0;
++    s.x[22] = 1.0;
++    s.init = true;
++  }
++  double *damp = s.x;
++  double *lineGain = s.x + 8;
++  double *inLp = s.x + 16;
++  double *config = s.x + 18;
++
++  const double decayTime = jsMax(0.05, p[0]);
++  const double lpStart = p[2];
++  const double lpEnd = p[3];
++  if (decayTime != config[0] || lpStart != config[1] || lpEnd != config[2]) {
++    config[0] = decayTime;
++    config[1] = lpStart;
++    config[2] = lpEnd;
++    const double nyquistish = 0.45 * sr;
++    double meanLen = 0;
++    for (int i = 0; i < 8; ++i) meanLen += static_cast<double>(s.bufs[i].size());
++    meanLen /= 8;
++    for (int i = 0; i < 8; ++i) {
++      lineGain[i] = std::pow(10.0, (-3.0 * static_cast<double>(s.bufs[i].size())) / (decayTime * sr));
++    }
++    if (lpStart > 0) {
++      s.x[21] = 1 - std::exp((-2 * kPi * jsMin(lpStart, nyquistish)) / sr);
++      const double passes = jsMax(1.0, (decayTime * sr) / meanLen);
++      double fcLoop = lpEnd > 0 ? lpEnd / std::sqrt(std::pow(2.0, 1 / passes) - 1) : nyquistish;
++      fcLoop = jsMin(jsMax(fcLoop, jsMax(lpEnd, 20.0)), nyquistish);
++      s.x[22] = 1 - std::exp((-2 * kPi * fcLoop) / sr);
++    } else {
++      s.x[21] = 1.0;
++      s.x[22] = 1.0;
++    }
++    const double meanGain = std::pow(10.0, (-3 * meanLen) / (decayTime * sr));
++    constexpr int bins = 64;
++    double estimate = 0;
++    for (int m = 0; m < bins; ++m) {
++      const double w = (kPi * (m + 0.5)) / bins;
++      const double loop = meanGain * meanGain * onePolePower(s.x[22], w);
++      estimate += onePolePower(s.x[21], w) / (1 - loop);
++    }
++    estimate /= bins;
++    const double calibration = (0.00125 * 44100) / sr;
++    const double target = calibration * calibration * std::round(1.5 * decayTime * sr);
++    s.x[23] = std::sqrt(target / estimate);
++  }
++
++  const float *inL = in[0];
++  const float *inR = channels > 1 ? in[1] : in[0];
++  float *outL = out[0];
++  float *outR = channels > 1 ? out[1] : nullptr;
++  const double aIn = s.x[21];
++  const double aDamp = s.x[22];
++  const double g = 0.6;
++  const double tap = s.x[23] * kInvSqrt8;
++  double w[8];
++  double d[8];
++
++  for (int n = 0; n < frames; ++n) {
++    inLp[0] += aIn * (static_cast<double>(inL[n]) - inLp[0]);
++    inLp[1] += aIn * (static_cast<double>(inR[n]) - inLp[1]);
++    double uL = inLp[0];
++    double uR = inLp[1];
++    for (int k = 0; k < 8; ++k) {
++      std::vector<float> &buf = s.bufs[8 + k];
++      const int idx = s.bufIdx[8 + k];
++      const double delayed = buf[static_cast<size_t>(idx)];
++      const double xin = k < 4 ? uL : uR;
++      const double y = -g * xin + delayed;
++      const double v = xin + g * y;
++      buf[static_cast<size_t>(idx)] = static_cast<float>(fdnFlush(v));
++      s.bufIdx[8 + k] = idx + 1 >= static_cast<int>(buf.size()) ? 0 : idx + 1;
++      if (k < 4) {
++        uL = y;
++      } else {
++        uR = y;
++      }
++    }
++
++    for (int i = 0; i < 8; ++i) {
++      const double di = s.bufs[i][static_cast<size_t>(s.bufIdx[i])];
++      d[i] = di;
++      const double z = damp[i] + aDamp * (di - damp[i]);
++      damp[i] = fdnFlush(z);
++      w[i] = lineGain[i] * damp[i];
++    }
++    for (int h = 1; h < 8; h *= 2) {
++      for (int i = 0; i < 8; i += 2 * h) {
++        for (int j = i; j < i + h; ++j) {
++          const double a = w[j];
++          const double b = w[j + h];
++          w[j] = a + b;
++          w[j + h] = a - b;
++        }
++      }
++    }
++    for (int i = 0; i < 8; ++i) {
++      std::vector<float> &buf = s.bufs[i];
++      const int idx = s.bufIdx[i];
++      const double v = w[i] * kInvSqrt8 + ((i & 1) == 0 ? uL : uR);
++      buf[static_cast<size_t>(idx)] = static_cast<float>(fdnFlush(v));
++      s.bufIdx[i] = idx + 1 >= static_cast<int>(buf.size()) ? 0 : idx + 1;
++    }
++
++    const double l = d[0] + d[1] + d[2] + d[3] - d[4] - d[5] - d[6] - d[7];
++    const double r = d[0] + d[1] - d[2] - d[3] + d[4] + d[5] - d[6] - d[7];
++    outL[n] = static_cast<float>(l * tap);
++    if (outR) outR[n] = static_cast<float>(r * tap);
++  }
++}
++
 +} // namespace
 +
 +void runKernel(
@@ -1157,6 +1303,9 @@ index 0000000..c8371aa
 +    case kSupersaw:
 +      supersaw(out, channels, frames, params, state, sampleRate, currentTime);
 +      break;
++    case kFdnReverb:
++      fdnReverb(in, out, channels, frames, params, state, sampleRate);
++      break;
 +    default:
 +      break;
 +  }
@@ -1165,10 +1314,10 @@ index 0000000..c8371aa
 +} // namespace soundwalk
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h
 new file mode 100644
-index 0000000..a37af59
+index 0000000..2f51f6d
 --- /dev/null
 +++ b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,160 @@
 +#pragma once
 +
 +// Sound_Walk: native (C++) ports of superdough's custom worklet effects. Deliberately free of any react-native-audio-api
@@ -1203,9 +1352,10 @@ index 0000000..a37af59
 +  kEnvelope = 8,
 +  kPulse = 9,
 +  kSupersaw = 10,
++  kFdnReverb = 11,
 +};
 +
-+constexpr int kNumKernelIds = 11; // kNone..kSupersaw
++constexpr int kNumKernelIds = 12; // kNone..kFdnReverb
 +
 +// Sound_Walk: per-kernel-id on-device cost tracking (real audio-thread wall time around each runKernel call, see the
 +// call sites in WorkletProcessingNode.cpp / WorkletSourceNode.cpp). Global rather than per-node: the render thread
@@ -1293,6 +1443,7 @@ index 0000000..a37af59
 +    case kEnvelope: return "envelope";
 +    case kPulse: return "pulse";
 +    case kSupersaw: return "supersaw";
++    case kFdnReverb: return "fdn-reverb";
 +    default: return "none";
 +  }
 +}
@@ -1307,6 +1458,10 @@ index 0000000..a37af59
 +  double phases[kMaxVoices] = {};
 +  bool phaseInit[kMaxVoices] = {};
 +  unsigned int rng = 0x9E3779B9u;
++  // Kernels needing more than the above (fdnReverb: 8 delay lines + 8 allpasses, and scalar state in x[]).
++  std::vector<float> bufs[16];
++  int bufIdx[16] = {};
++  double x[32] = {};
 +};
 +
 +// `in` is null for source kernels. `in`/`out` are per-channel pointers to `frames` samples. `out` must not alias `in`.

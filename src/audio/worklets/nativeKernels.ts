@@ -11,6 +11,7 @@ import { coarseProcessor } from './processors/coarseProcessor';
 import { compressorProcessor } from './processors/compressorProcessor';
 import { djfProcessor } from './processors/djfProcessor';
 import { envelopeProcessor } from './processors/envelopeProcessor';
+import { fdnReverbProcessor } from './processors/fdnReverbProcessor';
 import { feedbackDelayProcessor } from './processors/feedbackDelayProcessor';
 import { ladderProcessor } from './processors/ladderProcessor';
 import { lfoProcessor } from './processors/lfoProcessor';
@@ -30,7 +31,8 @@ export interface KernelEntry {
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' ? v : fallback);
 
 // Keyed by the superdough worklet name, except 'compressor' and 'feedback-delay' which are dedicated node classes
-// (compressorNode.ts / feedbackDelay.ts) rather than getWorklet() names.
+// (compressorNode.ts / feedbackDelay.ts) rather than getWorklet() names, and 'fdn-reverb' (reverbGuard.ts's
+// algorithmic .room(), no superdough counterpart).
 export const KERNELS: Record<string, KernelEntry> = {
   'coarse-processor': { id: 1, kind: 'effect', module: coarseProcessor },
   'transient-processor': {
@@ -61,6 +63,7 @@ export const KERNELS: Record<string, KernelEntry> = {
   'envelope-processor': { id: 8, kind: 'source', module: envelopeProcessor },
   'pulse-oscillator': { id: 9, kind: 'source', module: pulseOscillatorProcessor },
   'supersaw-oscillator': { id: 10, kind: 'source', module: supersawOscillatorProcessor, extraParams: () => [0] },
+  'fdn-reverb': { id: 11, kind: 'effect', module: fdnReverbProcessor },
 };
 
 // Flat float params for the C++ kernel: descriptor defaults, overridden by `values`, then the entry's extra params.
