@@ -51,6 +51,61 @@ index c7fd697..a239e93 100644
    if (shouldUseUiRuntime) {
      workletRuntime = context_->getRuntimeRegistry().uiRuntime;
    } else {
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.cpp
+new file mode 100644
+index 0000000..12d6d80
+--- /dev/null
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.cpp
+@@ -0,0 +1,32 @@
++#include <audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.h>
++#include <audioapi/core/BaseAudioContext.h>
++
++#include <memory>
++#include <utility>
++
++namespace audioapi {
++
++WorkletProcessingNodeHostObject::WorkletProcessingNodeHostObject(
++    const std::shared_ptr<WorkletProcessingNode> &node)
++    : AudioNodeHostObject(node) {
++  addFunctions(
++      JSI_EXPORT_FUNCTION(WorkletProcessingNodeHostObject, setKernel),
++      JSI_EXPORT_FUNCTION(WorkletProcessingNodeHostObject, setKernelParam));
++}
++
++JSI_HOST_FUNCTION_IMPL(WorkletProcessingNodeHostObject, setKernel) {
++  auto node = std::static_pointer_cast<WorkletProcessingNode>(node_);
++  int id = static_cast<int>(args[0].asNumber());
++  node->scheduleAudioEvent([node, id](BaseAudioContext &) { node->setKernel(id); });
++  return jsi::Value::undefined();
++}
++
++JSI_HOST_FUNCTION_IMPL(WorkletProcessingNodeHostObject, setKernelParam) {
++  auto node = std::static_pointer_cast<WorkletProcessingNode>(node_);
++  int index = static_cast<int>(args[0].asNumber());
++  float value = static_cast<float>(args[1].asNumber());
++  node->scheduleAudioEvent([node, index, value](BaseAudioContext &) { node->setKernelParam(index, value); });
++  return jsi::Value::undefined();
++}
++
++} // namespace audioapi
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.h b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.h
+index 0c17b3c..549f9f7 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.h
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/effects/WorkletProcessingNodeHostObject.h
+@@ -10,7 +10,10 @@ using namespace facebook;
+ 
+ class WorkletProcessingNodeHostObject : public AudioNodeHostObject {
+  public:
+-  explicit WorkletProcessingNodeHostObject(const std::shared_ptr<WorkletProcessingNode> &node)
+-      : AudioNodeHostObject(node) {}
++  explicit WorkletProcessingNodeHostObject(const std::shared_ptr<WorkletProcessingNode> &node);
++
++  // Sound_Walk patch: switch this node from running a JS worklet to running a named C++ kernel.
++  JSI_HOST_FUNCTION_DECL(setKernel);
++  JSI_HOST_FUNCTION_DECL(setKernelParam);
+ };
+ } // namespace audioapi
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp
 index 45dafd6..5e2792c 100644
 --- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/AudioNode.cpp
@@ -85,6 +140,84 @@ index fa65999..7dea7b0 100644
      signalledToStop_ = true;
      remainingSegments_ = convolvers_.at(0)->getSegCount();
    }
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.cpp
+index 9faec92..28ecc2f 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.cpp
+@@ -30,6 +30,33 @@ std::shared_ptr<DSPAudioBuffer> WorkletProcessingNode::processNode(
+       static_cast<size_t>(2), // Fixed to stereo for now
+       processingBuffer->getNumberOfChannels());
+ 
++  if (kernelId_ != 0) {
++    // Sound_Walk patch: native kernel path. Reads the (possibly aliased) input buffer, writes into this node's OWN
++    // buffer and returns that, so fan-out consumers of the input are never mutated.
++    const float *inPtrs[soundwalk::kMaxChannels] = {};
++    float *outPtrs[soundwalk::kMaxChannels] = {};
++    size_t outChannels = std::min(channelCount, audioBuffer_->getNumberOfChannels());
++    for (size_t ch = 0; ch < outChannels; ++ch) {
++      inPtrs[ch] = processingBuffer->getChannel(ch)->begin();
++      outPtrs[ch] = audioBuffer_->getChannel(ch)->begin();
++    }
++    soundwalk::runKernel(
++        kernelId_,
++        inPtrs,
++        outPtrs,
++        static_cast<int>(outChannels),
++        framesToProcess,
++        kernelParams_,
++        kernelState_,
++        audioBuffer_->getSampleRate(),
++        0.0);
++    // Mono input into a stereo node: duplicate so both channels carry signal.
++    if (outChannels == 1 && audioBuffer_->getNumberOfChannels() > 1) {
++      audioBuffer_->getChannel(1)->copy(*audioBuffer_->getChannel(0), 0, 0, framesToProcess);
++    }
++    return audioBuffer_;
++  }
++
+   // Copy input data to pre-allocated input buffers
+   for (size_t ch = 0; ch < channelCount; ch++) {
+     inputBuffsHandles_[ch]->copy(*processingBuffer->getChannel(ch), 0, 0, framesToProcess);
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.h b/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.h
+index ffd7473..660a939 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.h
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/effects/WorkletProcessingNode.h
+@@ -3,6 +3,7 @@
+ #include <audioapi/core/AudioNode.h>
+ #include <audioapi/core/BaseAudioContext.h>
+ #include <audioapi/core/utils/worklets/WorkletsRunner.h>
++#include <audioapi/dsp/SoundWalkKernels.h>
+ #include <audioapi/utils/AudioArray.hpp>
+ #include <audioapi/utils/AudioArrayBuffer.hpp>
+ #include <audioapi/utils/AudioBuffer.hpp>
+@@ -38,6 +39,17 @@ class WorkletProcessingNode : public AudioNode {
+       const std::shared_ptr<BaseAudioContext> &context,
+       WorkletsRunner &&workletRunner);
+ 
++  // Sound_Walk patch: run a named C++ kernel (dsp/SoundWalkKernels) instead of the JS worklet. Called on the audio thread
++  // (via scheduleAudioEvent) so no locking is needed.
++  void setKernel(int id) {
++    kernelId_ = id;
++  }
++  void setKernelParam(int index, float value) {
++    if (index >= 0 && index < soundwalk::kMaxParams) {
++      kernelParams_[index] = value;
++    }
++  }
++
+  protected:
+   std::shared_ptr<DSPAudioBuffer> processNode(
+       const std::shared_ptr<DSPAudioBuffer> &processingBuffer,
+@@ -45,6 +57,9 @@ class WorkletProcessingNode : public AudioNode {
+ 
+  private:
+   WorkletsRunner workletRunner_;
++  int kernelId_ = 0;
++  float kernelParams_[soundwalk::kMaxParams] = {};
++  soundwalk::KernelState kernelState_;
+   std::vector<std::shared_ptr<AudioArrayBuffer>> inputBuffsHandles_;
+   std::vector<std::shared_ptr<AudioArrayBuffer>> outputBuffsHandles_;
+ };
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp
 index 36f5e93..0769209 100644
 --- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/utils/AudioGraphManager.cpp
@@ -103,3 +236,138 @@ index 36f5e93..0769209 100644
    if (auto *mediaElement = dynamic_cast<MediaElementAudioSourceNode *>(from.get())) {
      mediaElement->onOutputsDisconnected();
    }
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp
+new file mode 100644
+index 0000000..1f22325
+--- /dev/null
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.cpp
+@@ -0,0 +1,43 @@
++#include <audioapi/dsp/SoundWalkKernels.h>
++
++#include <algorithm>
++#include <cmath>
++
++namespace soundwalk {
++
++// Port of superdough's CoarseProcessor (sample-and-hold decimation), matching coarseProcessor.ts exactly, including its
++// block-relative counter: `n % coarse` restarts at every render block.
++static void coarse(const float *const *in, float *const *out, int channels, int frames, const float *params) {
++  const double c = std::max(1.0, static_cast<double>(params[0]));
++  for (int ch = 0; ch < channels; ++ch) {
++    const float *src = in[ch];
++    float *dst = out[ch];
++    for (int n = 0; n < frames; ++n) {
++      dst[n] = (std::fmod(static_cast<double>(n), c) == 0.0) ? src[n] : dst[n - 1];
++    }
++  }
++}
++
++void runKernel(
++    int id,
++    const float *const *in,
++    float *const *out,
++    int channels,
++    int frames,
++    const float *params,
++    KernelState &state,
++    double sampleRate,
++    double currentTime) {
++  (void)state;
++  (void)sampleRate;
++  (void)currentTime;
++  switch (id) {
++    case kCoarse:
++      coarse(in, out, channels, frames, params);
++      break;
++    default:
++      break;
++  }
++}
++
++} // namespace soundwalk
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h
+new file mode 100644
+index 0000000..c45ca54
+--- /dev/null
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h
+@@ -0,0 +1,38 @@
++#pragma once
++
++// Sound_Walk: native (C++) ports of superdough's custom worklet effects. Deliberately free of any react-native-audio-api
++// types (plain pointers only) so these kernels can move into the library's extension API, or anywhere else, unchanged.
++//
++// Adding an effect: add an id to KernelId, a `case` in runKernel (SoundWalkKernels.cpp), and the matching name->id entry in
++// src/audio/worklets/nativeKernels.ts on the JS side. Params arrive as a flat float array in the same order as the JS
++// processor's parameterDescriptors.
++
++namespace soundwalk {
++
++constexpr int kMaxParams = 16;
++constexpr int kMaxChannels = 2;
++constexpr int kStateSlots = 8;
++
++enum KernelId : int {
++  kNone = 0,
++  kCoarse = 1,
++};
++
++// Per-node, per-channel scratch state for stateful kernels (zero-initialised).
++struct KernelState {
++  double v[kMaxChannels][kStateSlots] = {};
++};
++
++// `in`/`out` are per-channel pointers to `frames` samples. `out` must not alias `in`.
++void runKernel(
++    int id,
++    const float *const *in,
++    float *const *out,
++    int channels,
++    int frames,
++    const float *params,
++    KernelState &state,
++    double sampleRate,
++    double currentTime);
++
++} // namespace soundwalk
+diff --git a/node_modules/react-native-audio-api/src/core/WorkletProcessingNode.ts b/node_modules/react-native-audio-api/src/core/WorkletProcessingNode.ts
+index c27219b..4d62e6a 100644
+--- a/node_modules/react-native-audio-api/src/core/WorkletProcessingNode.ts
++++ b/node_modules/react-native-audio-api/src/core/WorkletProcessingNode.ts
+@@ -2,6 +2,7 @@ import AudioNode from './AudioNode';
+ import type BaseAudioContext from './BaseAudioContext';
+ import { AudioWorkletRuntime } from '../types';
+ import AudioAPIModule from '../AudioAPIModule';
++import type { IWorkletProcessingNode } from '../jsi-interfaces';
+ 
+ export default class WorkletProcessingNode extends AudioNode {
+   constructor(
+@@ -38,4 +39,13 @@ export default class WorkletProcessingNode extends AudioNode {
+     );
+     super(context, node);
+   }
++
++  // Sound_Walk patch: run a named C++ kernel instead of the JS worklet callback.
++  public setKernel(id: number): void {
++    (this.node as IWorkletProcessingNode).setKernel(id);
++  }
++
++  public setKernelParam(index: number, value: number): void {
++    (this.node as IWorkletProcessingNode).setKernelParam(index, value);
++  }
+ }
+diff --git a/node_modules/react-native-audio-api/src/jsi-interfaces.ts b/node_modules/react-native-audio-api/src/jsi-interfaces.ts
+index 90b4481..59fd9f4 100644
+--- a/node_modules/react-native-audio-api/src/jsi-interfaces.ts
++++ b/node_modules/react-native-audio-api/src/jsi-interfaces.ts
+@@ -323,7 +323,10 @@ export interface IWorkletNode extends IAudioNode {}
+ 
+ export interface IWorkletSourceNode extends IAudioScheduledSourceNode {}
+ 
+-export interface IWorkletProcessingNode extends IAudioNode {}
++export interface IWorkletProcessingNode extends IAudioNode {
++  setKernel(id: number): void;
++  setKernelParam(index: number, value: number): void;
++}
+ 
+ export interface IWaveShaperNode extends IAudioNode {
+   readonly curve: Float32Array | null;

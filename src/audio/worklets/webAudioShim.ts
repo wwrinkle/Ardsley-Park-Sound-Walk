@@ -34,6 +34,7 @@
 // instances directly, which matters for superdough's own `node instanceof
 // AudioWorkletNode` check (helpers.mjs).
 
+import { createNativeKernelNode, isNativeKernelName } from './nativeKernels';
 import { createNativeShaper, isNativeShaperName } from './nativeShapers';
 import {
   BiquadFilterNode,
@@ -135,6 +136,9 @@ export class AudioWorkletNode {
   }
 
   constructor(context: BaseAudioContext, processorName: string, options?: AudioWorkletNodeOptions) {
+    if (isNativeKernelName(processorName)) {
+      return createNativeKernelNode(context, processorName) as unknown as AudioWorkletNode;
+    }
     if (isNativeShaperName(processorName)) {
       return createNativeShaper(context, processorName, options?.processorOptions) as unknown as AudioWorkletNode;
     }

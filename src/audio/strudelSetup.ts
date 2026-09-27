@@ -47,6 +47,7 @@ import { AudioContext } from 'react-native-audio-api';
 import { createAudioClock } from './audioClock';
 import { installReverbGuard } from './worklets/reverbGuard';
 import { setNativeShapersEnabled } from './worklets/nativeShapers';
+import { setNativeKernelsEnabled } from './worklets/nativeKernels';
 import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPlayback';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
@@ -393,8 +394,15 @@ export const effectDemos: EffectDemo[] = [
   },
   {
     id: 'effect-coarse',
-    label: 'Coarse (via pattern)',
-    description: '.coarse(8) — coarse-processor worklet, already confirmed via an isolated native demo; first real-pattern exercise.',
+    label: 'Coarse (native C++)',
+    description: '.coarse(8) — coarse-processor running as a C++ kernel (no JS on the audio thread).',
+    buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').coarse(8),
+  },
+  {
+    id: 'effect-coarse-js',
+    label: 'Coarse (JS worklet, A/B)',
+    description: '.coarse(8) — the original JS worklet version, for comparing against the C++ kernel above.',
+    jsWorklets: true,
     buildPattern: () => note('c3 eb3 g3 c4').s('sawtooth').coarse(8),
   },
   {
@@ -496,6 +504,7 @@ export async function toggleEffectDemo(id: string): Promise<boolean> {
   }
 
   setNativeShapersEnabled(!demo.jsWorklets);
+  setNativeKernelsEnabled(!demo.jsWorklets);
   s.setPattern(await demo.buildPattern());
   s.start();
   activeDemo = id;
