@@ -2,7 +2,9 @@
 
 This is the actual source of truth for what's built vs. what's confirmed
 working on a real device. `CLAUDE.md` has the architecture story; this file
-is the checklist to work through.
+is the checklist to work through. For a member-by-member Web Audio API
+coverage table (what RNAA provides, what our shims provide, what Strudel
+uses, where each piece lives), see `WEB_AUDIO_COVERAGE.md`.
 
 ## How to test
 
