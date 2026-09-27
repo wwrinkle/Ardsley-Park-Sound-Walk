@@ -20,7 +20,9 @@ import { AudioWorkletNode } from './src/audio/worklets/webAudioShim';
 import { DynamicsCompressorNode } from './src/audio/worklets/compressorNode';
 import { FeedbackDelayNode } from './src/audio/worklets/feedbackDelay';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
+import { OPTIMIZATIONS, isOptimizationEnabled, setOptimizationEnabled } from './src/audio/optimizations';
 import {
+  measureAudioLoad,
   toggleStrudelProofOfLife,
   toggleStrudelSamplePattern,
   toggleStrudelEffectSurfaceTest,
@@ -643,6 +645,23 @@ export default function App() {
       .finally(() => setBenchRunning(false));
   };
 
+  // CPU-saving switches (src/audio/optimizations.ts) and the audio-load meter, for A/B testing each saving on-device.
+  const [, setOptimizationRevision] = useState(0);
+  const onOptimizationPress = (id: (typeof OPTIMIZATIONS)[number]['id']) => {
+    setOptimizationEnabled(id, !isOptimizationEnabled(id));
+    setOptimizationRevision((r) => r + 1);
+  };
+  const [loadLines, setLoadLines] = useState<string[]>([]);
+  const [loadRunning, setLoadRunning] = useState(false);
+  const onMeasureLoadPress = () => {
+    if (loadRunning) return;
+    setLoadLines([]);
+    setLoadRunning(true);
+    measureAudioLoad(10, (line) => setLoadLines((prev) => [...prev, line]))
+      .catch((err) => console.log('[LOAD] failed', err))
+      .finally(() => setLoadRunning(false));
+  };
+
   const onStrudelPress = () => {
     if (strudelBusy) return;
     setStrudelBusy(true);
@@ -756,7 +775,35 @@ export default function App() {
           </Pressable>
         )}
         ListFooterComponent={
-          <View>
+          <View style={styles.footer}>
+            <Text style={styles.sectionTitle}>CPU savings (A/B)</Text>
+            {OPTIMIZATIONS.map((opt) => {
+              const on = isOptimizationEnabled(opt.id);
+              return (
+                <Pressable key={opt.id} style={styles.card} onPress={() => onOptimizationPress(opt.id)}>
+                  <View style={styles.cardHeader}>
+                    <Text style={styles.cardLabel}>{opt.label}</Text>
+                    <Text style={[styles.badge, on ? styles.badgeShim : styles.badgePlanned]}>{on ? 'on' : 'off'}</Text>
+                  </View>
+                  <Text style={styles.cardDescription}>{opt.description}</Text>
+                </Pressable>
+              );
+            })}
+            <Pressable style={styles.card} disabled={loadRunning} onPress={onMeasureLoadPress}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>Measure audio load (10 s)</Text>
+                <Text style={[styles.badge, styles.badgeShim]}>{loadRunning ? 'running' : 'bench'}</Text>
+              </View>
+              <Text style={styles.cardDescription}>
+                Start a Strudel demo first, then press. Reports the whole audio thread's load (native timing around
+                every render callback) and per-kernel cost. Also logged as [LOAD].
+              </Text>
+              {loadLines.map((line, i) => (
+                <Text key={i} style={styles.cardDescription}>
+                  {line}
+                </Text>
+              ))}
+            </Pressable>
             <Pressable
               style={[styles.card, strudelPlaying && styles.cardPlaying]}
               disabled={strudelBusy}
@@ -868,6 +915,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 32,
     gap: 10,
+  },
+  footer: {
+    gap: 10,
+    marginTop: 10,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 16,
+    marginBottom: 8,
   },
   title: {
     fontSize: 22,

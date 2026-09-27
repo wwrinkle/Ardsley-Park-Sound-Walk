@@ -21,7 +21,7 @@ index 76c51aa..34bae47 100644
    int processedFrames = 0;
  
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
-index c7fd697..4f23d7f 100644
+index c7fd697..c5e825a 100644
 --- a/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
 +++ b/node_modules/react-native-audio-api/common/cpp/audioapi/HostObjects/BaseAudioContextHostObject.cpp
 @@ -24,6 +24,7 @@
@@ -70,7 +70,7 @@ index c7fd697..4f23d7f 100644
    if (shouldUseUiRuntime) {
      workletRuntime = context_->getRuntimeRegistry().uiRuntime;
    } else {
-@@ -332,4 +335,39 @@ JSI_HOST_FUNCTION_IMPL(BaseAudioContextHostObject, createWaveShaper) {
+@@ -332,4 +335,70 @@ JSI_HOST_FUNCTION_IMPL(BaseAudioContextHostObject, createWaveShaper) {
        std::make_shared<WaveShaperNodeHostObject>(context_, waveShaperOptions);
    return jsi::Object::createFromHostObject(runtime, waveShaperHostObject);
  }
@@ -79,6 +79,37 @@ index c7fd697..4f23d7f 100644
 +// the last resetKernelTimings() call (or process start). Used by src/audio/benchmark.ts's native kernel benchmark.
 +JSI_HOST_FUNCTION_IMPL(BaseAudioContextHostObject, getKernelTimings) {
 +  std::vector<jsi::Value> entries;
++  {
++    // Entry id 0: the whole render callback (soundwalk::RenderTiming), not a kernel.
++    auto &render = soundwalk::g_renderTiming;
++    uint64_t count = render.count.load(std::memory_order_relaxed);
++    uint64_t totalNs = render.totalNs.load(std::memory_order_relaxed);
++    uint64_t frames = render.frames.load(std::memory_order_relaxed);
++    double sampleRate = context_->getSampleRate();
++    auto entry = jsi::Object(runtime);
++    entry.setProperty(runtime, "id", jsi::Value(0));
++    entry.setProperty(runtime, "name", jsi::String::createFromUtf8(runtime, "render (whole graph)"));
++    entry.setProperty(runtime, "count", jsi::Value(static_cast<double>(count)));
++    entry.setProperty(
++        runtime,
++        "avgUs",
++        jsi::Value(count > 0 ? (static_cast<double>(totalNs) / static_cast<double>(count)) / 1000.0 : 0.0));
++    entry.setProperty(
++        runtime, "maxUs", jsi::Value(static_cast<double>(render.maxNs.load(std::memory_order_relaxed)) / 1000.0));
++    entry.setProperty(runtime, "frames", jsi::Value(static_cast<double>(frames)));
++    entry.setProperty(
++        runtime,
++        "loadPct",
++        jsi::Value(
++            frames > 0 ? static_cast<double>(totalNs) / (static_cast<double>(frames) / sampleRate * 1e9) * 100.0 : 0.0));
++    entry.setProperty(
++        runtime,
++        "maxLoadPct",
++        jsi::Value(static_cast<double>(render.maxLoadPermille.load(std::memory_order_relaxed)) / 10.0));
++    entry.setProperty(
++        runtime, "overBudget", jsi::Value(static_cast<double>(render.overBudget.load(std::memory_order_relaxed))));
++    entries.emplace_back(std::move(entry));
++  }
 +  for (int id = 1; id < soundwalk::kNumKernelIds; ++id) {
 +    auto &timing = soundwalk::g_kernelTiming[id];
 +    uint64_t count = timing.count.load(std::memory_order_relaxed);
@@ -250,6 +281,46 @@ index 45dafd6..5e2792c 100644
 +    param->removeInputNode(this);
 +  }
 +  outputParams_.clear();
+ }
+ 
+ } // namespace audioapi
+diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/destinations/AudioDestinationNode.cpp b/node_modules/react-native-audio-api/common/cpp/audioapi/core/destinations/AudioDestinationNode.cpp
+index e7fcd1d..696f0b6 100644
+--- a/node_modules/react-native-audio-api/common/cpp/audioapi/core/destinations/AudioDestinationNode.cpp
++++ b/node_modules/react-native-audio-api/common/cpp/audioapi/core/destinations/AudioDestinationNode.cpp
+@@ -2,8 +2,10 @@
+ #include <audioapi/core/BaseAudioContext.h>
+ #include <audioapi/core/destinations/AudioDestinationNode.h>
+ #include <audioapi/core/utils/AudioGraphManager.h>
++#include <audioapi/dsp/SoundWalkKernels.h>
+ #include <audioapi/types/NodeOptions.h>
+ 
++#include <chrono>
+ #include <memory>
+ 
+ namespace audioapi {
+@@ -28,7 +30,12 @@ void AudioDestinationNode::renderAudio(
+     return;
+   }
+ 
++  // Sound_Walk patch: time the whole render callback (see soundwalk::RenderTiming).
++  auto renderStart = std::chrono::steady_clock::now();
++  float renderSampleRate = 0;
++
+   if (std::shared_ptr<BaseAudioContext> context = context_.lock()) {
++    renderSampleRate = context->getSampleRate();
+     context->processAudioEvents();
+     context->getGraphManager()->preProcessGraph();
+   }
+@@ -44,6 +51,11 @@ void AudioDestinationNode::renderAudio(
+   destinationBuffer->normalize();
+ 
+   currentSampleFrame_.fetch_add(numFrames, std::memory_order_release);
++
++  soundwalk::recordRenderTiming(
++      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - renderStart).count(),
++      numFrames,
++      renderSampleRate);
  }
  
  } // namespace audioapi
@@ -1094,10 +1165,10 @@ index 0000000..c8371aa
 +} // namespace soundwalk
 diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h
 new file mode 100644
-index 0000000..2c81ffa
+index 0000000..a37af59
 --- /dev/null
 +++ b/node_modules/react-native-audio-api/common/cpp/audioapi/dsp/SoundWalkKernels.h
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,154 @@
 +#pragma once
 +
 +// Sound_Walk: native (C++) ports of superdough's custom worklet effects. Deliberately free of any react-native-audio-api
@@ -1160,12 +1231,54 @@ index 0000000..2c81ffa
 +  }
 +}
 +
++// Sound_Walk: whole-graph render cost (AudioDestinationNode::renderAudio, i.e. everything the audio thread does per
++// device callback: event processing, graph pre-processing, every node incl. JS worklets). Reported as entry id 0 of
++// getKernelTimings(). Load = render time / real time of the rendered frames; maxLoad is the worst single callback.
++struct RenderTiming {
++  std::atomic<uint64_t> totalNs{0};
++  std::atomic<uint64_t> count{0};
++  std::atomic<uint64_t> maxNs{0};
++  std::atomic<uint64_t> frames{0};
++  std::atomic<uint64_t> maxLoadPermille{0};
++  std::atomic<uint64_t> overBudget{0}; // callbacks that took longer than the audio they produced
++};
++
++inline RenderTiming g_renderTiming;
++
++inline void recordRenderTiming(uint64_t ns, int frames, float sampleRate) {
++  if (frames <= 0 || sampleRate <= 0) {
++    return;
++  }
++  auto &t = g_renderTiming;
++  t.totalNs.fetch_add(ns, std::memory_order_relaxed);
++  t.count.fetch_add(1, std::memory_order_relaxed);
++  t.frames.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
++  uint64_t prevMax = t.maxNs.load(std::memory_order_relaxed);
++  while (ns > prevMax && !t.maxNs.compare_exchange_weak(prevMax, ns, std::memory_order_relaxed)) {
++  }
++  double budgetNs = static_cast<double>(frames) / static_cast<double>(sampleRate) * 1e9;
++  auto loadPermille = static_cast<uint64_t>(static_cast<double>(ns) / budgetNs * 1000.0);
++  uint64_t prevLoad = t.maxLoadPermille.load(std::memory_order_relaxed);
++  while (loadPermille > prevLoad &&
++         !t.maxLoadPermille.compare_exchange_weak(prevLoad, loadPermille, std::memory_order_relaxed)) {
++  }
++  if (loadPermille >= 1000) {
++    t.overBudget.fetch_add(1, std::memory_order_relaxed);
++  }
++}
++
 +inline void resetKernelTiming() {
 +  for (auto &t : g_kernelTiming) {
 +    t.totalNs.store(0, std::memory_order_relaxed);
 +    t.count.store(0, std::memory_order_relaxed);
 +    t.maxNs.store(0, std::memory_order_relaxed);
 +  }
++  g_renderTiming.totalNs.store(0, std::memory_order_relaxed);
++  g_renderTiming.count.store(0, std::memory_order_relaxed);
++  g_renderTiming.maxNs.store(0, std::memory_order_relaxed);
++  g_renderTiming.frames.store(0, std::memory_order_relaxed);
++  g_renderTiming.maxLoadPermille.store(0, std::memory_order_relaxed);
++  g_renderTiming.overBudget.store(0, std::memory_order_relaxed);
 +}
 +
 +inline const char *kernelName(int id) {

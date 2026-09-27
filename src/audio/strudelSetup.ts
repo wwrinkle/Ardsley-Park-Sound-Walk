@@ -51,6 +51,7 @@ import { setNativeKernelsEnabled } from './worklets/nativeKernels';
 import { startBackgroundPlayback, stopBackgroundPlayback } from './backgroundPlayback';
 import { installWebAudioShim } from './worklets/webAudioShim';
 import { installFeedbackDelay } from './worklets/feedbackDelay';
+import { OPTIMIZATIONS, isOptimizationEnabled } from './optimizations';
 import { repl, note, s as sound, evaluate } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import { webaudioOutput } from '@strudel/webaudio';
@@ -144,6 +145,51 @@ export function audioSleep(ms: number): Promise<void> {
       }
     }, 50);
   });
+}
+
+interface TimingEntry {
+  id: number;
+  name: string;
+  count: number;
+  avgUs: number;
+  maxUs: number;
+  // Only on entry id 0 (whole render callback), see SoundWalkKernels.h's RenderTiming.
+  frames?: number;
+  loadPct?: number;
+  maxLoadPct?: number;
+  overBudget?: number;
+}
+
+// Whole audio-thread cost of whatever is playing right now, measured natively around every render callback (plus the
+// per-kernel breakdown). Start a demo, flip CPU-saving switches, then run this for each setting and compare.
+export async function measureAudioLoad(seconds: number, onLine: (line: string) => void): Promise<void> {
+  const emit = (line: string): void => {
+    console.log(`[LOAD] ${line}`);
+    onLine(line);
+  };
+  const { context: ctx } = await ensureSchedulerReady();
+  const timings = ctx as unknown as { resetKernelTimings(): void; getKernelTimings(): TimingEntry[] };
+  const switches = OPTIMIZATIONS.map((o) => `${o.id}=${isOptimizationEnabled(o.id) ? 'on' : 'off'}`).join(' ');
+  emit(`demo=${activeDemo ?? 'none'} ${switches}`);
+  timings.resetKernelTimings();
+  await audioSleep(seconds * 1000);
+  const entries = timings.getKernelTimings();
+  const render = entries.find((e) => e.id === 0);
+  if (!render || !render.frames) {
+    emit('no audio rendered (is the build missing the render-timing patch?)');
+    return;
+  }
+  const usPer128 = ((render.avgUs * render.count) / render.frames) * 128;
+  emit(
+    `render: load ${render.loadPct?.toFixed(1)}% avg, ${render.maxLoadPct?.toFixed(0)}% worst callback, ` +
+      `${render.overBudget} over budget, ${usPer128.toFixed(0)} us per 128 frames ` +
+      `(${render.count} callbacks of ~${Math.round(render.frames / render.count)} frames)`,
+  );
+  for (const e of entries) {
+    if (e.id !== 0 && e.count > 0) {
+      emit(`  kernel ${e.name}: ${e.avgUs.toFixed(1)} us avg, ${e.maxUs.toFixed(0)} us max, ${e.count} calls`);
+    }
+  }
 }
 
 export async function toggleStrudelProofOfLife(): Promise<boolean> {
