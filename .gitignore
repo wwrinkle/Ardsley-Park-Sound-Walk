@@ -43,3 +43,6 @@ yarn-error.*
 # downloaded sideload tooling / build artifacts
 /build
 /sideloader-cli-x86_64-linux-gnu
+
+# maplibre-gl web worker, copied by packages/map/scripts/copy-web-worker.js
+/apps/*/public/maplibre/

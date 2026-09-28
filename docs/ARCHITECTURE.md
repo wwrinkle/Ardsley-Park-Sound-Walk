@@ -195,6 +195,15 @@ walk-data/
     instead, so it can't be automated that way).
   - Outside the extract the map is blank grey; the real map should clamp the camera to the tile bounds.
   - Not yet verified: iOS, and the web half (maplibre-gl + pmtiles, and rn-strudel's web build through Expo web).
+- **packages/map (2026-09-28):** `SoundMap.native.tsx` and `SoundMap.tsx` (web; the default file, so Vite picks it
+  without extra config). The walker loads the tiles with expo-asset on both platforms (`apps/walker/src/useWalkTiles.ts`).
+  - **Web works** (Chrome, Expo dev server and `expo export`): offline tiles over byte-range requests, overlay, pin tap
+    and drag, and rn-strudel playing through Expo web.
+  - maplibre-gl 6 finds its worker through `import.meta.url`, which Metro rewrites. `packages/map/scripts/copy-web-worker.js`
+    (the walker's postinstall) copies the worker into `public/maplibre/`, and `SoundMap.tsx` calls `setWorkerUrl`.
+  - **Android works** (Pixel 10, release build): tiles, zone fill, dashed outlines and the pin all draw; tapping moves
+    the pin. The headless emulator (software GL) draws the tiles and the fill but not the pin (`ViewAnnotation`) or the
+    dashed line layers, and logs no errors, so use it for logic, not for judging how the map looks.
 
 ### 5.5 Repo layout
 

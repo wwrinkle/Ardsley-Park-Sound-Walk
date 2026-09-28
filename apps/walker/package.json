@@ -3,13 +3,18 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/metro-runtime": "~57.0.16",
+    "@maplibre/maplibre-react-native": "^11.4.0",
     "@sound-walk/core": "*",
     "@sound-walk/map": "*",
     "expo": "~57.0.25",
+    "expo-asset": "~57.0.18",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
+    "react-dom": "19.2.3",
     "react-native": "0.86.3",
     "react-native-audio-api": "0.13.5",
+    "react-native-web": "^0.21.2",
     "react-native-worklets": "0.10.1",
     "rn-strudel": "github:wwrinkle/rn-strudel",
     "rn-web-audio-compat": "github:wwrinkle/rn-web-audio-compat"
@@ -31,7 +36,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --passWithNoTests",
-    "postinstall": "rn-strudel-apply"
+    "postinstall": "rn-strudel-apply && node ../../packages/map/scripts/copy-web-worker.js public"
   },
   "private": true
 }

@@ -28,7 +28,9 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "react-native-audio-api"
+      "react-native-audio-api",
+      "@maplibre/maplibre-react-native",
+      "expo-asset"
     ]
   }
 }
