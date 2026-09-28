@@ -23,7 +23,7 @@ flowchart TB
     walker["Walker<br/>iOS · Android · web demo"]
     admin["Admin<br/>web only, local tool"]
   end
-  data[("Walk data<br/>walk.json + map.pmtiles<br/>per walk, in the repo")]
+  data[("Walk data<br/>walk.json + map.pmtiles<br/>one walk, in the repo")]
   subgraph audio["Audio stack (built)"]
     strudel["@strudel/* + superdough<br/>(unmodified)"]
     rns["rn-strudel<br/>AGPL-3.0"]
@@ -157,16 +157,18 @@ libraries' `example/` apps. The design below was agreed on 2026-09-25.
 ### 5.3 Walk data
 
 ```
-walks/<walk-id>/
+walk-data/
   walk.json      zones (stable ids), geometry, parameters, behaviour references
   map.pmtiles    Protomaps extract of the walk area (with a margin)
 ```
+
+- **One walk only.** The apps know about a single walk, read from `walk-data/`. Multi-walk support can come later.
 
 - **Behaviour is code only.** `walk.json` names behaviours (`"behaviour": "droneSwell"`) that resolve to a TypeScript
   registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
 - Behaviour functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
   previews.
-- A shared schema plus a Jest test validates every `walk.json` against the registry, so a mistyped name fails in CI,
+- A shared schema plus a Jest test validates `walk.json` against the registry, so a mistyped name fails in CI,
   not mid-walk.
 
 ### 5.4 Map
@@ -175,10 +177,22 @@ walks/<walk-id>/
   `pmtiles` protocol on web.
 - The shared part is a `SoundMap` component with `.native.tsx` / `.web.tsx` implementations, one style, and the walk's
   GeoJSON. The admin reuses the web implementation and adds polygon editing.
-- **Tiles:** one Protomaps `.pmtiles` file per walk, bundled into the app. This works offline and needs no API key,
-  vendor or bill. A new walk means running `pmtiles extract --bbox=…` into a new folder.
-- **To verify with a spike:** reading a bundled `pmtiles://file://…` on native. The file probably needs copying to app
-  storage via `expo-asset` first, especially on Android.
+- **Tiles:** one Protomaps `.pmtiles` file for the walk, bundled into the app. This works offline and needs no API key,
+  vendor or bill. Changing the walk area means re-running `pmtiles extract --bbox=…` into `walk-data/map.pmtiles`.
+- **Spike result (Android, Pixel 10, 2026-09-28): works.** Branch `spike/maplibre-pmtiles` (worktree
+  `../Sound_Walk-map-spike`), `@maplibre/maplibre-react-native` 11.4.0 (MapLibre Native Android 13.6.1).
+  - Loading: add `pmtiles` to Metro's `assetExts`, `require()` the file, `Asset.downloadAsync()`. On Android release
+    that copies it from the APK into the cache dir and returns a real `file://` path; the vector source URL is
+    `pmtiles://` + that path. No manual copy step. Loads ~0.4 s after mount; also cold-starts in airplane mode.
+  - Style: `@protomaps/basemaps` `layers(...)` with symbol layers dropped (labels need glyph fonts, a network fetch).
+    Bundling glyphs for offline labels is still to do.
+  - Audio: the map costs nothing measurable. Synth demo load 27.5% unmounted, 30.6% idle map, 26.6% while panning
+    hard (1 over-budget callback, within normal spread). Plays through screen lock with the map mounted (AAudio stream
+    stays started, no scheduler skips), and the map redraws after unlock.
+  - Pin: tap-to-move and dragging the `ViewAnnotation` both work (drag confirmed by hand; adb gestures pan the map
+    instead, so it can't be automated that way).
+  - Outside the extract the map is blank grey; the real map should clamp the camera to the tile bounds.
+  - Not yet verified: iOS, and the web half (maplibre-gl + pmtiles, and rn-strudel's web build through Expo web).
 
 ### 5.5 Planned repo layout
 
@@ -189,7 +203,7 @@ apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web)
 packages/core/   walk schema, geometry, zone logic, behaviour registry (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
-walks/           per-walk data (section 5.3)
+walk-data/       the walk's data (section 5.3)
 ```
 
 The audio libraries stay separate repos, consumed as dependencies.
@@ -220,5 +234,5 @@ default), and screen-lock playback on both iPhone and Pixel.
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
 - **Libraries not yet public:** they're still installed from local tarballs, and the demo harness still has to move
   into their example apps.
-- **Apps (section 5):** not started, from the monorepo restructure onward. The first step is the MapLibre + PMTiles
-  spike.
+- **Apps (section 5):** the MapLibre + PMTiles spike passed on Android (section 5.4); its web half and iOS are not yet
+  checked. Next: the monorepo restructure.
