@@ -1,0 +1,224 @@
+# Sound Walk: architecture
+
+How the system is put together **now**, and what is decided for the parts not yet built. This is a description of
+the current state, kept short on purpose. The debugging history (how each limit below was found, with device evidence)
+is in [CLAUDE.md](../CLAUDE.md); per-feature status is in the two libraries' `COVERAGE.md` files.
+
+Last updated: 2026-09-27.
+
+## 1. What it is
+
+A location-reactive generative music walk. As a walker moves through zones on a map, [Strudel](https://strudel.cc)
+patterns start, change and fade. The music is generated live on the phone and must keep playing with the screen locked.
+
+That last requirement shapes everything. A web view throttles timers when the screen locks, which killed the
+earlier Capacitor prototype (`Sound_Walk_capacitor`). This app is React Native (Expo) so that Strudel runs in Hermes and
+the audio renders natively.
+
+## 2. System overview
+
+```mermaid
+flowchart TB
+  subgraph apps["Apps (planned, section 5)"]
+    walker["Walker<br/>iOS · Android · web demo"]
+    admin["Admin<br/>web only, local tool"]
+  end
+  data[("Walk data<br/>walk.json + map.pmtiles<br/>per walk, in the repo")]
+  subgraph audio["Audio stack (built)"]
+    strudel["@strudel/* + superdough<br/>(unmodified)"]
+    rns["rn-strudel<br/>AGPL-3.0"]
+    compat["rn-web-audio-compat<br/>MIT"]
+    rnaa["react-native-audio-api 0.13.5<br/>(+ install-time native changes)"]
+  end
+  admin -- edits --> data
+  data -- bundled into build --> walker
+  walker --> strudel
+  strudel --> rns --> compat --> rnaa
+```
+
+On web, the bottom three layers aren't used: the browser already has the Web Audio API, and rn-strudel's web entry
+runs stock Strudel directly (section 3.4).
+
+## 3. Audio stack
+
+### 3.1 Layers
+
+| Layer | Role | Where |
+|---|---|---|
+| `@strudel/core`, `@strudel/mini`, `@strudel/webaudio`, `superdough` | Pattern language, scheduler, sound engine. Used **unmodified**. | npm |
+| **rn-strudel** (AGPL-3.0) | Makes superdough run on React Native: its 11 worklet processors ported (JS reference + C++ kernels), native wave-shaper versions of shape/distort/crush, working delay/reverb, crackle pool, the `@kabelsalat/web` packaging fix, and `initStrudel()`. | `~/Projects/rn-strudel` |
+| **rn-web-audio-compat** (MIT) | Generic Web Audio on React Native: `AudioWorkletNode` shim, `DynamicsCompressorNode`, channel merger/splitter, browser-style globals, `LiveAudioParam` automation, C++ kernel registry, FDN reverb, native scheduler clock, background playback, render-time meter, fixes to react-native-audio-api. | `~/Projects/rn-web-audio-compat` |
+| **react-native-audio-api** (RNAA) | Native audio graph (CoreAudio / Oboe), render thread, built-in nodes, worklet nodes. | npm, pinned `0.13.5` |
+
+**Licence boundary:** nothing derived from superdough (JS or C++) may go into rn-web-audio-compat. Anything ported
+from superdough lives in rn-strudel.
+
+Both libraries are installed from local tarballs (`file:../<lib>/<lib>-0.1.0.tgz` in [package.json](../package.json))
+until they're published as public GitHub repos. They won't be published to npm.
+
+### 3.2 Startup order
+
+```ts
+import 'rn-strudel/environment';            // must be the FIRST import: browser-style globals
+import { initStrudel } from 'rn-strudel';   // before any @strudel/* or superdough module evaluates
+const { scheduler } = await initStrudel();  // from a user gesture
+```
+
+The globals have to exist before superdough's modules evaluate, because those modules probe for browser globals at
+import time. See "Hard rules" below.
+
+### 3.3 Native changes (install time)
+
+RNAA's stable release has no extension API, so both libraries change its installed source at `npm install`:
+
+1. `rn-web-audio-compat-apply` copies new files and applies `native/rnaa-0.13.5/rnaa.patch`. This adds the C++ kernel
+   registry and render timing, and fixes the fan-out, disconnect and lock bugs, plus the Android buffer size.
+2. `rn-strudel-apply` runs step 1, then **adds only new files** (its kernels, under `dsp/rnwac_ext/`), then fixes
+   `@kabelsalat/web`'s `"main"`.
+3. The app's `postinstall` runs `rn-strudel-apply` again as a safety net.
+
+All three steps are idempotent. After any of them changes anything, **rebuild the native app**. RNAA must stay at
+exactly `0.13.5` until the patch is ported to a newer version.
+
+### 3.4 How an effect runs
+
+Each worklet processor exists in up to three forms, chosen at runtime:
+
+| Form | Used for | Audio-thread cost |
+|---|---|---|
+| C++ kernel inside RNAA's worklet node | coarse, transient, djf, ladder, lfo, envelope, pulse, supersaw, compressor, feedback delay, FDN reverb | Native, no JS |
+| Built-in nodes (`WaveShaperNode` + gains) | shape, distort, crush | Native, no JS |
+| JS worklet (`process()` in the worklet runtime) | Reference implementation and A/B fallback | High: roughly 10–20% of the block budget per voice on a Pixel 10 |
+
+The JS versions are the spec. C++ kernels are checked against them for bit-close output by the parity harness
+(`npm run parity` in each library). The fallbacks are selected with `setNativeProcessorsEnabled(false)`.
+
+### 3.5 Scheduling and background playback
+
+- **Scheduler clock:** Strudel's `setInterval` is replaced by ticks from a looping silent buffer source's native
+  position events (`nativeClock`). Plain JS timers stop on Android when the screen locks.
+- **Android:** a foreground-service playback notification is shown while audio plays (`backgroundPlayback`), with
+  `POST_NOTIFICATIONS` requested at runtime.
+- **iOS:** the background audio mode comes from RNAA's Expo plugin.
+- **Result:** confirmed playing in time through screen lock on both iPhone and Pixel.
+
+### 3.6 Web
+
+rn-strudel's `browser` entry (`src/index.web.ts`) exposes the same `initStrudel()` on stock `@strudel/webaudio`. Shared
+app code imports `rn-strudel` the same way on every platform, with no platform checks. The browser must still start
+audio from a user gesture.
+
+## 4. Hard rules
+
+These are platform limits the code must respect. Each one produced a silent failure or a crash before it was found.
+Details are in CLAUDE.md.
+
+| Rule | What happens otherwise |
+|---|---|
+| A JS worklet's `process()` references only its arguments, its own locals and true globals. Helpers go **inside** it; any separate helper function it calls needs its own `'worklet'` directive. | Silent failure, or the whole app aborts on the audio thread. Jest parity tests cannot catch this. |
+| Wrap the whole body of every worklet callback in `try/catch`. | Uncaught exception becomes `std::terminate`, and the app dies with no log. |
+| No graph cycles. Build feedback inside one worklet or kernel. | RNAA silently refuses the edge, so there are no repeats. |
+| Keep an upstream source running for any tail (delay, reverb, release). | The downstream graph stops rendering when the sources stop. |
+| Never use a Reanimated `SharedValue` from an audio callback. Use `createSynchronizable`. | UI/audio deadlock on Android. |
+| No plain `setInterval`/`setTimeout` for anything that must run in the background on Android. Use the audio clock. | Timers freeze on screen lock. |
+| Node fan-out relies on explicit stereo channel mode (already forced by the compat layer). Don't undo it. | The second consumer gets silence or corrupted audio. |
+| Polyfilled globals must load before superdough evaluates. When adding one, grep for every probe shape: `new X(`, `X.prototype.`, `typeof X`, `instanceof X`. | White screen at launch, crash before React mounts. |
+| Call `resetGlobalEffects()` when a pattern or zone change should start with clean effects (`initStrudel` does this on start by default). | Orbit effects such as the DJ filter persist across patterns. |
+| Start the device log tail (`pymobiledevice3 syslog live`, `adb logcat`) **before** relaunching. | Startup crashes are too fast to catch. |
+
+## 5. Apps (decided, not yet built)
+
+The repo currently holds a **demo harness** ([App.tsx](../App.tsx)), not the real app. Its demos are moving into the
+libraries' `example/` apps. The design below was agreed on 2026-09-25.
+
+### 5.1 Walker: iOS, Android, web
+
+- One Expo + Expo Router codebase.
+- **Native** is the real walk: GPS, background audio, screen lock.
+- **Web is a demo and a debugging tool, with full sound.** The user drops or drags a pin on the map and hears the
+  real music for that spot: the same behaviour code and the same Strudel patterns, playing through the browser's Web
+  Audio. Its main job is **debugging zone musical themes**: moving the pin through zones and across their edges to hear
+  each theme, the transitions and the crossfades without walking. It should show which zones are active and at what
+  mix level. The only things it lacks are GPS and background playback (a browser tab can't survive screen lock).
+- **Web and device sound close but not identical.** The web runs stock superdough, so it is the reference sound.
+  Known device differences: supersaw is mono, `.room()` uses the FDN reverb instead of convolution (similar character,
+  level matched), and shape/distort clamp very hot input. Tune themes on the web, then confirm them on a device.
+- **Position source:** one `usePosition()` interface. It's backed by GPS on native and by the pin on web; the same pin
+  mode also serves as a simulate mode in native dev builds. Everything after it (zone lookup, crossfades, pattern
+  changes) is shared code.
+
+### 5.2 Admin: web only
+
+- A separate Vite + React app (not react-native-web), used as a **local tool** to fine-tune one walk's geometry.
+- It saves JSON into the repo through a small dev-server endpoint. **Publishing is a git commit plus a walker
+  rebuild.**
+- It can audition a spot by dropping a pin, using the same code path as the web walker.
+
+### 5.3 Walk data
+
+```
+walks/<walk-id>/
+  walk.json      zones (stable ids), geometry, parameters, behaviour references
+  map.pmtiles    Protomaps extract of the walk area (with a margin)
+```
+
+- **Behaviour is code only.** `walk.json` names behaviours (`"behaviour": "droneSwell"`) that resolve to a TypeScript
+  registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
+- Behaviour functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
+  previews.
+- A shared schema plus a Jest test validates every `walk.json` against the registry, so a mistyped name fails in CI,
+  not mid-walk.
+
+### 5.4 Map
+
+- MapLibre on every platform: `@maplibre/maplibre-react-native` (11.x, Expo plugin) on native, `maplibre-gl` with the
+  `pmtiles` protocol on web.
+- The shared part is a `SoundMap` component with `.native.tsx` / `.web.tsx` implementations, one style, and the walk's
+  GeoJSON. The admin reuses the web implementation and adds polygon editing.
+- **Tiles:** one Protomaps `.pmtiles` file per walk, bundled into the app. This works offline and needs no API key,
+  vendor or bill. A new walk means running `pmtiles extract --bbox=…` into a new folder.
+- **To verify with a spike:** reading a bundled `pmtiles://file://…` on native. The file probably needs copying to app
+  storage via `expo-asset` first, especially on Android.
+
+### 5.5 Planned repo layout
+
+npm workspaces:
+
+```
+apps/walker/     Expo + Expo Router (iOS, Android, web)
+apps/admin/      Vite + React (web)
+packages/core/   walk schema, geometry, zone logic, behaviour registry (pure TS)
+packages/map/    MapLibre style + SoundMap (.native / .web)
+walks/           per-walk data (section 5.3)
+```
+
+The audio libraries stay separate repos, consumed as dependencies.
+
+## 6. Build, test, diagnostics
+
+| Platform | Build | Diagnostics |
+|---|---|---|
+| Android | `npx expo run:android --variant release --no-bundler`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only) | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs |
+| iOS | GitHub Actions unsigned build, then Sideloader over USB (`npm run ios:fetch-ipa && npm run sideload:install`). **Limited by budget:** prefer Android + desktop parity checks. | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
+| Web reference | each library's `web-demo/` (Vite): same demos on stock browser Web Audio | browser devtools |
+
+Checks: `npm test` (Jest, JS processor parity against superdough's real classes), `npm run parity` (C++ vs JS kernels),
+the "Measure audio load" card in the demo app (native render time as a share of real time, 2.67 ms budget per
+128-frame block).
+
+## 7. Status and open items
+
+**Working on-device.** Real Strudel synth and sample patterns, every effect listed as covered, delay, reverb (FDN by
+default), and screen-lock playback on both iPhone and Pixel.
+
+**Open**
+
+- **iOS compile unverified:** the newer C++ (kernels, FDN reverb, render timing) is only built on Android so far. This
+  needs one iOS build.
+- **High audio load on the plain synth demo:** about 30% on the Pixel, not yet investigated.
+- **Faint blips on Android over Bluetooth:** not yet isolated.
+- **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
+- **Libraries not yet public:** they're still installed from local tarballs, and the demo harness still has to move
+  into their example apps.
+- **Apps (section 5):** not started, from the monorepo restructure onward. The first step is the MapLibre + PMTiles
+  spike.

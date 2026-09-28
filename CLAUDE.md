@@ -1,5 +1,9 @@
 # Sound_Walk (React Native) — Architecture & Context
 
+**For the current architecture, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.** This file is the
+chronological debugging log behind it; some sections describe code that has since moved into the
+`rn-web-audio-compat` and `rn-strudel` libraries.
+
 ## What this is
 
 The React Native rewrite of the Soundwalk app — a location-reactive generative
