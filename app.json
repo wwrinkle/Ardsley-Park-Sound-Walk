@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Sound_Walk",
+    "name": "Map Spike",
     "slug": "Sound_Walk",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -22,13 +22,15 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "package": "com.anonymous.Sound_Walk"
+      "package": "com.anonymous.Sound_Walk.mapspike"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "react-native-audio-api"
+      "react-native-audio-api",
+      "@maplibre/maplibre-react-native",
+      "expo-asset"
     ]
   }
 }

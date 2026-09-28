@@ -25,6 +25,7 @@ import {
 } from 'rn-web-audio-compat';
 import { registerStrudelProcessors } from 'rn-strudel';
 import { createTestWavArrayBuffer } from './src/audio/testWav';
+import { MapSpike } from './src/spike/MapSpike';
 import { OPTIMIZATIONS, isOptimizationEnabled, setOptimizationEnabled } from './src/audio/optimizations';
 import {
   measureAudioLoad,
@@ -625,6 +626,7 @@ const demos: Demo[] = [
 ];
 
 export default function App() {
+  const [showMapSpike, setShowMapSpike] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const [strudelPlaying, setStrudelPlaying] = useState(false);
@@ -744,6 +746,15 @@ export default function App() {
     }, demo.durationMs);
   };
 
+  if (showMapSpike) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="auto" />
+        <MapSpike onClose={() => setShowMapSpike(false)} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar style="auto" />
@@ -751,7 +762,14 @@ export default function App() {
         contentContainerStyle={styles.list}
         data={demos}
         keyExtractor={(item) => item.id}
-        ListHeaderComponent={<Text style={styles.title}>Web Audio API demo</Text>}
+        ListHeaderComponent={
+          <View>
+            <Text style={styles.title}>Web Audio API demo</Text>
+            <Pressable style={styles.card} onPress={() => setShowMapSpike(true)}>
+              <Text style={styles.cardLabel}>Map spike (MapLibre + PMTiles)</Text>
+            </Pressable>
+          </View>
+        }
         renderItem={({ item }) => (
           <Pressable
             style={[
