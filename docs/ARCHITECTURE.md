@@ -53,8 +53,8 @@ runs stock Strudel directly (section 3.4).
 **Licence boundary:** nothing derived from superdough (JS or C++) may go into rn-web-audio-compat. Anything ported
 from superdough lives in rn-strudel.
 
-Both libraries are installed from local tarballs (`file:../<lib>/<lib>-0.1.0.tgz` in [package.json](../package.json))
-until they're published as public GitHub repos. They won't be published to npm.
+Both libraries are public GitHub repos, installed from there (`github:wwrinkle/<lib>` in
+[package.json](../package.json)). They won't be published to npm.
 
 ### 3.2 Startup order
 
@@ -230,9 +230,6 @@ default), and screen-lock playback on both iPhone and Pixel.
 - **iOS compile unverified:** the newer C++ (kernels, FDN reverb, render timing) is only built on Android so far. This
   needs one iOS build.
 - **High audio load on the plain synth demo:** about 30% on the Pixel, not yet investigated.
-- **Faint blips on Android over Bluetooth:** not yet isolated.
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
-- **Libraries not yet public:** they're still installed from local tarballs, and the demo harness still has to move
-  into their example apps.
 - **Apps (section 5):** the MapLibre + PMTiles spike passed on Android (section 5.4); its web half and iOS are not yet
   checked. Next: the monorepo restructure.
