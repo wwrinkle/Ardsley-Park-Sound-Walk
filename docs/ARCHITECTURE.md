@@ -24,7 +24,7 @@ flowchart TB
     walker["Walker<br/>iOS · Android · web demo"]
     admin["Admin<br/>web only, local tool"]
   end
-  data[("Walk data<br/>walk.json + map.pmtiles<br/>one walk, in the repo")]
+  data[("Walk data<br/>zone-data.json + map.pmtiles<br/>one walk, in the repo")]
   subgraph audio["Audio stack (built)"]
     strudel["@strudel/* + superdough<br/>(unmodified)"]
     rns["rn-strudel<br/>AGPL-3.0"]
@@ -160,17 +160,17 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
 
 ```
 walk-data/
-  walk.json      zones (stable ids), geometry, parameters, behaviour references
+  zone-data.json zones (stable ids), geometry, parameters, behaviour references
   map.pmtiles    Protomaps extract of the walk area (with a margin)
 ```
 
 - **One walk only.** The apps know about a single walk, read from `walk-data/`. Multi-walk support can come later.
 
-- **Behaviour is code only.** `walk.json` names behaviours (`"behaviour": "droneSwell"`) that resolve to a TypeScript
+- **Behaviour is code only.** `zone-data.json` names behaviours (`"behaviour": "droneSwell"`) that resolve to a TypeScript
   registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
 - Behaviour functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
   previews.
-- A shared schema plus a Jest test validates `walk.json` against the registry, so a mistyped name fails in CI,
+- A shared schema plus a Jest test validates `zone-data.json` against the registry, so a mistyped name fails in CI,
   not mid-walk.
 
 ### 5.4 Map

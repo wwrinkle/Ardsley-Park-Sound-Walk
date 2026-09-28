@@ -1,4 +1,4 @@
-// The walk's area, hardcoded until walk-data/walk.json and its schema in @sound-walk/core exist
+// The walk's area, hardcoded until walk-data/zone-data.json and its schema in @sound-walk/core exist
 // (docs/ARCHITECTURE.md, section 5.3).
 import type { FeatureCollection } from 'geojson';
 import type { Bounds, Ring } from '@sound-walk/core';
