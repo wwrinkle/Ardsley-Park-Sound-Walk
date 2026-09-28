@@ -1,10 +1,11 @@
 # Sound Walk: architecture
 
 How the system is put together **now**, and what is decided for the parts not yet built. This is a description of
-the current state, kept short on purpose. The debugging history (how each limit below was found, with device evidence)
-is in [CLAUDE.md](../CLAUDE.md); per-feature status is in the two libraries' `COVERAGE.md` files.
+the current state, kept short on purpose. How each limit below was found, with device evidence, is in the two
+libraries' `docs/FINDINGS.md`; per-feature status is in their `COVERAGE.md` files. [CLAUDE.md](../CLAUDE.md) has the
+device workflows.
 
-Last updated: 2026-09-27.
+Last updated: 2026-09-28.
 
 ## 1. What it is
 
@@ -111,7 +112,7 @@ audio from a user gesture.
 ## 4. Hard rules
 
 These are platform limits the code must respect. Each one produced a silent failure or a crash before it was found.
-Details are in CLAUDE.md.
+Details are in the libraries' `docs/FINDINGS.md`.
 
 | Rule | What happens otherwise |
 |---|---|
@@ -128,8 +129,9 @@ Details are in CLAUDE.md.
 
 ## 5. Apps (decided, not yet built)
 
-The repo currently holds a **demo harness** ([App.tsx](../App.tsx)), not the real app. Its demos are moving into the
-libraries' `example/` apps. The design below was agreed on 2026-09-25.
+The repo currently holds a placeholder ([App.tsx](../App.tsx)): one button that plays a test pattern through both
+libraries. The demo harness it replaced moved into the libraries' `example/` apps. The design below was agreed on
+2026-09-25.
 
 ### 5.1 Walker: iOS, Android, web
 
@@ -213,22 +215,22 @@ The audio libraries stay separate repos, consumed as dependencies.
 | Platform | Build | Diagnostics |
 |---|---|---|
 | Android | `npx expo run:android --variant release --no-bundler`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only) | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs |
-| iOS | GitHub Actions unsigned build, then Sideloader over USB (`npm run ios:fetch-ipa && npm run sideload:install`). **Limited by budget:** prefer Android + desktop parity checks. | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
-| Web reference | each library's `web-demo/` (Vite): same demos on stock browser Web Audio | browser devtools |
+| iOS | GitHub Actions unsigned build, then Sideloader over USB (`npm run ios:fetch-ipa && npm run sideload:install`). This repo is private, so its builds cost money: ask first. The libraries' `iOS example build` workflows are free (public repos). | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
+| Web reference | each library's `web-demo/` (Vite): the same rows on stock browser Web Audio / Strudel | browser devtools |
 
-Checks: `npm test` (Jest, JS processor parity against superdough's real classes), `npm run parity` (C++ vs JS kernels),
-the "Measure audio load" card in the demo app (native render time as a share of real time, 2.67 ms budget per
-128-frame block).
+Checks live in the libraries: `npm test` (rn-strudel: JS processor parity against superdough's real classes),
+`npm run parity` (C++ vs JS kernels), the example apps' device suites (`EXPO_PUBLIC_AUTORUN=1`: 109 Web Audio self-tests,
+26 Strudel feature rows), rn-strudel's Benchmarks panel and its audio-load meter (native render time as a share of real
+time, 2.67 ms budget per 128-frame block).
 
 ## 7. Status and open items
 
 **Working on-device.** Real Strudel synth and sample patterns, every effect listed as covered, delay, reverb (FDN by
-default), and screen-lock playback on both iPhone and Pixel.
+default), and screen-lock playback on both iPhone and Pixel. The libraries' device suites pass in full on a Pixel 10,
+an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature rows, 2026-09-28).
 
 **Open**
 
-- **iOS compile unverified:** the newer C++ (kernels, FDN reverb, render timing) is only built on Android so far. This
-  needs one iOS build.
 - **High audio load on the plain synth demo:** about 30% on the Pixel, not yet investigated.
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
 - **Apps (section 5):** the MapLibre + PMTiles spike passed on Android (section 5.4); its web half and iOS are not yet
