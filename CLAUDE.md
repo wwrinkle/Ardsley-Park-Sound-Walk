@@ -10,6 +10,10 @@ The React Native (Expo) rewrite of Soundwalk, a location-reactive generative mus
 Capacitor/WKWebView, now the sibling repo `Sound_Walk_capacitor` (GitHub `wwrinkle/Sound_Walk_capacitor`). This repo is
 `wwrinkle/Sound_Walk` (private).
 
+**Layout:** an npm workspaces monorepo (ARCHITECTURE.md section 5.5): `apps/walker` (the Expo app), `apps/admin`
+(Vite), `packages/core`, `packages/map`, `walk-data/`. Run `npm install` at the root only; dependencies hoist to the
+root `node_modules`. The sideload scripts stay at the root.
+
 **Why React Native:** WKWebView throttles `setInterval` / `setTimeout` almost to zero once the screen locks, even with
 `UIBackgroundModes: audio`, an active audio session and a playing keep-alive `<audio>` element. A 92-second locked
 test scheduled one note. Strudel's scheduler is timer-driven, so it died under lock. This was proven with device syslog
@@ -24,7 +28,7 @@ the audio thread. Patterns now keep playing with the screen locked on both iPhon
 | [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat) | MIT | The Web Audio API on React Native: AudioWorkletNode, missing nodes, browser globals, native C++ kernels, the react-native-audio-api patch |
 | [rn-strudel](https://github.com/wwrinkle/rn-strudel) | AGPL-3.0 | Strudel on React Native: `initStrudel()`, superdough processor ports and kernels, working delay/reverb, screen-lock-safe scheduling |
 
-Both are public, installed from GitHub (`github:wwrinkle/...` in package.json), and not on npm. Each has an example app,
+Both are public, installed from GitHub (`github:wwrinkle/...` in apps/walker/package.json), and not on npm. Each has an example app,
 a web demo, a generated COVERAGE.md and a **docs/FINDINGS.md**: everything that behaves differently from a browser and
 why. The chronological debugging log that used to be this file is in git history (`git show 9c55c6b:CLAUDE.md`), and
 its findings are condensed in those two FINDINGS docs.
@@ -37,19 +41,20 @@ its findings are condensed in those two FINDINGS docs.
   react-native-audio-api. If the patch itself changed, it refuses to apply to the old patched copy:
   `rm -rf node_modules/react-native-audio-api && npm install`, then rebuild the native app.
 - **Stale JS on Android:** Gradle doesn't notice changes inside `node_modules`. After updating a library,
-  `rm -rf android/app/build/generated/assets/react` before building.
+  `rm -rf apps/walker/android/app/build/generated/assets/react` before building.
 
 ## Devices
 
 **Android** (Pixel 10 over USB, or the headless emulator for correctness only):
-- Build: `npx expo run:android --variant release --no-bundler`, or `cd android && ./gradlew :app:assembleRelease` then
-  `adb install -r`.
+- Build (from `apps/walker/`): `npx expo run:android --variant release --no-bundler`, or
+  `cd apps/walker/android && ./gradlew :app:assembleRelease` then `adb install -r`.
 - Logs: `adb logcat -v threadtime ReactNativeJS:V AndroidRuntime:E DEBUG:V libc:F '*:S'`, `adb logcat -b crash`.
   For freezes (ANR): `adb bugreport` and read `FS/data/anr/*`.
 - The app stalls behind the lock screen during automated runs, so use `adb shell svc power stayon usb` while testing.
   Restore the setting afterwards with `adb shell settings put global stay_on_while_plugged_in 0`.
 - The headless emulator has no vsync, so `setTimeout` may never fire there.
-- `android/` is generated. After changing `app.json`, run `npx expo prebuild --platform android --no-install`.
+- `apps/walker/android/` is generated. After changing `apps/walker/app.json`, run
+  `npx expo prebuild --platform android --no-install` in `apps/walker/`.
 
 **iOS** (iPhone over USB; this machine is Linux, no Xcode):
 - **This repo's** iOS build (`.github/workflows/ios-sideload-build.yml`, manual) uses paid macOS minutes, because the
@@ -74,6 +79,6 @@ its findings are condensed in those two FINDINGS docs.
 This repo used to hold the demo harness the libraries grew out of: a 960-line `App.tsx` demo screen,
 `src/audio/` (demo patterns, A/B switches, benchmarks, coverage table) and a `web-demo/`. All of it moved into the
 libraries or was duplicated there: their example apps, web demos, COVERAGE.md files and rn-strudel's Benchmarks panel.
-`App.tsx` is now a placeholder with one Play button that checks the audio stack in this app's build, until the walker
+`apps/walker/App.tsx` is now a placeholder with one Play button that checks the audio stack in this app's build, until the walker
 app replaces it (ARCHITECTURE.md section 5). To look anything up, the last commit with the harness is `ba50af7` (e.g.
 `git show ba50af7:App.tsx`).

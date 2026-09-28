@@ -37,8 +37,8 @@ yarn-error.*
 *.tsbuildinfo
 
 # generated native folders
-/ios
-/android
+/apps/walker/ios
+/apps/walker/android
 
 # downloaded sideload tooling / build artifacts
 /build

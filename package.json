@@ -1,37 +1,21 @@
 {
-  "name": "sound_walk",
+  "name": "sound-walk",
   "version": "1.0.0",
-  "main": "index.ts",
-  "dependencies": {
-    "expo": "~57.0.25",
-    "expo-status-bar": "~57.0.1",
-    "react": "19.2.3",
-    "react-native": "0.86.3",
-    "react-native-audio-api": "0.13.5",
-    "react-native-worklets": "0.10.1",
-    "rn-strudel": "github:wwrinkle/rn-strudel",
-    "rn-web-audio-compat": "github:wwrinkle/rn-web-audio-compat"
-  },
-  "devDependencies": {
-    "@types/jest": "29.5.14",
-    "@types/react": "~19.2.2",
-    "eslint": "^9.0.0",
-    "eslint-config-expo": "~57.0.2",
-    "jest": "~29.7.0",
-    "jest-expo": "~57.0.5",
-    "typescript": "~6.0.3"
-  },
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web",
-    "lint": "expo lint",
+    "walker": "npm -w @sound-walk/walker run start",
+    "walker:android": "npm -w @sound-walk/walker run android",
+    "walker:web": "npm -w @sound-walk/walker run web",
+    "admin": "npm -w @sound-walk/admin run dev",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "sideload:fetch": "bash scripts/fetch-sideloader.sh",
     "ios:fetch-ipa": "bash scripts/fetch-ipa.sh",
-    "sideload:install": "bash scripts/sideload-install.sh",
-    "test": "jest --passWithNoTests",
-    "postinstall": "rn-strudel-apply"
-  },
-  "private": true
+    "sideload:install": "bash scripts/sideload-install.sh"
+  }
 }

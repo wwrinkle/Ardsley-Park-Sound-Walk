@@ -55,7 +55,7 @@ runs stock Strudel directly (section 3.4).
 from superdough lives in rn-strudel.
 
 Both libraries are public GitHub repos, installed from there (`github:wwrinkle/<lib>` in
-[package.json](../package.json)). They won't be published to npm.
+[apps/walker/package.json](../apps/walker/package.json)). They won't be published to npm.
 
 ### 3.2 Startup order
 
@@ -129,7 +129,7 @@ Details are in the libraries' `docs/FINDINGS.md`.
 
 ## 5. Apps (decided, not yet built)
 
-The repo currently holds a placeholder ([App.tsx](../App.tsx)): one button that plays a test pattern through both
+The walker currently holds a placeholder ([apps/walker/App.tsx](../apps/walker/App.tsx)): one button that plays a test pattern through both
 libraries. The demo harness it replaced moved into the libraries' `example/` apps. The design below was agreed on
 2026-09-25.
 
@@ -196,9 +196,9 @@ walk-data/
   - Outside the extract the map is blank grey; the real map should clamp the camera to the tile bounds.
   - Not yet verified: iOS, and the web half (maplibre-gl + pmtiles, and rn-strudel's web build through Expo web).
 
-### 5.5 Planned repo layout
+### 5.5 Repo layout
 
-npm workspaces:
+npm workspaces, scaffolded 2026-09-28 (`core`, `map` and `admin` are empty stubs so far):
 
 ```
 apps/walker/     Expo + Expo Router (iOS, Android, web)
@@ -214,7 +214,7 @@ The audio libraries stay separate repos, consumed as dependencies.
 
 | Platform | Build | Diagnostics |
 |---|---|---|
-| Android | `npx expo run:android --variant release --no-bundler`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only) | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs |
+| Android | `npx expo run:android --variant release --no-bundler` in `apps/walker/`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only) | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs |
 | iOS | GitHub Actions unsigned build, then Sideloader over USB (`npm run ios:fetch-ipa && npm run sideload:install`). This repo is private, so its builds cost money: ask first. The libraries' `iOS example build` workflows are free (public repos). | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
 | Web reference | each library's `web-demo/` (Vite): the same rows on stock browser Web Audio / Strudel | browser devtools |
 

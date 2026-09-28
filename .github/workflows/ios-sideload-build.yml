@@ -24,15 +24,16 @@ jobs:
         run: npm ci
 
       - name: Generate native iOS project
+        working-directory: apps/walker
         run: npx expo prebuild -p ios --no-install
 
       - name: Install CocoaPods dependencies
-        working-directory: ios
+        working-directory: apps/walker/ios
         run: pod install
 
       - name: Discover workspace and scheme
         id: xc
-        working-directory: ios
+        working-directory: apps/walker/ios
         run: |
           WORKSPACE=$(ls -d *.xcworkspace | head -n1)
           # The workspace's schemes list includes shared schemes from individual
@@ -44,7 +45,7 @@ jobs:
           echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
 
       - name: Build unsigned .app for a real device
-        working-directory: ios
+        working-directory: apps/walker/ios
         run: |
           xcodebuild \
             -workspace "${{ steps.xc.outputs.workspace }}" \
@@ -59,12 +60,12 @@ jobs:
             build
 
       - name: Package as unsigned .ipa
-        working-directory: ios
+        working-directory: apps/walker/ios
         run: |
           APP_PATH=$(find build/Build/Products -maxdepth 2 -name "*.app" | head -n1)
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          zip -r ../SoundWalk-unsigned.ipa Payload
+          zip -r "$GITHUB_WORKSPACE/SoundWalk-unsigned.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
