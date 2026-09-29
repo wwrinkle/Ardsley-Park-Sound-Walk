@@ -4,6 +4,6 @@ import type { MapAssets } from './style';
 export function mapAssets(): MapAssets {
   return {
     glyphs: `${window.location.origin}/glyphs/{fontstack}/{range}.pbf`,
-    sprite: `${window.location.origin}/sprites/light`,
+    sprites: `${window.location.origin}/sprites`,
   };
 }

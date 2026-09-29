@@ -31,6 +31,9 @@ const SPRITE_NAMES = {
   'light.spritepng': 'light.png',
   'light-2x.spritepng': 'light@2x.png',
   'light-2x.json': 'light@2x.json',
+  'walk.spritepng': 'walk.png',
+  'walk-2x.spritepng': 'walk@2x.png',
+  'walk-2x.json': 'walk@2x.json',
 };
 for (const [stored, served] of Object.entries(SPRITE_NAMES)) {
   fs.renameSync(path.resolve(publicDir, 'sprites', stored), path.resolve(publicDir, 'sprites', served));

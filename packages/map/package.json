@@ -8,23 +8,24 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^26.2.1",
     "@protomaps/basemaps": "^5.7.2",
     "@sound-walk/core": "*",
     "maplibre-gl": "^6.11.2",
-    "pmtiles": "^4.5.0",
-    "@maplibre/maplibre-gl-style-spec": "^26.2.1"
+    "pmtiles": "^4.5.0"
   },
   "peerDependencies": {
-    "react": "*",
-    "react-native": "*",
     "@maplibre/maplibre-react-native": "^11.4.0",
     "expo-asset": "*",
-    "expo-file-system": "*"
+    "expo-file-system": "*",
+    "react": "*",
+    "react-native": "*"
   },
   "devDependencies": {
-    "typescript": "~6.0.3",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/geojson": "^7946.0.16",
-    "@types/react": "~19.2.2"
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3"
   },
   "peerDependenciesMeta": {
     "react-native": {

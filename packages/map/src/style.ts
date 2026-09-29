@@ -30,12 +30,52 @@ function fillWithOutline(kind: string, fill: string, outline: string): LayerSpec
 const PARK_DETAIL_LAYERS: LayerSpecification[] = [
   ...fillWithOutline('pitch', '#bfe3c0', '#8cc49f'),
   ...fillWithOutline('playground', '#f1e2b8', '#d4b76e'),
+  // Nature reserves get the same green as parks, so a dashed edge shows where one ends and the other begins.
+  {
+    id: 'landuse_nature_reserve_outline',
+    type: 'line',
+    source: 'protomaps',
+    'source-layer': 'landuse',
+    filter: ['==', ['get', 'kind'], 'nature_reserve'],
+    paint: { 'line-color': '#4f8f6a', 'line-width': 1.2, 'line-dasharray': [3, 2] },
+  },
 ];
+
+// Small channelled streams (OpenStreetMap waterway=drain, like Ardsley Creek) are drawn and labelled like streams.
+// Protomaps only draws rivers and streams.
+const STREAM_KINDS_ADDED = ['drain'];
+
+// Kinds of POI the Protomaps pois layer leaves out that the walk shows, with their icons (from the walk sprite,
+// scripts/build-walk-sprite.mjs).
+const POI_ICONS_ADDED: Record<string, string> = { information: 'walk:information' };
+
+// Adjusts Protomaps layers in place: extra stream kinds, extra POI kinds and icons.
+function adjust(layer: LayerSpecification): LayerSpecification {
+  const l = layer as LayerSpecification & { filter?: unknown[]; layout?: Record<string, unknown> };
+  if (l.id === 'water_stream' || l.id === 'water_waterway_label') {
+    // Legacy filter: ["in", "kind", "river", "stream"]
+    return { ...l, filter: [...(l.filter as unknown[]), ...STREAM_KINDS_ADDED] } as LayerSpecification;
+  }
+  if (l.id === 'pois') {
+    // ["all", ["in", ["get", "kind"], ["literal", [...kinds]]], ...]; icon-image: ["match", ["get", "kind"], ...]
+    const filter = structuredClone(l.filter) as unknown[];
+    const kinds = ((filter[1] as unknown[])[2] as unknown[])[1] as string[];
+    kinds.push(...Object.keys(POI_ICONS_ADDED));
+    const icon = [
+      'match',
+      ['get', 'kind'],
+      ...Object.entries(POI_ICONS_ADDED).flat(),
+      l.layout?.['icon-image'],
+    ];
+    return { ...l, filter, layout: { ...l.layout, 'icon-image': icon } } as LayerSpecification;
+  }
+  return layer;
+}
 
 // The Protomaps base layers with the sports fields and playgrounds just above its parks and green spaces, below
 // water and roads.
 function baseLayers(): LayerSpecification[] {
-  const base = layers('protomaps', FLAVOR);
+  const base = layers('protomaps', FLAVOR).map(adjust);
   const at = base.findIndex((layer) => layer.id === 'landuse_urban_green') + 1;
   return at > 0 ? [...base.slice(0, at), ...PARK_DETAIL_LAYERS, ...base.slice(at)] : [...base, ...PARK_DETAIL_LAYERS];
 }
@@ -43,16 +83,24 @@ function baseLayers(): LayerSpecification[] {
 // Where the bundled label fonts and icon sprites are served from (nativeAssets.ts, webAssets.ts).
 export type MapAssets = {
   glyphs: string; // template with {fontstack} and {range}
-  sprite: string; // base URL; MapLibre appends .json / .png (and @2x)
+  sprites: string; // folder holding light* (Protomaps) and walk* (ours); MapLibre appends .json / .png (and @2x)
 };
 
 // The Protomaps light basemap over the walk's bundled tiles, the overlay above it, then English labels, POIs and
 // road/place icons on top. Without assets the map has no labels or icons.
 export function buildWalkStyle(tilesUrl: string, overlay: FeatureCollection, assets?: MapAssets | null): StyleSpecification {
-  const labels = assets ? layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }) : [];
+  const labels = assets ? layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust) : [];
   return {
     version: 8,
-    ...(assets ? { glyphs: assets.glyphs, sprite: assets.sprite } : {}),
+    ...(assets
+      ? {
+          glyphs: assets.glyphs,
+          sprite: [
+            { id: 'default', url: `${assets.sprites}/light` },
+            { id: 'walk', url: `${assets.sprites}/walk` },
+          ],
+        }
+      : {}),
     sources: {
       protomaps: {
         type: 'vector',

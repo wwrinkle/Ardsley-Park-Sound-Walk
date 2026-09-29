@@ -214,6 +214,13 @@ walk-data/
   - **Sports fields and playgrounds:** the tiles have both (OpenStreetMap `leisure=pitch` / `playground`, landuse kinds
     `pitch` and `playground`), but the Protomaps style skips pitches and fills playgrounds in the park green. `style.ts`
     adds a fill and outline for each above the park layers. The pitch shapes don't carry the sport.
+  - **Other features Protomaps hides** (checked by running every feature near Ardsley Park through the style):
+    `waterway=drain` streams like Ardsley Creek (now drawn and labelled like streams), nature reserves in the park
+    green (now with a dashed edge), and POI kinds outside its list (the park's information board is now shown). Stop
+    signs and pedestrian crossings stay hidden. Icons Protomaps' sheet lacks come from a second sheet, `walk*`
+    (`packages/map/scripts/build-walk-sprite.mjs`), referenced as `walk:<name>`.
+  - **Field sports:** OpenStreetMap has a `sport` on every field in Ardsley Park (baseball, softball, soccer, basketball,
+    hockey, two tennis courts; no names), but Protomaps' tiles drop it: pitch shapes carry only `kind`.
   - **Android works** (Pixel 10, release build): tiles, zone fill, dashed outlines and the pin all draw; tapping moves
     the pin. The headless emulator (software GL) draws the tiles and the fill but not the pin (`ViewAnnotation`) or the
     dashed line layers, and logs no errors, so use it for logic, not for judging how the map looks.

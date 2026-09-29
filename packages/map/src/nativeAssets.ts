@@ -1,6 +1,6 @@
 // MapLibre Native reads glyphs and sprites through URLs: a {fontstack}/{range}.pbf template, and a sprite base it
 // appends @2x.json / @2x.png to. The bundled files need that layout on disk, but expo-asset gives each one a hashed name
-// in a flat cache folder, so this copies them into cache/glyphs/<font>/<range>.pbf and cache/sprites/light*.
+// in a flat cache folder, so this copies them into cache/glyphs/<font>/<range>.pbf and cache/sprites/{light,walk}*.
 // Glyphs: one Latin range per font, since every name in the walk's tile extract is ASCII.
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -19,6 +19,10 @@ const SPRITE_FILES = [
   { name: 'light@2x.png', module: require('../sprites/light-2x.spritepng') },
   { name: 'light.json', json: require('../sprites/light.json') },
   { name: 'light@2x.json', json: require('../sprites/light-2x.json') },
+  { name: 'walk.png', module: require('../sprites/walk.spritepng') },
+  { name: 'walk@2x.png', module: require('../sprites/walk-2x.spritepng') },
+  { name: 'walk.json', json: require('../sprites/walk.json') },
+  { name: 'walk@2x.json', json: require('../sprites/walk-2x.json') },
 ];
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -53,7 +57,7 @@ export function prepareMapAssets(): Promise<MapAssets> {
     }
     return {
       glyphs: `${withoutSlash(glyphs.uri)}/{fontstack}/{range}.pbf`,
-      sprite: `${withoutSlash(sprites.uri)}/light`,
+      sprites: withoutSlash(sprites.uri),
     };
   })();
   prepared.catch(() => {
