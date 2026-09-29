@@ -1,12 +1,24 @@
 // Native SoundMap: @maplibre/maplibre-react-native. Proven on Android in the spike (docs/ARCHITECTURE.md, section 5.4).
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Camera, Map, ViewAnnotation } from '@maplibre/maplibre-react-native';
-import { buildWalkStyle } from './style';
+import { buildWalkStyle, type MapAssets } from './style';
+import { prepareMapAssets } from './nativeAssets';
 import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
 
 export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, pinColor, onPinChange }: SoundMapProps) {
-  const mapStyle = useMemo(() => buildWalkStyle(tilesUrl, overlay), [tilesUrl, overlay]);
+  // undefined while the fonts and sprites are being copied, null if that failed (the map then has no labels or icons).
+  const [assets, setAssets] = useState<MapAssets | null | undefined>(undefined);
+  useEffect(() => {
+    prepareMapAssets()
+      .then(setAssets)
+      .catch((err) => {
+        console.warn('[SoundMap] fonts/sprites unavailable, no labels or icons', err);
+        setAssets(null);
+      });
+  }, []);
+  const mapStyle = useMemo(() => buildWalkStyle(tilesUrl, overlay, assets), [tilesUrl, overlay, assets]);
+  if (assets === undefined) return <View style={styles.map} />;
   return (
     <Map style={styles.map} mapStyle={mapStyle} onPress={(e) => onPinChange(e.nativeEvent.lngLat)}>
       <Camera initialViewState={{ bounds }} maxBounds={maxBounds} minZoom={minZoom} />

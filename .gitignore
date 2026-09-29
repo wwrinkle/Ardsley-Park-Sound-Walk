@@ -44,5 +44,7 @@ yarn-error.*
 /build
 /sideloader-cli-x86_64-linux-gnu
 
-# maplibre-gl web worker, copied by packages/map/scripts/copy-web-worker.js
+# maplibre-gl web worker, map glyphs and sprites, copied by packages/map/scripts/copy-web-assets.js
 /apps/*/public/maplibre/
+/apps/*/public/glyphs/
+/apps/*/public/sprites/

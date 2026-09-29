@@ -7,12 +7,13 @@ import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { buildWalkStyle, OVERLAY_SOURCE } from './style';
 import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
+import { mapAssets } from './webAssets';
 
 // maplibre-gl carries a newer copy of the style-spec types than maplibre-react-native pins (26.2.1), which style.ts
 // is typed against. They differ only in "font-faces", which the walk's style doesn't use.
 type WebStyle = Exclude<MapOptions['style'], string | undefined>;
 
-// Where the web app serves maplibre-gl's worker: scripts/copy-web-worker.js copies it into the app's public/ folder.
+// Where the web app serves maplibre-gl's worker: scripts/copy-web-assets.js copies it into the app's public/ folder.
 const WORKER_PATH = '/maplibre/maplibre-gl-worker.mjs';
 
 let maplibreSetUp = false;
@@ -38,7 +39,7 @@ export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, p
     setUpMaplibre();
     const m = new MapLibreMap({
       container: container.current!,
-      style: buildWalkStyle(tilesUrl, latest.current.overlay) as WebStyle,
+      style: buildWalkStyle(tilesUrl, latest.current.overlay, mapAssets()) as WebStyle,
       bounds,
       maxBounds,
       minZoom,

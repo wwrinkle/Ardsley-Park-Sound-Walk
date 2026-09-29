@@ -9,6 +9,7 @@
     "@sound-walk/map": "*",
     "expo": "~57.0.25",
     "expo-asset": "~57.0.18",
+    "expo-file-system": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -36,7 +37,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --passWithNoTests",
-    "postinstall": "rn-strudel-apply && node ../../packages/map/scripts/copy-web-worker.js public"
+    "postinstall": "rn-strudel-apply && node ../../packages/map/scripts/copy-web-assets.js public"
   },
   "private": true
 }

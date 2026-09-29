@@ -17,7 +17,9 @@
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
-    "@maplibre/maplibre-react-native": "^11.4.0"
+    "@maplibre/maplibre-react-native": "^11.4.0",
+    "expo-asset": "*",
+    "expo-file-system": "*"
   },
   "devDependencies": {
     "typescript": "~6.0.3",
@@ -29,6 +31,12 @@
       "optional": true
     },
     "@maplibre/maplibre-react-native": {
+      "optional": true
+    },
+    "expo-asset": {
+      "optional": true
+    },
+    "expo-file-system": {
       "optional": true
     }
   }

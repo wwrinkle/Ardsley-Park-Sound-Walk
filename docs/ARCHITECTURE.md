@@ -187,7 +187,7 @@ walk-data/
     that copies it from the APK into the cache dir and returns a real `file://` path; the vector source URL is
     `pmtiles://` + that path. No manual copy step. Loads ~0.4 s after mount; also cold-starts in airplane mode.
   - Style: `@protomaps/basemaps` `layers(...)` with symbol layers dropped (labels need glyph fonts, a network fetch).
-    Bundling glyphs for offline labels is still to do.
+    Labels were added later with bundled glyphs (see packages/map below).
   - Audio: the map costs nothing measurable. Synth demo load 27.5% unmounted, 30.6% idle map, 26.6% while panning
     hard (1 over-budget callback, within normal spread). Plays through screen lock with the map mounted (AAudio stream
     stays started, no scheduler skips), and the map redraws after unlock.
@@ -201,6 +201,16 @@ walk-data/
     and drag, and rn-strudel playing through Expo web.
   - maplibre-gl 6 finds its worker through `import.meta.url`, which Metro rewrites. `packages/map/scripts/copy-web-worker.js`
     (the walker's postinstall) copies the worker into `public/maplibre/`, and `SoundMap.tsx` calls `setWorkerUrl`.
+  - **Labels, offline:** English labels from `layers(..., { labelsOnly: true, lang: 'en' })`, drawn above the overlay.
+    The fonts are Protomaps' Noto Sans glyphs (SIL OFL, `packages/map/glyphs/OFL.txt`), renamed without spaces
+    (`NotoSans-Regular`, `-Medium`, `-Italic`), one range each (`0-255`): every name in the current extract is ASCII.
+    If a new extract has non-ASCII names, add the ranges they need from `protomaps/basemaps-assets`. Web serves them
+    from `public/glyphs/`. Native copies them into `cache/glyphs/<font>/<range>.pbf` (`nativeGlyphs.ts`), because
+    MapLibre reads them through a `{fontstack}/{range}` URL template. Verified on web and the Pixel 10.
+  - **POIs and icons:** Protomaps' `sprites/v4/light` sheet (MIT, from tangrams/icons; `packages/map/sprites/`) gives
+    the POI, one-way arrow, highway shield and town icons. The 2x files are stored as `light-2x.*` because Metro reads
+    `light@2x.png` as a screen-density variant of `light.png`; both copy steps restore the `@2x` names MapLibre asks
+    for. Native writes the sprite JSON back out from the imported object (Metro treats `.json` as code). Verified on web.
   - **Android works** (Pixel 10, release build): tiles, zone fill, dashed outlines and the pin all draw; tapping moves
     the pin. The headless emulator (software GL) draws the tiles and the fill but not the pin (`ViewAnnotation`) or the
     dashed line layers, and logs no errors, so use it for logic, not for judging how the map looks.
