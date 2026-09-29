@@ -1,6 +1,6 @@
 // The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views. The walk plays by itself: every
-// playing zone's behavior, stacked (walkPattern), through rn-strudel and rn-web-audio-compat, starting when the dot is
-// in a zone and stopping when it's in none (useWalkPlayback). Browsers only start audio from a click, so on web a Start
+// playing zone's behavior, stacked (walkPattern), through rn-strudel and rn-web-audio-compat. Playback starts when the
+// walker opens, silent until the dot is in a zone (useWalkPlayback). Browsers only start audio from a click, so on web a Start
 // screen comes first, and the map loads after it.
 // - Walk view: the map and the walker's dot. The dot follows GPS (solid, with its accuracy circle); dragged,
 //   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
@@ -96,10 +96,10 @@ function Walker() {
     ? `GPS: ${gps.error}`
     : HAS_GPS && !values.position
       ? 'Waiting for GPS…'
-      : playback.state === 'starting'
-        ? 'Starting the music…'
-        : !playback.inWalk
-          ? 'Walk into the park to hear the music.'
+      : !playback.inWalk
+        ? 'Walk into the park to hear the music.'
+        : playback.state === 'starting'
+          ? 'Starting the music…'
           : null;
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>

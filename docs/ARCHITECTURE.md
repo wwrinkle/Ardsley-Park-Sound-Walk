@@ -159,15 +159,15 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     edge. A zone switches on 4 m inside and off 4 m outside, so standing on a hard edge doesn't flicker it. The pin
     gets no band.
 - **Two map views** (decided 2026-09-28, built 2026-09-29; a Walk | Rich toggle on the map), on every platform:
-  - **No play button** (decided 2026-09-29). The music starts when the position (GPS or the dragged dot) is in a
-    playing zone and stops when it's in none (`useWalkPlayback`, `apps/walker/src/useWalkPlayback.ts`). Outside, the
-    walker shows "Walk into the park to hear the music." Browsers only start audio from a user gesture, so on web a
-    Start screen (one big ▶ Start button) comes first, and the map loads after it (`audioGate.web.ts`; Firefox's
-    `navigator.getAutoplayPolicy` can skip it). Native has no Start screen.
-    - **Not yet checked on a device:** starting from the background, when a walker enters the park with the screen
-      locked. The scheduler's `start()` starts the Android playback service and activates the iOS audio session, and
-      both platforms restrict doing that from the background. If it fails there, keep the scheduler running from
-      launch and play `silence` outside the zones instead of stopping.
+  - **No play button** (decided 2026-09-29). Playback can't be assumed to start from the background on iOS or
+    Android (the scheduler's `start()` starts the Android playback service and activates the iOS audio session, and
+    both platforms restrict that), so the scheduler starts as soon as the walker opens and never stops
+    (`useWalkPlayback`, `apps/walker/src/useWalkPlayback.ts`). Outside every zone it plays `silence`, and the music
+    comes in when the position (GPS or the dragged dot) enters a zone and goes quiet when it leaves. Outside, the
+    walker shows "Walk into the park to hear the music." Web does the same. Browsers only start audio from a user
+    gesture, so on web a Start screen (one big ▶ Start button) comes first, and the map loads after it
+    (`audioGate.web.ts`; Firefox's `navigator.getAutoplayPolicy` can skip it). Native has no Start screen. The cost:
+    the Android playback notification shows, and the audio thread runs, for as long as the walker is open.
   - **Walk view** (the default): the map and the walker's dot. Nothing about how the sound is
     made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid blue with an
     accuracy circle. Once dragged it is hollow, without the circle, and a "Back to GPS" button appears, so it's clear
@@ -265,8 +265,7 @@ walk-data/
     to **one Strudel pattern**, free to do any calculation first. `BEHAVIOR_SOUNDS` in `behaviors/index.ts` imports
     them by hand (Metro only bundles imports it can see) and is typed over the registry's names, so a behavior
     without a sound is a type error. A behavior that throws or returns something other than a pattern is skipped
-    with a warning, and the rest still play. The walker starts and stops playback itself (section 5.1, no play button), and while playing rebuilds the
-    pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
+    with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
     the pin out of the zones goes silent mid-play.
 
 - **Behavior is code only.** `zone-data.json` names behaviors (`"behavior": "droneSwell"`) that resolve to a TypeScript
