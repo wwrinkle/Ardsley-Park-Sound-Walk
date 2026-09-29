@@ -1,5 +1,5 @@
 import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps';
-import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import type { FilterSpecification, LayerSpecification, StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { FeatureCollection } from 'geojson';
 
 export const OVERLAY_SOURCE = 'walk';
@@ -9,6 +9,36 @@ export const OVERLAY_SOURCE = 'walk';
 export const FONTS = { regular: 'NotoSans-Regular', bold: 'NotoSans-Medium', italic: 'NotoSans-Italic' };
 
 const FLAVOR: Flavor = { ...namedFlavor('light'), ...FONTS };
+
+// Sports fields and playgrounds, so they stand out inside parks. The tiles have both (landuse kinds "pitch" and
+// "playground", from OpenStreetMap). The Protomaps style doesn't draw pitches, and fills playgrounds in the same green
+// as parks. The pitch shapes don't say which sport.
+function fillWithOutline(kind: string, fill: string, outline: string): LayerSpecification[] {
+  const filter: FilterSpecification = ['==', ['get', 'kind'], kind];
+  const common = { source: 'protomaps', 'source-layer': 'landuse', filter };
+  return [
+    { id: `landuse_${kind}`, type: 'fill', ...common, paint: { 'fill-color': fill } },
+    {
+      id: `landuse_${kind}_outline`,
+      type: 'line',
+      ...common,
+      paint: { 'line-color': outline, 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.5, 18, 1.5] },
+    },
+  ];
+}
+
+const PARK_DETAIL_LAYERS: LayerSpecification[] = [
+  ...fillWithOutline('pitch', '#bfe3c0', '#8cc49f'),
+  ...fillWithOutline('playground', '#f1e2b8', '#d4b76e'),
+];
+
+// The Protomaps base layers with the sports fields and playgrounds just above its parks and green spaces, below
+// water and roads.
+function baseLayers(): LayerSpecification[] {
+  const base = layers('protomaps', FLAVOR);
+  const at = base.findIndex((layer) => layer.id === 'landuse_urban_green') + 1;
+  return at > 0 ? [...base.slice(0, at), ...PARK_DETAIL_LAYERS, ...base.slice(at)] : [...base, ...PARK_DETAIL_LAYERS];
+}
 
 // Where the bundled label fonts and icon sprites are served from (nativeAssets.ts, webAssets.ts).
 export type MapAssets = {
@@ -32,7 +62,7 @@ export function buildWalkStyle(tilesUrl: string, overlay: FeatureCollection, ass
       [OVERLAY_SOURCE]: { type: 'geojson', data: overlay },
     },
     layers: [
-      ...layers('protomaps', FLAVOR),
+      ...baseLayers(),
       {
         id: 'zone-fill',
         type: 'fill',

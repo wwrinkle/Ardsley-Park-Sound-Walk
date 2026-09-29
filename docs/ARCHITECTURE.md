@@ -211,6 +211,9 @@ walk-data/
     the POI, one-way arrow, highway shield and town icons. The 2x files are stored as `light-2x.*` because Metro reads
     `light@2x.png` as a screen-density variant of `light.png`; both copy steps restore the `@2x` names MapLibre asks
     for. Native writes the sprite JSON back out from the imported object (Metro treats `.json` as code). Verified on web.
+  - **Sports fields and playgrounds:** the tiles have both (OpenStreetMap `leisure=pitch` / `playground`, landuse kinds
+    `pitch` and `playground`), but the Protomaps style skips pitches and fills playgrounds in the park green. `style.ts`
+    adds a fill and outline for each above the park layers. The pitch shapes don't carry the sport.
   - **Android works** (Pixel 10, release build): tiles, zone fill, dashed outlines and the pin all draw; tapping moves
     the pin. The headless emulator (software GL) draws the tiles and the fill but not the pin (`ViewAnnotation`) or the
     dashed line layers, and logs no errors, so use it for logic, not for judging how the map looks.
