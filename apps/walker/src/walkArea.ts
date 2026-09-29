@@ -2,7 +2,7 @@
 // (docs/ARCHITECTURE.md, section 5.3).
 import type { FeatureCollection } from 'geojson';
 import type { Bounds, Ring } from '@sound-walk/core';
-import fieldSports from '../../../walk-data/field-sports.json';
+import parkLabels from '../../../walk-data/park-labels.json';
 
 // Smallest box around the whole walk.
 export const WALK_BOUNDS: Bounds = [-75.154005, 40.124455, -75.146554, 40.128729];
@@ -33,5 +33,5 @@ export const WALK_OVERLAY: FeatureCollection = {
   ],
 };
 
-// The sport on each field (scripts/fetch-field-sports.mjs).
-export const FIELD_SPORTS = fieldSports as FeatureCollection;
+// The sport on each field, and the playgrounds (scripts/fetch-park-labels.mjs).
+export const PARK_LABELS = parkLabels as FeatureCollection;

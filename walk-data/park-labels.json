@@ -4,6 +4,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Baseball",
     "sport": "baseball",
     "osm": "way/590906002"
@@ -19,6 +20,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Softball",
     "sport": "softball",
     "osm": "way/590906003"
@@ -34,6 +36,22 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "playground",
+    "label": "Playground",
+    "osm": "way/590906005"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.150679,
+     40.125864
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "pitch",
     "label": "Skateboard",
     "sport": "skateboard",
     "osm": "way/607796954"
@@ -49,6 +67,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Basketball",
     "sport": "basketball",
     "osm": "way/607796955"
@@ -64,6 +83,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Soccer",
     "sport": "soccer",
     "osm": "way/607796958"
@@ -79,6 +99,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Batting cage",
     "sport": "batting_cage",
     "osm": "way/607796963"
@@ -94,6 +115,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Baseball",
     "sport": "baseball",
     "osm": "way/607796964"
@@ -109,6 +131,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Softball",
     "sport": "softball",
     "osm": "way/607796966"
@@ -124,6 +147,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Softball",
     "sport": "softball",
     "osm": "way/607796967"
@@ -139,6 +163,37 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "playground",
+    "label": "Playground",
+    "osm": "way/607797126"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.143882,
+     40.129492
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "playground",
+    "label": "Playground",
+    "osm": "way/607797129"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.142896,
+     40.129119
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "pitch",
     "label": "Basketball",
     "sport": "basketball",
     "osm": "way/659585539"
@@ -154,6 +209,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Hockey",
     "sport": "hockey",
     "osm": "way/659585542"
@@ -169,6 +225,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Tennis",
     "sport": "tennis",
     "osm": "way/659585543"
@@ -184,6 +241,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Tennis",
     "sport": "tennis",
     "osm": "way/659585544"
@@ -199,6 +257,7 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "pitch",
     "label": "Soccer",
     "sport": "soccer",
     "osm": "way/1098412527"

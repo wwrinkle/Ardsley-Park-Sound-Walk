@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { addProtocol, setWorkerUrl, Map as MapLibreMap, Marker, type GeoJSONSource, type LngLat as MapLngLat, type MapOptions } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { buildWalkStyle, FIELD_SPORTS_SOURCE, OVERLAY_SOURCE } from './style';
+import { buildWalkStyle, PARK_LABELS_SOURCE, OVERLAY_SOURCE } from './style';
 import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
 import { mapAssets } from './webAssets';
 
@@ -30,7 +30,7 @@ export function SoundMap({
   maxBounds,
   minZoom,
   overlay,
-  fieldSports,
+  parkLabels,
   pin,
   pinColor,
   onPinChange,
@@ -39,9 +39,9 @@ export function SoundMap({
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
   // The map's event handlers are bound once, so they read the latest props through refs.
-  const latest = useRef({ onPinChange, overlay, fieldSports, pin });
+  const latest = useRef({ onPinChange, overlay, parkLabels, pin });
   useEffect(() => {
-    latest.current = { onPinChange, overlay, fieldSports, pin };
+    latest.current = { onPinChange, overlay, parkLabels, pin };
   });
 
   // One map per tile source. The view options only apply when it's created, as on native.
@@ -49,7 +49,7 @@ export function SoundMap({
     setUpMaplibre();
     const m = new MapLibreMap({
       container: container.current!,
-      style: buildWalkStyle(tilesUrl, latest.current.overlay, mapAssets(), latest.current.fieldSports) as WebStyle,
+      style: buildWalkStyle(tilesUrl, latest.current.overlay, mapAssets(), latest.current.parkLabels) as WebStyle,
       bounds,
       maxBounds,
       minZoom,
@@ -92,8 +92,8 @@ export function SoundMap({
   }, [overlay]);
 
   useEffect(() => {
-    if (fieldSports) map.current?.getSource<GeoJSONSource>(FIELD_SPORTS_SOURCE)?.setData(fieldSports);
-  }, [fieldSports]);
+    if (parkLabels) map.current?.getSource<GeoJSONSource>(PARK_LABELS_SOURCE)?.setData(parkLabels);
+  }, [parkLabels]);
 
   return (
     <div style={{ position: 'relative', flex: 1, width: '100%', height: '100%', minHeight: 0 }}>

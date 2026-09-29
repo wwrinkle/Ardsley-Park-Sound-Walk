@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Writes walk-data/field-sports.json: one point per sports field in the map area, labelled with its sport. The
-// Protomaps tiles have the field shapes but drop OpenStreetMap's sport tag, so this asks OpenStreetMap directly
-// (Overpass API). Re-run after re-cutting walk-data/map.pmtiles: npm run walk-data:field-sports
+// Writes walk-data/park-labels.json: one labelled point per sports field (its sport) and playground (its name, or
+// "Playground") in the map area. The Protomaps tiles have the shapes but drop OpenStreetMap's sport tag and names on
+// them, so this asks OpenStreetMap directly (Overpass API). Re-run after re-cutting walk-data/map.pmtiles:
+// npm run walk-data:park-labels
 // The data is © OpenStreetMap contributors (ODbL), credited in the map's attribution.
 import fs from 'fs';
 import path from 'path';
@@ -9,7 +10,7 @@ import { fileURLToPath } from 'url';
 import { PMTiles } from 'pmtiles';
 
 const WALK_DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'walk-data');
-const OUT = path.join(WALK_DATA, 'field-sports.json');
+const OUT = path.join(WALK_DATA, 'park-labels.json');
 
 // The tile extract's bounds, from its header.
 const buf = fs.readFileSync(path.join(WALK_DATA, 'map.pmtiles'));
@@ -19,11 +20,15 @@ const source = {
 };
 const { minLon, minLat, maxLon, maxLat } = await new PMTiles(source).getHeader();
 
-const query = `[out:json][timeout:60];way(${minLat},${minLon},${maxLat},${maxLon})[leisure=pitch][sport];out tags geom;`;
+const bbox = `${minLat},${minLon},${maxLat},${maxLon}`;
+const query =
+  `[out:json][timeout:60];` +
+  `(way(${bbox})[leisure=pitch][sport];way(${bbox})[leisure=playground];node(${bbox})[leisure=playground];);` +
+  `out tags geom;`;
 const res = await fetch('https://overpass-api.de/api/interpreter', {
   method: 'POST',
   // Overpass refuses requests without an identifying User-Agent.
-  headers: { 'User-Agent': 'SoundWalk-walk-data/1.0 (fetch-field-sports.mjs)' },
+  headers: { 'User-Agent': 'SoundWalk-walk-data/1.0 (fetch-park-labels.mjs)' },
   body: new URLSearchParams({ data: query }),
 });
 if (!res.ok) throw new Error(`Overpass: HTTP ${res.status} ${await res.text()}`);
@@ -53,14 +58,26 @@ function centroid(points) {
   return [x / (3 * a), y / (3 * a)];
 }
 
+const round = (v) => Math.round(v * 1e6) / 1e6;
+
 const features = elements
-  .filter((e) => e.type === 'way' && e.geometry?.length > 2)
-  .sort((a, b) => a.id - b.id)
-  .map((e) => ({
-    type: 'Feature',
-    properties: { label: label(e.tags.sport), sport: e.tags.sport, osm: `way/${e.id}` },
-    geometry: { type: 'Point', coordinates: centroid(e.geometry).map((v) => Math.round(v * 1e6) / 1e6) },
-  }));
+  .filter((e) => (e.type === 'way' && e.geometry?.length > 2) || e.type === 'node')
+  .sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)
+  .map((e) => {
+    const playground = e.tags.leisure === 'playground';
+    const coordinates = e.type === 'node' ? [e.lon, e.lat] : centroid(e.geometry);
+    return {
+      type: 'Feature',
+      properties: {
+        kind: playground ? 'playground' : 'pitch',
+        label: playground ? (e.tags.name ?? 'Playground') : label(e.tags.sport),
+        ...(playground ? {} : { sport: e.tags.sport }),
+        osm: `${e.type}/${e.id}`,
+      },
+      geometry: { type: 'Point', coordinates: coordinates.map(round) },
+    };
+  });
 
 fs.writeFileSync(OUT, JSON.stringify({ type: 'FeatureCollection', features }, null, 1) + '\n');
-console.log(`${features.length} fields written to ${path.relative(process.cwd(), OUT)}`);
+const count = (kind) => features.filter((f) => f.properties.kind === kind).length;
+console.log(`${count('pitch')} fields and ${count('playground')} playgrounds written to ${path.relative(process.cwd(), OUT)}`);

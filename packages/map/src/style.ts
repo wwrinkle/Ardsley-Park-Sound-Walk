@@ -3,7 +3,7 @@ import type { FilterSpecification, LayerSpecification, StyleSpecification } from
 import type { FeatureCollection } from 'geojson';
 
 export const OVERLAY_SOURCE = 'walk';
-export const FIELD_SPORTS_SOURCE = 'field-sports';
+export const PARK_LABELS_SOURCE = 'park-labels';
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -83,12 +83,13 @@ function baseLayers(): LayerSpecification[] {
   return at > 0 ? [...base.slice(0, at), ...PARK_DETAIL_LAYERS, ...base.slice(at)] : [...base, ...PARK_DETAIL_LAYERS];
 }
 
-// The sport on each field, which Protomaps' tiles drop (walk-data/field-sports.json). First among the labels, so on a
-// collision the basemap's labels (the park's name) win.
-const FIELD_SPORT_LABELS: LayerSpecification = {
-  id: 'field-sport-labels',
+// The sport on each field and the playgrounds, which Protomaps' tiles don't label (walk-data/park-labels.json), in
+// colours matching their outlines. First among the labels, so on a collision the basemap's labels (the park's name)
+// win.
+const PARK_LABELS: LayerSpecification = {
+  id: 'park-labels',
   type: 'symbol',
-  source: FIELD_SPORTS_SOURCE,
+  source: PARK_LABELS_SOURCE,
   minzoom: 16,
   layout: {
     'text-field': ['get', 'label'],
@@ -99,7 +100,11 @@ const FIELD_SPORT_LABELS: LayerSpecification = {
     'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
     'text-radial-offset': 0.6,
   },
-  paint: { 'text-color': '#3f7d59', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
+  paint: {
+    'text-color': ['match', ['get', 'kind'], 'playground', '#8a6a1f', '#3f7d59'],
+    'text-halo-color': '#ffffff',
+    'text-halo-width': 1.2,
+  },
 };
 
 // Where the bundled label fonts and icon sprites are served from (nativeAssets.ts, webAssets.ts).
@@ -114,10 +119,10 @@ export function buildWalkStyle(
   tilesUrl: string,
   overlay: FeatureCollection,
   assets?: MapAssets | null,
-  fieldSports?: FeatureCollection
+  parkLabels?: FeatureCollection
 ): StyleSpecification {
   const labels = assets
-    ? [FIELD_SPORT_LABELS, ...layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust)]
+    ? [PARK_LABELS, ...layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust)]
     : [];
   return {
     version: 8,
@@ -137,7 +142,7 @@ export function buildWalkStyle(
         attribution: '© OpenStreetMap contributors, Protomaps',
       },
       [OVERLAY_SOURCE]: { type: 'geojson', data: overlay },
-      [FIELD_SPORTS_SOURCE]: { type: 'geojson', data: fieldSports ?? EMPTY },
+      [PARK_LABELS_SOURCE]: { type: 'geojson', data: parkLabels ?? EMPTY },
     },
     layers: [
       ...baseLayers(),

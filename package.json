@@ -17,6 +17,6 @@
     "sideload:fetch": "bash scripts/fetch-sideloader.sh",
     "ios:fetch-ipa": "bash scripts/fetch-ipa.sh",
     "sideload:install": "bash scripts/sideload-install.sh",
-    "walk-data:field-sports": "node scripts/fetch-field-sports.mjs"
+    "walk-data:park-labels": "node scripts/fetch-park-labels.mjs"
   }
 }
