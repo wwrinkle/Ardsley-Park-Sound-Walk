@@ -1,14 +1,15 @@
 // Placeholder until the walker app is built (docs/ARCHITECTURE.md, section 5): the walk's map with a pin you can tap
-// or drag, the zone levels and point distances at the pin, and one button that plays a Strudel pattern through
+// or drag, the zone levels, point distances and current weather at the pin, and one button that plays a Strudel pattern through
 // rn-strudel and rn-web-audio-compat, as a check that the audio stack works in this app's build. The feature demos,
 // tests and benchmarks live in the two libraries' example apps.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initStrudel, loadDefaultSamples } from 'rn-strudel';
-import { boundsCenter, pointDistances, zoneLevels, type LngLat } from '@sound-walk/core';
+import { boundsCenter, compassPoint, pointDistances, zoneLevels, type LngLat, type Weather } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
 import { useWalkTiles } from './src/useWalkTiles';
+import { useWeather } from './src/useWeather';
 import {
   DISTANCE_POINTS,
   PARK_LABELS,
@@ -29,6 +30,7 @@ export default function App() {
   const [pin, setPin] = useState<LngLat>(() => boundsCenter(WALK_BOUNDS));
   const levels = zoneLevels(pin, ZONES);
   const distances = pointDistances(pin, DISTANCE_POINTS);
+  const weather = useWeather(pin);
 
   const toggle = async () => {
     setError(null);
@@ -86,6 +88,9 @@ export default function App() {
         <Text style={[styles.note, { color: fg }]}>
           Points: {distances.map(({ point, metres }) => `${point.name} ${Math.round(metres)} m`).join(' · ') || 'none'}
         </Text>
+        <Text style={[styles.note, { color: fg }]}>
+          Weather: {weather.weather ? describeWeather(weather.weather) : (weather.error ?? 'loading…')}
+        </Text>
         <Pressable style={[styles.button, { borderColor: fg }]} disabled={state === 'starting'} onPress={() => void toggle()}>
           <Text style={{ color: fg, fontSize: 17 }}>{state === 'playing' ? 'Stop' : state === 'starting' ? 'Starting…' : 'Play'}</Text>
         </Pressable>
@@ -94,6 +99,20 @@ export default function App() {
       </View>
     </View>
   );
+}
+
+// One line for the panel: "17.7°C 92% · wind 1.0 m/s from S · light rain (KPNE) · fog".
+function describeWeather(w: Weather): string {
+  const n = (v: number | null, digits: number, unit: string) => (v === null ? '?' : `${v.toFixed(digits)}${unit}`);
+  const wind =
+    w.windSpeedMs === null
+      ? 'wind ?'
+      : `wind ${n(w.windSpeedMs, 1, ' m/s')}${w.windDirectionDeg === null ? '' : ` from ${compassPoint(w.windDirectionDeg)}`}`;
+  const p = w.precipitation;
+  const sky = p ? `${p.intensity} ${p.type}${p.showers ? ' showers' : ''}` : 'dry';
+  const source = w.precipitationSource === 'station' && w.station ? ` (${w.station.id})` : '';
+  const extras = [w.fog ? 'fog' : '', w.thunder ? 'thunder' : ''].filter(Boolean);
+  return [`${n(w.temperatureC, 1, '°C')} ${n(w.humidityPercent, 0, '%')}`, wind, sky + source, ...extras].join(' · ');
 }
 
 const styles = StyleSheet.create({
