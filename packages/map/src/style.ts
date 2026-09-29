@@ -209,22 +209,6 @@ const IS_ZONE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
 const IS_POINT: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 const POINT_COLOR: ExpressionSpecification = ['case', ['to-boolean', ['get', 'zone']], ZONE_COLOR, '#374151'];
 
-// Distance point names, with the labels (they need the fonts).
-const DISTANCE_POINT_LABELS: LayerSpecification = {
-  id: 'distance-point-labels',
-  type: 'symbol',
-  source: ZONES_SOURCE,
-  filter: IS_POINT,
-  layout: {
-    'text-field': ['get', 'name'],
-    'text-font': [FONTS.bold],
-    'text-size': 11,
-    'text-anchor': 'top',
-    'text-offset': [0, 0.7],
-  },
-  paint: { 'text-color': POINT_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
-};
-
 // The Protomaps light basemap over the walk's bundled tiles, then the zones and the overlay, then English labels,
 // POIs and road/place icons on top.
 export function buildWalkStyle({
@@ -238,7 +222,6 @@ export function buildWalkStyle({
     ? [
         PARK_LABELS,
         ...layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust),
-        DISTANCE_POINT_LABELS,
       ]
     : [];
   return {
