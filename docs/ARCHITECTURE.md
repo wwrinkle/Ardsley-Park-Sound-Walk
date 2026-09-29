@@ -145,9 +145,10 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
 - **Web and device sound close but not identical.** The web runs stock superdough, so it is the reference sound.
   Known device differences: supersaw is mono, `.room()` uses the FDN reverb instead of convolution (similar character,
   level matched), and shape/distort clamp very hot input. Tune themes on the web, then confirm them on a device.
-- **Position source:** one `usePosition()` interface (`apps/walker/src/usePosition.ts`). It's backed by GPS on native and
-  by the pin on web; the same pin mode also serves as a simulate mode on native (for now a toggle in every build).
-  Everything after it (zone lookup, crossfades, pattern changes) is shared code.
+- **Position:** GPS on native (`useGps()`, `apps/walker/src/useGps.ts`), and the pin. The pin is an override of the
+  position (`useWalk`, below): dragging the dot moves it, "Back to GPS" reverts it. Web has no GPS, so it starts with the
+  pin in the middle of the walk and can't revert. Everything after the position (zone lookup, crossfades, pattern
+  changes) is shared code.
   - **GPS** (`apps/walker/src/gps.ts`) runs as an expo-location background task, so fixes keep coming with the screen
     locked: the `location` background mode on iOS, a location foreground service on Android. "While using the app"
     permission is enough on both, because updates start while the app is open. Android also needs
@@ -157,37 +158,46 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
   - **Edge jitter:** with GPS, zone levels come from `trackZoneLevels`, which puts a 4 m dead band on each side of every
     edge. A zone switches on 4 m inside and off 4 m outside, so standing on a hard edge doesn't flicker it. The pin
     gets no band.
-- **Two map views** (decided 2026-09-28), on every platform:
+- **Two map views** (decided 2026-09-28, built 2026-09-29; a Walk | Rich toggle on the map), on every platform:
   - **Walk view** (the default): the map, the walker's dot and a play/stop control. Nothing about how the sound is
-    made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid with an accuracy
-    circle. Once dragged it looks different (for example hollow, no accuracy circle), and a "Back to GPS" button
-    appears, so it's clear the sound no longer follows the walker.
-  - **Rich view** (a toggle; the web's main use, section 5.1 above): everything the walk view hides. Zone overlays
-    with their soft edges and current mix levels, distance points with a dashed line from the walker to each active
-    one, and lap points drawn differently from plain distance points (for example with lap progress around them).
-    Below the map, on web and on phones alike, the **metadata panel**.
-  - **The metadata panel** shows the values the patterns may act on: zone levels, point distances, lap counts and
-    progress, the weather, and whatever else playback comes to read. It is not admin data: zone and point
-    configuration (geometry, behaviors, params) is edited in the admin (section 5.2), not here.
-  - **Its values are inputs.** Some or all of them can be changed in the panel, and playback picks up the change right
-    away, so the user hears how a pattern responds (say, a lap count of 5 or rain). An edited value looks different
-    from a live one and has a control to revert it to the live value. Edits last for the session only and are never
-    saved. Which values are editable is decided as playback is built.
+    made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid blue with an
+    accuracy circle. Once dragged it is hollow, without the circle, and a "Back to GPS" button appears, so it's clear
+    the sound no longer follows the walker. Only dragging moves it: on a walk, a tap is more likely a pan gone wrong.
+  - **Rich view:** everything the walk view hides. The walk's box, zone overlays with their soft edges, distance
+    points with a dashed line from the walker to each active one (global points, and the points of playing zones),
+    and lap points as rings with dotted, heavier lines. Tapping the map moves the dot too. Below the map, on web and
+    on phones alike, the **metadata panel**.
+  - **The metadata panel** shows values the patterns may act on: the position, the walker's speed (GPS), the
+    temperature, the wind speed and direction, and the precipitation (type, and intensity while there is some). It
+    is not admin data: zone and point configuration (geometry, behaviors, params) is edited in the admin (section
+    5.2), not here. Zone levels, distances and laps are in the walk values but not yet in the panel.
+  - **Its values are inputs.** Every row can be changed, and playback picks up the change right away, so the user
+    hears how a pattern responds. An edited row is tinted amber with a bar at its left and a "↺ Live: …" button that
+    shows the live value and reverts to it; "Revert all" reverts every row. Edits last for the session only and are
+    never saved.
+  - **Units per row:** each convertible row (speed, temperature, wind speed) has its own button with both units on it
+    ("°C / °F", "km/h / mph"), the one in use highlighted. Rows start in the locale's system. Values are stored in
+    metric; a row converts what's typed.
   - **Zone descriptions:** optional text shown when the walker enters a zone. This is content for walkers, so it can
     appear in the walk view too. Not yet in the schema.
   - **How the rich view is shared between phones, the web walker and the admin** (decided 2026-09-28). Everything is
     shared except the panel's UI, which is written twice and kept thin:
-    - **Map:** the rich layers (zone overlays, dashed lines to active points, lap points) are layers and GeoJSON
-      sources in `buildWalkStyle` (`packages/map/src/style.ts`), selected by a `view: 'walk' | 'rich'` option. Both
-      SoundMap implementations draw that one style, so no rich map code is per platform. The dashed lines are a small
-      GeoJSON source recomputed from the position.
-    - **Walk state:** `useWalk()` in `packages/walk` (built 2026-09-28) takes the position and returns the live values
-      patterns may act on (`values.ts`: each zone's level, each point's distance, lap counts, the weather), the
+    - **Map:** `packages/map/src/style.ts` defines every layer: `buildWalkStyle` (the basemap, labels and the walk's
+      static sources), `POSITION_LAYERS` (the accuracy circle) and `richLayers()`. SoundMap takes `view`, and adds the
+      position and rich layers below the labels: on web with `addLayer` once the style loads (the rich ones toggled
+      by visibility), on native as `<GeoJSONSource>`/`<Layer>` components, because changing a native map's style
+      prop reloads the whole map. The accuracy circle and the dashed lines are small GeoJSON sources recomputed from
+      the position (`accuracyFeatures`, `linkFeatures`). The dot is the one per-platform piece (a maplibre-gl Marker,
+      a ViewAnnotation).
+    - **Walk state:** `useWalk()` in `packages/walk` takes the GPS fix and returns the live values patterns may act on
+      (`values.ts`: the position and speed, each zone's level, each point's distance, lap counts, the weather), the
       session's overrides, and the effective values (live with the overrides applied), which playback reads. Every
-      value has a key (`zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`, `weather:<field>`); an override
-      is set or reverted by key, and a present key is an edit, even with a null value.
-    - **Panel state:** a plain React hook, `useMetadata()`, planned in `packages/walk` on top of `useWalk()`. It returns the panel's rows (label, live value, override, input kind, `set`, `revert`) and holds all the logic:
-      which values are editable, the session's overrides, the edited flag. Playback reads the same overridden values.
+      value has a key (`position`, `speed`, `zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`,
+      `weather:<field>`); an override is set or reverted by key, and a present key is an edit, even with a null
+      value. The position override is applied first, so the levels, distances, laps and weather follow the pin.
+    - **Panel state:** `useMetadata()` in `packages/walk` (`metadata.ts`) turns a walk into the panel's rows (value,
+      formatted live value, edited flag, input kind, unit toggle, `set`, `revert`) and holds all the logic: which
+      values are shown, unit conversion, the per-row unit choice.
     - **Panel UI:** a React Native component in the walker and a DOM component in the admin. Each only maps rows to a
       label, an input and a revert control. What the panel shows changes in the hook, once.
     - **Not chosen:** react-native-web in the Vite admin (one panel component, but it ties the admin to RNW and breaks
@@ -348,7 +358,8 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
 - **Apps (section 5):** the monorepo, the map (Android and web; iOS not yet checked), zone data with levels,
   point distances and lap counts, the current weather, the position source (GPS, or the pin; section 5.1) and the
-  shared walk state with session overrides (`useWalk`, `packages/walk`) are built. The walker is still a placeholder screen. GPS is checked on the Android emulator only: not yet on a phone,
-  walking, or with the screen locked.
-  Not built: playback (behaviors turning levels and distances into Strudel), the two map views, the metadata panel
-  and the admin.
+  shared walk state with session overrides (`useWalk`, `packages/walk`), the walk and rich map views and the
+  metadata panel (section 5.1; checked on web only, 2026-09-29) are built. GPS is checked on the Android emulator
+  only: not yet on a phone, walking, or with the screen locked.
+  Not built: playback (behaviors turning levels and distances into Strudel; the Play button still plays a test
+  pattern) and the admin.

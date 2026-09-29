@@ -1,19 +1,25 @@
-// The values patterns may act on (docs/ARCHITECTURE.md, section 5.1): every zone's level, the distance to every
-// distance point, the lap counts and the weather. The live values come from the walker's position and the weather
-// services. The rich view's metadata panel can override any of them for the session, so the user hears how a pattern
+// The values patterns may act on (docs/ARCHITECTURE.md, section 5.1): the walker's position and speed, every zone's
+// level, the distance to every distance point, the lap counts and the weather. The live values come from GPS and the
+// weather services. The rich view's metadata panel can override any of them for the session, so the user hears how a pattern
 // responds; playback reads the effective values, the live ones with the overrides applied.
 //
 // Every value has a key, which the overrides and the panel address it by:
+//   position                    [longitude, latitude]; overriding it is moving the pin (useWalk applies it first, so
+//                               the zone levels, distances and laps follow it)
+//   speed                       meters per second
 //   zone:<zone id>              the zone's level, 0 to 1 (0 outside it)
 //   distance:<point id>         meters from the walker to the point
 //   laps:<point id>             completed laps around a lap point
 //   lapProgress:<point id>      how far round the lap in progress is, 0 to 1
 //   weather:<field>             one of WEATHER_FIELDS (precipitation takes a Precipitation, or null for dry)
-import type { DistancePoint, LapCount, Precipitation, Weather, Zone } from '@sound-walk/core';
+import type { DistancePoint, LapCount, LngLat, Precipitation, Weather, Zone } from '@sound-walk/core';
 
 export type LapValue = { laps: number; progress: number; counting: boolean };
 
 export type WalkValues = {
+  // Null before GPS has a fix (and always live on web, which has no GPS).
+  position: LngLat | null;
+  speedMs: number | null;
   // By zone id, every zone.
   zones: Record<string, number>;
   // By point id, every point; empty until there is a position.
@@ -40,13 +46,15 @@ export const WEATHER_FIELDS = [
 export type WeatherField = (typeof WEATHER_FIELDS)[number];
 
 export type ValueKey =
+  | 'position'
+  | 'speed'
   | `zone:${string}`
   | `distance:${string}`
   | `laps:${string}`
   | `lapProgress:${string}`
   | `weather:${WeatherField}`;
 
-export type Value = number | boolean | Precipitation | null;
+export type Value = number | boolean | LngLat | Precipitation | null;
 
 // The session's edits, by key. A key that's present is edited, even when its value is null (weather:precipitation
 // null means "dry"); reverting removes the key.
@@ -73,15 +81,21 @@ const NO_WEATHER: Weather = {
 
 const NO_LAPS: LapValue = { laps: 0, progress: 0, counting: false };
 
-export function liveValues(
-  zones: Zone[],
-  levels: { zone: Zone; level: number }[],
-  distances: { point: DistancePoint; meters: number }[],
-  points: DistancePoint[],
-  laps: LapCount[],
-  weather: Weather | null
-): WalkValues {
-  const values: WalkValues = { zones: {}, distances: {}, laps: {}, weather };
+export type LiveInputs = {
+  // From GPS.
+  position: LngLat | null;
+  speedMs: number | null;
+  zones: Zone[];
+  // The rest are at the effective position (the pin, when it's moved).
+  levels: { zone: Zone; level: number }[];
+  distances: { point: DistancePoint; meters: number }[];
+  points: DistancePoint[];
+  laps: LapCount[];
+  weather: Weather | null;
+};
+
+export function liveValues({ position, speedMs, zones, levels, distances, points, laps, weather }: LiveInputs): WalkValues {
+  const values: WalkValues = { position, speedMs, zones: {}, distances: {}, laps: {}, weather };
   for (const zone of zones) values.zones[zone.id] = 0;
   for (const { zone, level } of levels) values.zones[zone.id] = level;
   for (const { point, meters } of distances) values.distances[point.id] = meters;
@@ -92,13 +106,17 @@ export function liveValues(
 
 function split(key: ValueKey): [string, string] {
   const at = key.indexOf(':');
-  return [key.slice(0, at), key.slice(at + 1)];
+  return at < 0 ? [key, ''] : [key.slice(0, at), key.slice(at + 1)];
 }
 
 // A value by key, or undefined when there is none (a distance before the first position, say).
 export function valueAt(values: WalkValues, key: ValueKey): Value | undefined {
   const [kind, id] = split(key);
   switch (kind) {
+    case 'position':
+      return values.position ?? undefined;
+    case 'speed':
+      return values.speedMs ?? undefined;
     case 'zone':
       return values.zones[id];
     case 'distance':
@@ -119,15 +137,21 @@ export function applyOverrides(live: WalkValues, overrides: Overrides): WalkValu
   const entries = Object.entries(overrides) as [ValueKey, Value][];
   if (entries.length === 0) return live;
   const out: WalkValues = {
+    ...live,
     zones: { ...live.zones },
     distances: { ...live.distances },
     laps: { ...live.laps },
-    weather: live.weather,
   };
   let weather: Record<string, unknown> | null = null;
   for (const [key, value] of entries) {
     const [kind, id] = split(key);
     switch (kind) {
+      case 'position':
+        out.position = value as LngLat;
+        break;
+      case 'speed':
+        out.speedMs = value as number;
+        break;
       case 'zone':
         out.zones[id] = value as number;
         break;

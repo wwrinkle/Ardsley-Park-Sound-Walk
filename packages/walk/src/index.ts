@@ -6,3 +6,5 @@ export * from './useLaps';
 export * from './useWalk';
 export * from './useWeather';
 export * from './useZoneLevels';
+export * from './metadata';
+export * from './useMetadata';

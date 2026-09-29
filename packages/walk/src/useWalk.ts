@@ -1,8 +1,10 @@
-// The walk's state at the walker's position (docs/ARCHITECTURE.md, section 5.1): the live values patterns may act on,
-// the session's overrides from the metadata panel, and the effective values (live with the overrides applied), which
-// is what playback reads. The position comes from the app (the walker's usePosition, or the admin's pin).
+// The walk's state (docs/ARCHITECTURE.md, section 5.1): the live values patterns may act on, the session's overrides
+// from the metadata panel, and the effective values (live with the overrides applied), which is what playback reads.
+//
+// The position is a value like the others: live from GPS, overridden by moving the pin. Reverting it goes back to GPS.
+// It is applied first, so the zone levels, distances, laps and weather follow the pin.
 import { useCallback, useMemo, useState } from 'react';
-import { pointDistances, type DistancePoint, type LngLat, type Zone } from '@sound-walk/core';
+import { pointDistances, type DistancePoint, type Fix, type LngLat, type Zone } from '@sound-walk/core';
 import type { PositionSource } from './position';
 import { useLaps } from './useLaps';
 import { useWeather } from './useWeather';
@@ -19,12 +21,14 @@ import {
 } from './values';
 
 export type WalkOptions = {
-  position: LngLat | null;
-  source: PositionSource;
+  // The GPS fix in use, or null (no fix yet, or no GPS on web).
+  fix: Fix | null;
   zones: Zone[];
   points: DistancePoint[];
   // The National Weather Service station nearest the walk (fetchWeather in packages/core/src/weather.ts).
   weatherStation: string;
+  // Overrides to start the session with. Web has no GPS, so it starts with the pin placed ({ position: [...] }).
+  initialOverrides?: Overrides;
 };
 
 export type Walk = {
@@ -32,6 +36,8 @@ export type Walk = {
   values: WalkValues;
   live: WalkValues;
   overrides: Overrides;
+  // 'pin' while the position is overridden.
+  source: PositionSource;
   // Sets a value for the session, or with undefined reverts it to live.
   setOverride: (key: ValueKey, value: Value | undefined) => void;
   revertAll: () => void;
@@ -39,15 +45,29 @@ export type Walk = {
   weatherError: string | null;
 };
 
-export function useWalk({ position, source, zones, points, weatherStation }: WalkOptions): Walk {
+export function useWalk({ fix, zones, points, weatherStation, initialOverrides }: WalkOptions): Walk {
+  const [overrides, setOverrides] = useState<Overrides>(initialOverrides ?? {});
+  const moved = isEdited(overrides, 'position');
+  const source: PositionSource = moved ? 'pin' : 'gps';
+  const position = moved ? (overrides.position as LngLat) : (fix?.position ?? null);
+
   const { levels, inside } = useZoneLevels(position, zones, source);
   const laps = useLaps(position, points, inside);
   const { weather, error: weatherError } = useWeather(position, weatherStation);
-  const [overrides, setOverrides] = useState<Overrides>({});
 
   const live = useMemo(
-    () => liveValues(zones, levels, position ? pointDistances(position, points) : [], points, laps, weather),
-    [zones, levels, position, points, laps, weather]
+    () =>
+      liveValues({
+        position: fix?.position ?? null,
+        speedMs: fix?.speedMs ?? null,
+        zones,
+        levels,
+        distances: position ? pointDistances(position, points) : [],
+        points,
+        laps,
+        weather,
+      }),
+    [fix, zones, levels, position, points, laps, weather]
   );
   const values = useMemo(() => applyOverrides(live, overrides), [live, overrides]);
 
@@ -55,8 +75,13 @@ export function useWalk({ position, source, zones, points, weatherStation }: Wal
     (key: ValueKey, value: Value | undefined) => setOverrides((current) => withOverride(current, key, value)),
     []
   );
-  const revertAll = useCallback(() => setOverrides({}), []);
+  // Without GPS the pin stays: there is no live position to go back to.
+  const hasFix = fix !== null;
+  const revertAll = useCallback(
+    () => setOverrides((current) => (hasFix || !isEdited(current, 'position') ? {} : { position: current.position })),
+    [hasFix]
+  );
   const edited = useCallback((key: ValueKey) => isEdited(overrides, key), [overrides]);
 
-  return { values, live, overrides, setOverride, revertAll, isEdited: edited, weatherError };
+  return { values, live, overrides, source, setOverride, revertAll, isEdited: edited, weatherError };
 }

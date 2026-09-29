@@ -1,19 +1,26 @@
 // Web SoundMap: maplibre-gl with the pmtiles protocol. Plain DOM, no react-native-web, so the Vite admin can use it as
 // well as the walker's web build. Metro picks SoundMap.native.tsx on iOS and Android.
 /// <reference path="./css.d.ts" />
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addProtocol, setWorkerUrl, Map as MapLibreMap, Marker, type GeoJSONSource, type LngLat as MapLngLat, type MapOptions } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  accuracyFeatures,
   buildWalkStyle,
+  labelsBegin,
+  linkFeatures,
+  LINKS_SOURCE,
   OVERLAY_SOURCE,
   PARK_LABELS_SOURCE,
+  POSITION_LAYERS,
+  POSITION_SOURCE,
+  richLayers,
   softEdgeFeatures,
   ZONE_SOFT_EDGES_SOURCE,
   ZONES_SOURCE,
 } from './style';
-import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
+import { PIN_COLOR, type SoundMapProps } from './types';
 import { mapAssets } from './webAssets';
 
 // maplibre-gl carries a newer copy of the style-spec types than maplibre-react-native pins (26.2.1), which style.ts
@@ -31,30 +38,45 @@ function setUpMaplibre() {
   maplibreSetUp = true;
 }
 
+const RICH_LAYERS = richLayers();
+
+// The dot: solid while it follows GPS, hollow once dragged away.
+function stylePin(el: HTMLElement, moved: boolean) {
+  Object.assign(el.style, moved
+    ? { backgroundColor: '#ffffff', border: `5px solid ${PIN_COLOR}` }
+    : { backgroundColor: PIN_COLOR, border: '3px solid #ffffff' });
+}
+
 export function SoundMap({
   tilesUrl,
   bounds,
   maxBounds,
   minZoom,
+  view,
   overlay,
   zones,
+  activePoints = [],
   parkLabels,
   pin,
-  pinColor,
+  pinMoved,
+  accuracyMeters = null,
   onPinChange,
 }: SoundMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
+  // Set once the style has loaded and the position and rich layers are added: the effects below wait for it.
+  const [ready, setReady] = useState(false);
   // The map's event handlers are bound once, so they read the latest props through refs.
-  const latest = useRef({ onPinChange, overlay, zones, parkLabels, pin });
+  const latest = useRef({ onPinChange, overlay, zones, parkLabels, view });
   useEffect(() => {
-    latest.current = { onPinChange, overlay, zones, parkLabels, pin };
+    latest.current = { onPinChange, overlay, zones, parkLabels, view };
   });
 
   // One map per tile source. The view options only apply when it's created, as on native.
   useEffect(() => {
     setUpMaplibre();
+    const assets = mapAssets();
     const m = new MapLibreMap({
       container: container.current!,
       style: buildWalkStyle({
@@ -62,44 +84,63 @@ export function SoundMap({
         overlay: latest.current.overlay,
         zones: latest.current.zones,
         parkLabels: latest.current.parkLabels,
-        assets: mapAssets(),
+        assets,
       }) as WebStyle,
       bounds,
       maxBounds,
       minZoom,
       attributionControl: { compact: true },
     });
-    const el = document.createElement('div');
-    Object.assign(el.style, {
-      width: '22px',
-      height: '22px',
-      borderRadius: '50%',
-      border: '3px solid #fff',
-      boxSizing: 'border-box',
-      cursor: 'grab',
+    m.once('load', () => {
+      m.addSource(POSITION_SOURCE, { type: 'geojson', data: accuracyFeatures(null, null) });
+      m.addSource(LINKS_SOURCE, { type: 'geojson', data: linkFeatures(null, undefined, []) });
+      const before = labelsBegin(assets);
+      for (const layer of [...POSITION_LAYERS, ...RICH_LAYERS]) m.addLayer(layer as Parameters<MapLibreMap['addLayer']>[0], before);
+      setReady(true);
     });
-    const mk = new Marker({ element: el, draggable: true }).setLngLat(latest.current.pin).addTo(m);
+    const el = document.createElement('div');
+    Object.assign(el.style, { width: '22px', height: '22px', borderRadius: '50%', boxSizing: 'border-box', cursor: 'grab' });
+    const mk = new Marker({ element: el, draggable: true }).setLngLat([bounds[0], bounds[1]]).addTo(m);
     const emit = (lngLat: MapLngLat) => latest.current.onPinChange([lngLat.lng, lngLat.lat]);
     mk.on('drag', () => emit(mk.getLngLat()));
-    m.on('click', (e) => emit(e.lngLat));
+    // Tapping moves the dot in the rich view only: on a walk, a tap is more likely a pan gone wrong.
+    m.on('click', (e) => latest.current.view === 'rich' && emit(e.lngLat));
     map.current = m;
     marker.current = mk;
     return () => {
       m.remove();
       map.current = null;
       marker.current = null;
+      setReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initial view only; see above
   }, [tilesUrl]);
 
   useEffect(() => {
-    marker.current?.setLngLat(pin);
-  }, [pin]);
+    const mk = marker.current;
+    if (!mk) return;
+    if (pin) mk.setLngLat(pin);
+    const el = mk.getElement();
+    el.style.display = pin ? '' : 'none';
+    stylePin(el, pinMoved);
+  }, [pin, pinMoved, tilesUrl]);
 
   useEffect(() => {
-    const el = marker.current?.getElement();
-    if (el) el.style.backgroundColor = pinColor ?? DEFAULT_PIN_COLOR;
-  }, [pinColor, tilesUrl]);
+    if (!ready) return;
+    for (const layer of RICH_LAYERS) map.current?.setLayoutProperty(layer.id, 'visibility', view === 'rich' ? 'visible' : 'none');
+  }, [view, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    map.current?.getSource<GeoJSONSource>(POSITION_SOURCE)?.setData(accuracyFeatures(pinMoved ? null : pin, accuracyMeters));
+  }, [pin, pinMoved, accuracyMeters, ready]);
+
+  const activeKey = activePoints.join(',');
+  useEffect(() => {
+    if (!ready) return;
+    map.current?.getSource<GeoJSONSource>(LINKS_SOURCE)?.setData(linkFeatures(pin, zones, activePoints));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeKey stands for activePoints
+  }, [pin, zones, activeKey, ready]);
 
   useEffect(() => {
     map.current?.getSource<GeoJSONSource>(OVERLAY_SOURCE)?.setData(overlay);

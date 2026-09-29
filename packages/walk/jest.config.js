@@ -1,4 +1,4 @@
-// Plain TypeScript tests of the pure modules (values.ts); the hooks are left to the apps.
+// Plain TypeScript tests of the pure modules (values.ts, metadata.ts); the hooks are left to the apps.
 module.exports = {
   testEnvironment: 'node',
   transform: {

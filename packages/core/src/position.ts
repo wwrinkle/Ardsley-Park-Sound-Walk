@@ -8,6 +8,8 @@ export type Fix = {
   position: LngLat;
   // Meters, or null when the platform doesn't say.
   accuracyMeters: number | null;
+  // Meters per second, or null when the platform doesn't say (iOS reports a negative speed for that).
+  speedMs: number | null;
   // Milliseconds since the epoch.
   at: number;
 };

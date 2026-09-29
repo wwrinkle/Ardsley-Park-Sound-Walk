@@ -1,6 +1,6 @@
 import { shouldUseFix, type Fix } from './position';
 
-const fix = (accuracyMeters: number | null, at: number): Fix => ({ position: [-75.151, 40.126], accuracyMeters, at });
+const fix = (accuracyMeters: number | null, at: number): Fix => ({ position: [-75.151, 40.126], accuracyMeters, speedMs: null, at });
 
 describe('shouldUseFix', () => {
   it('uses the first fix, however poor', () => {

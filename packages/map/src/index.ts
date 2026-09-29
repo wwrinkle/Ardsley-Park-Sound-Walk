@@ -2,4 +2,4 @@
 // and SoundMap.tsx for the web (maplibre-gl + pmtiles), used by the walker and the admin (docs/ARCHITECTURE.md, 5.4).
 export { SoundMap } from './SoundMap';
 export { buildWalkStyle } from './style';
-export type { SoundMapProps } from './types';
+export type { MapView, SoundMapProps } from './types';

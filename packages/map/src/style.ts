@@ -6,7 +6,7 @@ import type {
   StyleSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
-import { insetRings, type Ring } from '@sound-walk/core';
+import { insetRings, type LngLat, type Ring } from '@sound-walk/core';
 
 export const OVERLAY_SOURCE = 'walk';
 export const ZONES_SOURCE = 'zones';
@@ -160,9 +160,48 @@ export function softEdgeFeatures(zones: FeatureCollection | undefined): FeatureC
   return { type: 'FeatureCollection', features };
 }
 
-function zoneLayers(): LayerSpecification[] {
+// Where the walker is, drawn in both views: GPS's accuracy as a circle around the dot (the dot itself is a marker,
+// SoundMap). Empty while the pin is moved, which is exact.
+export const POSITION_SOURCE = 'position';
+// Dashed lines from the walker to each active distance point, in the rich view.
+export const LINKS_SOURCE = 'point-links';
+
+const POSITION_COLOR = '#2563eb';
+
+export const POSITION_LAYERS: LayerSpecification[] = [
+  {
+    id: 'position-accuracy',
+    type: 'fill',
+    source: POSITION_SOURCE,
+    paint: { 'fill-color': POSITION_COLOR, 'fill-opacity': 0.12 },
+  },
+  {
+    id: 'position-accuracy-outline',
+    type: 'line',
+    source: POSITION_SOURCE,
+    paint: { 'line-color': POSITION_COLOR, 'line-opacity': 0.4, 'line-width': 1 },
+  },
+];
+
+// Distance points belonging to a zone take its color; global ones are dark gray. Lap points (properties.laps) are
+// rings, with dotted, heavier lines, so they stand apart from plain distance points.
+const IS_ZONE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
+const IS_POINT: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
+const HAS_LAPS: ExpressionSpecification = ['has', 'laps'];
+const POINT_COLOR: ExpressionSpecification = ['case', ['to-boolean', ['get', 'zone']], ZONE_COLOR, '#374151'];
+
+// The rich view's layers (docs/ARCHITECTURE.md, section 5.1): the walk's box, the zones with their soft edges, the
+// distance and lap points, and the lines to the active ones. The walk view leaves them out. In drawing order, below the
+// labels.
+export function richLayers(): LayerSpecification[] {
   const soft: ExpressionSpecification = ['>', ['coalesce', ['get', 'softEdge'], 0], 0];
   return [
+    {
+      id: 'overlay-outline',
+      type: 'line',
+      source: OVERLAY_SOURCE,
+      paint: { 'line-color': '#ef4444', 'line-width': 2, 'line-dasharray': [2, 1] },
+    },
     {
       id: 'zone-fill',
       type: 'fill',
@@ -190,10 +229,25 @@ function zoneLayers(): LayerSpecification[] {
       paint: { 'line-color': ZONE_COLOR, 'line-width': 1.5 },
     },
     {
+      id: 'point-link',
+      type: 'line',
+      source: LINKS_SOURCE,
+      filter: ['!', HAS_LAPS],
+      paint: { 'line-color': POINT_COLOR, 'line-width': 1.5, 'line-dasharray': [3, 2] },
+    },
+    {
+      id: 'lap-point-link',
+      type: 'line',
+      source: LINKS_SOURCE,
+      filter: HAS_LAPS,
+      layout: { 'line-cap': 'round' },
+      paint: { 'line-color': POINT_COLOR, 'line-width': 3, 'line-dasharray': [0.1, 2] },
+    },
+    {
       id: 'distance-point',
       type: 'circle',
       source: ZONES_SOURCE,
-      filter: IS_POINT,
+      filter: ['all', IS_POINT, ['!', HAS_LAPS]],
       paint: {
         'circle-radius': 5,
         'circle-color': POINT_COLOR,
@@ -201,16 +255,65 @@ function zoneLayers(): LayerSpecification[] {
         'circle-stroke-width': 2,
       },
     },
+    {
+      id: 'lap-point',
+      type: 'circle',
+      source: ZONES_SOURCE,
+      filter: ['all', IS_POINT, HAS_LAPS],
+      paint: {
+        'circle-radius': 7,
+        'circle-color': '#ffffff',
+        'circle-stroke-color': POINT_COLOR,
+        'circle-stroke-width': 3,
+      },
+    },
   ];
 }
 
-// Distance points belonging to a zone take its color; global ones are dark gray.
-const IS_ZONE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
-const IS_POINT: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
-const POINT_COLOR: ExpressionSpecification = ['case', ['to-boolean', ['get', 'zone']], ZONE_COLOR, '#374151'];
+// The layer the position and rich layers go below, so labels stay on top; undefined without labels (no assets).
+export function labelsBegin(assets: MapAssets | null | undefined): string | undefined {
+  return assets ? PARK_LABELS.id : undefined;
+}
 
-// The Protomaps light basemap over the walk's bundled tiles, then the zones and the overlay, then English labels,
-// POIs and road/place icons on top.
+const METERS_PER_DEGREE_LAT = 111_320;
+
+// GPS's accuracy around the walker, as a polygon. Empty without a GPS position or accuracy.
+export function accuracyFeatures(center: LngLat | null, meters: number | null): FeatureCollection {
+  if (!center || meters === null || !(meters > 0)) return EMPTY;
+  const [lng, lat] = center;
+  const perLng = METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180);
+  const ring: LngLat[] = [];
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * 2 * Math.PI;
+    ring.push([lng + (meters * Math.cos(a)) / perLng, lat + (meters * Math.sin(a)) / METERS_PER_DEGREE_LAT]);
+  }
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] };
+}
+
+// A line from the walker to each active distance point in the zone data, carrying the point's zone and laps so the
+// links are styled like their points.
+export function linkFeatures(
+  from: LngLat | null,
+  zones: FeatureCollection | undefined,
+  activePoints: readonly string[]
+): FeatureCollection {
+  if (!from || activePoints.length === 0) return EMPTY;
+  const features: Feature[] = [];
+  for (const feature of zones?.features ?? []) {
+    if (feature.geometry.type !== 'Point' || !activePoints.includes(feature.properties?.id)) continue;
+    const { zone, laps } = feature.properties ?? {};
+    features.push({
+      type: 'Feature',
+      properties: { id: feature.properties?.id, zone, ...(laps ? { laps: true } : {}) },
+      geometry: { type: 'LineString', coordinates: [from, feature.geometry.coordinates] },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+// The Protomaps light basemap over the walk's bundled tiles, then English labels, POIs and road/place icons on top.
+// The position and rich layers are added by SoundMap, below the labels (labelsBegin): they change while the map is
+// open (the view, the walker's position), and on native changing the style reloads the whole map.
 export function buildWalkStyle({
   tilesUrl,
   overlay,
@@ -246,16 +349,6 @@ export function buildWalkStyle({
       [OVERLAY_SOURCE]: { type: 'geojson', data: overlay },
       [PARK_LABELS_SOURCE]: { type: 'geojson', data: parkLabels ?? EMPTY },
     },
-    layers: [
-      ...baseLayers(),
-      ...zoneLayers(),
-      {
-        id: 'overlay-outline',
-        type: 'line',
-        source: OVERLAY_SOURCE,
-        paint: { 'line-color': '#ef4444', 'line-width': 2, 'line-dasharray': [2, 1] },
-      },
-      ...labels,
-    ],
+    layers: [...baseLayers(), ...labels],
   };
 }

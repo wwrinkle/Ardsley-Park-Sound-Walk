@@ -25,6 +25,26 @@ export function formatTemperature(celsius: number, system: UnitSystem): string {
   return system === 'metric' ? `${celsius.toFixed(1)}°C` : `${((celsius * 9) / 5 + 32).toFixed(1)}°F`;
 }
 
+// The quantities the metadata panel lets the user type in display units.
+export type Quantity = 'temperature' | 'speed';
+
+export function unitLabel(quantity: Quantity, system: UnitSystem): string {
+  if (quantity === 'temperature') return system === 'metric' ? '°C' : '°F';
+  return system === 'metric' ? 'km/h' : 'mph';
+}
+
+// From metric (°C, m/s) to the display unit.
+export function toDisplayUnits(quantity: Quantity, value: number, system: UnitSystem): number {
+  if (quantity === 'temperature') return system === 'metric' ? value : (value * 9) / 5 + 32;
+  return system === 'metric' ? value * 3.6 : (value * 3600) / METERS_PER_MILE;
+}
+
+// From the display unit back to metric.
+export function fromDisplayUnits(quantity: Quantity, value: number, system: UnitSystem): number {
+  if (quantity === 'temperature') return system === 'metric' ? value : ((value - 32) * 5) / 9;
+  return system === 'metric' ? value / 3.6 : (value * METERS_PER_MILE) / 3600;
+}
+
 export function formatSpeed(metersPerSecond: number, system: UnitSystem): string {
   return system === 'metric'
     ? `${(metersPerSecond * 3.6).toFixed(1)} km/h`

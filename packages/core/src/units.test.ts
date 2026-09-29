@@ -1,4 +1,12 @@
-import { formatDistance, formatSpeed, formatTemperature, unitSystemForLocale } from './units';
+import {
+  formatDistance,
+  formatSpeed,
+  formatTemperature,
+  fromDisplayUnits,
+  toDisplayUnits,
+  unitLabel,
+  unitSystemForLocale,
+} from './units';
 
 test('distances switch to km or miles past the short range', () => {
   expect([0, 45.4, 999, 1000, 1234].map((m) => formatDistance(m, 'metric'))).toEqual([
@@ -26,6 +34,19 @@ test('temperatures', () => {
 test('speeds', () => {
   expect(formatSpeed(1, 'metric')).toBe('3.6 km/h');
   expect(formatSpeed(1, 'us')).toBe('2.2 mph');
+});
+
+test('display unit conversions round-trip', () => {
+  expect(toDisplayUnits('temperature', 100, 'us')).toBeCloseTo(212);
+  expect(toDisplayUnits('temperature', 20, 'metric')).toBe(20);
+  expect(toDisplayUnits('speed', 10, 'metric')).toBeCloseTo(36);
+  expect(toDisplayUnits('speed', 1609.344 / 3600, 'us')).toBeCloseTo(1);
+  for (const quantity of ['temperature', 'speed'] as const) {
+    for (const system of ['metric', 'us'] as const) {
+      expect(fromDisplayUnits(quantity, toDisplayUnits(quantity, 12.3, system), system)).toBeCloseTo(12.3);
+    }
+  }
+  expect([unitLabel('temperature', 'us'), unitLabel('speed', 'metric')]).toEqual(['°F', 'km/h']);
 });
 
 test('the unit system follows the locale region', () => {

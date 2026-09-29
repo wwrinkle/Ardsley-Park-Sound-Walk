@@ -34,17 +34,19 @@ const WEATHER: Weather = {
 
 const RAIN: Precipitation = { type: 'rain', types: ['rain'], intensity: 'light', showers: false, thunder: false, mmPerHour: 1 };
 
-const live = liveValues(
-  [PARK, FIELDS],
-  [{ zone: PARK, level: 0.5 }],
-  [
+const live = liveValues({
+  position: [-75.15, 40.126],
+  speedMs: 1.4,
+  zones: [PARK, FIELDS],
+  levels: [{ zone: PARK, level: 0.5 }],
+  distances: [
     { point: SWING, meters: 12 },
     { point: TRACK, meters: 30 },
   ],
-  [SWING, TRACK],
-  [{ point: TRACK, laps: 2, progress: 0.25, counting: true }],
-  WEATHER
-);
+  points: [SWING, TRACK],
+  laps: [{ point: TRACK, laps: 2, progress: 0.25, counting: true }],
+  weather: WEATHER,
+});
 
 describe('liveValues', () => {
   it('has every zone, 0 outside', () => {
@@ -57,7 +59,16 @@ describe('liveValues', () => {
   });
 
   it('starts lap points at 0 before the first position', () => {
-    const before = liveValues([PARK], [], [], [SWING, TRACK], [], null);
+    const before = liveValues({
+      position: null,
+      speedMs: null,
+      zones: [PARK],
+      levels: [],
+      distances: [],
+      points: [SWING, TRACK],
+      laps: [],
+      weather: null,
+    });
     expect(before.laps).toEqual({ track: { laps: 0, progress: 0, counting: false } });
     expect(before.distances).toEqual({});
   });
@@ -65,6 +76,8 @@ describe('liveValues', () => {
 
 describe('valueAt', () => {
   it('reads each kind of key', () => {
+    expect(valueAt(live, 'position')).toEqual([-75.15, 40.126]);
+    expect(valueAt(live, 'speed')).toBe(1.4);
     expect(valueAt(live, 'zone:park')).toBe(0.5);
     expect(valueAt(live, 'distance:swing')).toBe(12);
     expect(valueAt(live, 'laps:track')).toBe(2);
@@ -100,6 +113,13 @@ describe('applyOverrides', () => {
     expect(values.weather?.temperatureC).toBe(18);
     expect(live.zones.fields).toBe(0);
     expect(live.weather?.precipitation).toBeNull();
+  });
+
+  it('overrides the position and speed', () => {
+    const values = applyOverrides(live, { position: [-75.16, 40.13], speed: 0 });
+    expect(values.position).toEqual([-75.16, 40.13]);
+    expect(values.speedMs).toBe(0);
+    expect(live.position).toEqual([-75.15, 40.126]);
   });
 
   it('can override a value to null (dry)', () => {

@@ -1,26 +1,18 @@
-// Placeholder until the walker app is built (docs/ARCHITECTURE.md, section 5): the walk's map with the walker's position
-// (GPS on native, or a pin you can tap or drag, the only source on web), the zone levels, point distances, laps and current weather at the pin, and one button that plays a Strudel pattern through
-// rn-strudel and rn-web-audio-compat, as a check that the audio stack works in this app's build. The feature demos,
-// tests and benchmarks live in the two libraries' example apps.
+// The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views, and a button that plays a test
+// Strudel pattern through rn-strudel and rn-web-audio-compat until playback is built.
+// - Walk view: the map, the walker's dot and play/stop. The dot follows GPS (solid, with its accuracy circle); dragged,
+//   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
+// - Rich view: the zones, distance and lap points and lines to the active points on the map, and below it the metadata
+//   panel, whose values can be edited for the session. Tapping the map moves the dot too.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initStrudel, loadDefaultSamples } from 'rn-strudel';
-import {
-  boundsCenter,
-  compassPoint,
-  formatDistance,
-  formatSpeed,
-  formatTemperature,
-  unitSystemForLocale,
-  type Fix,
-  type LngLat,
-  type UnitSystem,
-  type Weather,
-} from '@sound-walk/core';
-import { SoundMap } from '@sound-walk/map';
-import { useWalk, type PositionSource } from '@sound-walk/walk';
-import { HAS_GPS, usePosition } from './src/usePosition';
+import { boundsCenter, unitSystemForLocale } from '@sound-walk/core';
+import { SoundMap, type MapView } from '@sound-walk/map';
+import { useMetadata, useWalk, type Overrides } from '@sound-walk/walk';
+import { HAS_GPS, useGps } from './src/useGps';
+import { MetadataPanel } from './src/MetadataPanel';
 import { useWalkTiles } from './src/useWalkTiles';
 import {
   DISTANCE_POINTS,
@@ -35,24 +27,30 @@ import {
 
 const PATTERN = 'stack(s("bd sd [~ bd] sd"), note("c3 eb3 g3 bb3").s("sawtooth").cutoff(900).room(0.4))';
 
+// Web has no GPS: the session starts with the pin in the middle of the walk.
+const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WALK_BOUNDS) };
+
+const LOCALE_UNITS = unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale);
+
 export default function App() {
   const dark = useColorScheme() === 'dark';
   const [state, setState] = useState<'stopped' | 'starting' | 'playing'>('stopped');
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<MapView>('walk');
   const tiles = useWalkTiles();
-  const [pin, setPin] = useState<LngLat>(() => boundsCenter(WALK_BOUNDS));
-  const [source, setSource] = useState<PositionSource>(HAS_GPS ? 'gps' : 'pin');
-  const { position, fix, error: positionError } = usePosition(source, pin);
-  const { values, weatherError } = useWalk({
-    position,
-    source,
+  const gps = useGps();
+  const walk = useWalk({
+    fix: gps.fix,
     zones: ZONES,
     points: DISTANCE_POINTS,
     weatherStation: WEATHER_STATION,
+    initialOverrides: INITIAL_OVERRIDES,
   });
-  const playing = ZONES.filter((zone) => values.zones[zone.id] > 0);
-  const lapPoints = DISTANCE_POINTS.filter((point) => values.laps[point.id]);
-  const [units, setUnits] = useState<UnitSystem>(() => unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale));
+  const rows = useMetadata(walk, LOCALE_UNITS);
+  const { values, live, source } = walk;
+  const moved = source === 'pin';
+  // Global points, and the points of the zones playing.
+  const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
 
   const toggle = async () => {
     setError(null);
@@ -75,8 +73,10 @@ export default function App() {
   };
 
   const fg = dark ? '#eee' : '#1a1a1a';
+  const bg = dark ? '#111' : '#fff';
+  const status = gps.error ? `GPS: ${gps.error}` : HAS_GPS && !values.position ? 'Waiting for GPS…' : null;
   return (
-    <View style={[styles.container, { backgroundColor: dark ? '#111' : '#fff' }]}>
+    <View style={[styles.container, { backgroundColor: bg }]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={styles.mapArea}>
         {tiles.url ? (
@@ -85,112 +85,78 @@ export default function App() {
             bounds={WALK_BOUNDS}
             maxBounds={TILE_BOUNDS}
             minZoom={14}
+            view={view}
             overlay={WALK_OVERLAY}
             zones={ZONE_GEOJSON}
+            activePoints={activePoints}
             parkLabels={PARK_LABELS}
-            pin={position ?? pin}
-            pinColor={playing.length > 0 ? '#7c3aed' : undefined}
-            onPinChange={(p) => source === 'pin' && setPin(p)}
+            pin={values.position}
+            pinMoved={moved}
+            accuracyMeters={gps.fix?.accuracyMeters ?? null}
+            onPinChange={(p) => walk.setOverride('position', p)}
           />
         ) : (
           <Text style={[styles.note, { color: fg }]}>{tiles.error ?? 'Loading map…'}</Text>
         )}
-      </View>
-      <View style={styles.panel}>
-        <Text style={[styles.title, { color: fg }]}>Sound Walk</Text>
-        <Text style={[styles.note, { color: fg }]}>{describePosition(source, position, fix, positionError, units)}</Text>
-        {HAS_GPS ? (
+        <View style={styles.viewToggle}>
+          {(['walk', 'rich'] as const).map((v) => (
+            <Pressable
+              key={v}
+              style={[styles.segment, { backgroundColor: view === v ? fg : bg, borderColor: fg }]}
+              onPress={() => setView(v)}
+            >
+              <Text style={{ color: view === v ? bg : fg, fontSize: 13 }}>{v === 'walk' ? 'Walk' : 'Rich'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {moved && live.position ? (
           <Pressable
-            style={[styles.smallButton, { borderColor: fg }]}
-            onPress={() => {
-              // Simulating starts where the walker is.
-              if (source === 'gps' && position) setPin(position);
-              setSource(source === 'gps' ? 'pin' : 'gps');
-            }}
+            style={[styles.backToGps, { backgroundColor: bg, borderColor: fg }]}
+            onPress={() => walk.setOverride('position', undefined)}
           >
-            <Text style={{ color: fg, fontSize: 13 }}>{source === 'gps' ? 'GPS' : 'Pin (simulate)'}</Text>
+            <Text style={{ color: fg, fontSize: 14 }}>Back to GPS</Text>
           </Pressable>
         ) : null}
-        <Text style={[styles.note, { color: fg }]}>
-          Zones:{' '}
-          {playing.length > 0
-            ? playing.map((zone) => `${zone.name} ${Math.round(values.zones[zone.id] * 100)}%`).join(' · ')
-            : 'none'}
-        </Text>
-        <Text style={[styles.note, { color: fg }]}>
-          Points:{' '}
-          {DISTANCE_POINTS.filter((point) => values.distances[point.id] !== undefined)
-            .map((point) => `${point.name} ${formatDistance(values.distances[point.id], units)}`)
-            .join(' · ') || 'none'}
-        </Text>
-        {lapPoints.length > 0 ? (
-          <Text style={[styles.note, { color: fg }]}>
-            Laps:{' '}
-            {lapPoints
-              .map((point) => {
-                const { laps: n, progress, counting } = values.laps[point.id];
-                return `${point.name} ${n} + ${Math.round(progress * 100)}%${counting ? '' : ' (off the loop)'}`;
-              })
-              .join(' · ')}
-          </Text>
-        ) : null}
-        <Text style={[styles.note, { color: fg }]}>
-          Weather: {values.weather ? describeWeather(values.weather, units) : (weatherError ?? 'loading…')}
-        </Text>
-        <Pressable
-          style={[styles.smallButton, { borderColor: fg }]}
-          onPress={() => setUnits(units === 'metric' ? 'us' : 'metric')}
-        >
-          <Text style={{ color: fg, fontSize: 13 }}>{units === 'metric' ? 'Metric' : 'US'} units</Text>
-        </Pressable>
+      </View>
+      <View style={styles.bar}>
         <Pressable style={[styles.button, { borderColor: fg }]} disabled={state === 'starting'} onPress={() => void toggle()}>
           <Text style={{ color: fg, fontSize: 17 }}>{state === 'playing' ? 'Stop' : state === 'starting' ? 'Starting…' : 'Play'}</Text>
         </Pressable>
-        <Text style={[styles.note, { color: fg }]}>{PATTERN}</Text>
+        {status ? <Text style={[styles.note, { color: fg }]}>{status}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
+      {view === 'rich' ? (
+        <View style={styles.panel}>
+          <MetadataPanel
+            rows={rows}
+            anyEdited={Object.keys(walk.overrides).some((key) => key !== 'position' || live.position !== null)}
+            onRevertAll={walk.revertAll}
+            note={walk.weatherError ? `Weather: ${walk.weatherError}` : null}
+            dark={dark}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function describePosition(
-  source: PositionSource,
-  position: LngLat | null,
-  fix: Fix | null,
-  error: string | null,
-  units: UnitSystem
-): string {
-  if (source === 'gps' && error) return `GPS: ${error}`;
-  if (!position) return 'GPS: waiting for a fix…';
-  const where = `${position[0].toFixed(5)}, ${position[1].toFixed(5)}`;
-  if (source === 'pin') return `Pin at ${where}`;
-  const accuracy = fix?.accuracyMeters == null ? '' : ` ±${formatDistance(fix.accuracyMeters, units)}`;
-  return `GPS at ${where}${accuracy}`;
-}
-
-// One line for the panel: "17.7°C 92% · wind 3.6 km/h from S · light rain (KPNE) · fog", or in US units
-// "63.9°F 92% · wind 2.2 mph from S · …".
-function describeWeather(w: Weather, units: UnitSystem): string {
-  const temperature = w.temperatureC === null ? '?' : formatTemperature(w.temperatureC, units);
-  const humidity = w.humidityPercent === null ? '?' : `${w.humidityPercent.toFixed(0)}%`;
-  const wind =
-    w.windSpeedMs === null
-      ? 'wind ?'
-      : `wind ${formatSpeed(w.windSpeedMs, units)}${w.windDirectionDeg === null ? '' : ` from ${compassPoint(w.windDirectionDeg)}`}`;
-  const p = w.precipitation;
-  const sky = p ? `${p.intensity} ${p.type}${p.showers ? ' showers' : ''}` : 'dry';
-  const source = w.precipitationSource === 'station' && w.station ? ` (${w.station.id})` : '';
-  const extras = [w.fog ? 'fog' : '', w.thunder ? 'thunder' : ''].filter(Boolean);
-  return [`${temperature} ${humidity}`, wind, sky + source, ...extras].join(' · ');
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  mapArea: { flex: 3, alignItems: 'stretch', justifyContent: 'center' },
-  panel: { flex: 2, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 24, fontWeight: '700' },
+  mapArea: { flex: 1, alignItems: 'stretch', justifyContent: 'center' },
+  viewToggle: { position: 'absolute', top: 12, right: 12, flexDirection: 'row' },
+  segment: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
+  backToGps: {
+    position: 'absolute',
+    bottom: 16,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  bar: { alignItems: 'center', padding: 12, gap: 6 },
+  panel: { flex: 1 },
   note: { fontSize: 13, textAlign: 'center' },
   button: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 28, paddingVertical: 10 },
-  smallButton: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4 },
   error: { color: '#dc2626', fontSize: 13, textAlign: 'center' },
 });

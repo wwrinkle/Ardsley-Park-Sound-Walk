@@ -16,7 +16,12 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
     return;
   }
   for (const { coords, timestamp } of data?.locations ?? []) {
-    const fix: Fix = { position: [coords.longitude, coords.latitude], accuracyMeters: coords.accuracy, at: timestamp };
+    const fix: Fix = {
+      position: [coords.longitude, coords.latitude],
+      accuracyMeters: coords.accuracy,
+      speedMs: coords.speed !== null && coords.speed >= 0 ? coords.speed : null,
+      at: timestamp,
+    };
     listeners.forEach((listener) => listener(fix));
   }
 });
