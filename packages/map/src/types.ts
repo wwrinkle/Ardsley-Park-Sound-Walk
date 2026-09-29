@@ -21,6 +21,9 @@ export type SoundMapProps = {
   zones?: FeatureCollection;
   // Ids of the distance points to draw a line to from the walker, in the rich view.
   activePoints?: readonly string[];
+  // Text to show by point id, in the rich view: an active distance point's on the middle of its line (its distance),
+  // a lap point's just above it (its lap count). Formatted by the app, which picks the units.
+  pointLabels?: Readonly<Record<string, string>>;
   // Points labeled with properties.label from zoom 16, colored by properties.kind ('pitch' or 'playground'):
   // walk-data/park-labels.json, the sport on each field and the playgrounds.
   parkLabels?: FeatureCollection;

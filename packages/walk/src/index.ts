@@ -10,5 +10,6 @@ export * from './metadata';
 export * from './useMetadata';
 export * from './behaviors';
 export * from './playback';
+export * from './pointLabels';
 export * from './useWalkPlayback';
 export * from './walkArea';

@@ -178,7 +178,10 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     the sound no longer follows the walker. Only dragging moves it: on a walk, a tap is more likely a pan gone wrong.
   - **Rich view:** everything the walk view hides. The walk's box, zone overlays with their soft edges, distance
     points with a dashed line from the walker to each active one (the points of the zones playing),
-    and lap points as rings with dotted, heavier lines. Tapping the map moves the dot too. Below the map, on web and
+    and lap points as rings with dotted, heavier lines. The distance to each engaged distance point is written on the
+    middle of its line, and each lap point's lap count above it (`pointLabels`, `packages/walk/src/pointLabels.ts`).
+    An m / ft button above the mute button sets the distances' units: one choice for every point, kept as the walker
+    moves between zones (for the session; it starts in the locale's system). Tapping the map moves the dot too. Below the map, on web and
     on phones alike, the **metadata panel**.
   - **The metadata panel** shows values the patterns may act on: the position, the walker's speed (GPS), the
     temperature, the wind speed and direction, and the precipitation (type, and intensity while there is some). It

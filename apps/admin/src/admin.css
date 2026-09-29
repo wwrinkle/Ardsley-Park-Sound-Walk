@@ -60,6 +60,20 @@ button {
   min-height: 0;
   position: relative;
 }
+/* The distance units on the map, above the mute button. */
+.units {
+  position: absolute;
+  right: 12px;
+  bottom: 92px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 1px solid var(--fg);
+  background: var(--bg);
+  font-size: 14px;
+  cursor: pointer;
+  z-index: 1;
+}
 /* The walker's mute button: bottom right, above the map's attribution button. */
 .mute {
   position: absolute;

@@ -292,25 +292,60 @@ export function accuracyFeatures(center: LngLat | null, meters: number | null): 
 }
 
 // A line from the walker to each active distance point in the zone data, carrying the point's zone and laps so the
-// links are styled like their points.
+// links are styled like their points. With `labels` (text by point id), a labeled point also gets a label feature:
+// at the middle of its line for a distance point (only while it's active), just above the point for a lap point.
 export function linkFeatures(
   from: LngLat | null,
   zones: FeatureCollection | undefined,
-  activePoints: readonly string[]
+  activePoints: readonly string[],
+  labels: Readonly<Record<string, string>> = {}
 ): FeatureCollection {
-  if (!from || activePoints.length === 0) return EMPTY;
   const features: Feature[] = [];
   for (const feature of zones?.features ?? []) {
-    if (feature.geometry.type !== 'Point' || !activePoints.includes(feature.properties?.id)) continue;
-    const { zone, laps } = feature.properties ?? {};
-    features.push({
-      type: 'Feature',
-      properties: { id: feature.properties?.id, zone, ...(laps ? { laps: true } : {}) },
-      geometry: { type: 'LineString', coordinates: [from, feature.geometry.coordinates] },
-    });
+    if (feature.geometry.type !== 'Point') continue;
+    const { id, zone, laps } = feature.properties ?? {};
+    const at = feature.geometry.coordinates as LngLat;
+    const active = from !== null && activePoints.includes(id);
+    if (active) {
+      features.push({
+        type: 'Feature',
+        properties: { id, zone, ...(laps ? { laps: true } : {}) },
+        geometry: { type: 'LineString', coordinates: [from, at] },
+      });
+    }
+    const label = labels[id];
+    if (label === undefined) continue;
+    if (laps) {
+      features.push({ type: 'Feature', properties: { id, zone, kind: 'laps', label }, geometry: { type: 'Point', coordinates: at } });
+    } else if (active) {
+      const middle: LngLat = [(from[0] + at[0]) / 2, (from[1] + at[1]) / 2];
+      features.push({ type: 'Feature', properties: { id, zone, kind: 'distance', label }, geometry: { type: 'Point', coordinates: middle } });
+    }
   }
-  return { type: 'FeatureCollection', features };
+  return features.length > 0 ? { type: 'FeatureCollection', features } : EMPTY;
 }
+
+// The labels in the links source: a distance on the middle of its line, a lap count above its lap point. In the
+// point's color, on top of everything (they need the bundled fonts, so only with MapAssets), and never hidden by a
+// collision.
+export const LINK_LABEL_LAYERS: LayerSpecification[] = [
+  {
+    id: 'point-label',
+    type: 'symbol',
+    source: LINKS_SOURCE,
+    filter: ['all', IS_POINT, ['has', 'label']],
+    layout: {
+      'text-field': ['get', 'label'],
+      'text-font': [FONTS.bold],
+      'text-size': 13,
+      'text-anchor': ['match', ['get', 'kind'], 'laps', 'bottom', 'center'],
+      'text-offset': ['match', ['get', 'kind'], 'laps', ['literal', [0, -0.9]], ['literal', [0, 0]]],
+      'text-allow-overlap': true,
+      'text-ignore-placement': true,
+    },
+    paint: { 'text-color': POINT_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+  },
+];
 
 // The Protomaps light basemap over the walk's bundled tiles, then English labels, POIs and road/place icons on top.
 // The position and rich layers are added by SoundMap, below the labels (labelsBegin): they change while the map is

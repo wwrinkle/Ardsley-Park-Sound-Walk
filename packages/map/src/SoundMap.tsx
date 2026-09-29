@@ -9,6 +9,7 @@ import {
   accuracyFeatures,
   buildWalkStyle,
   labelsBegin,
+  LINK_LABEL_LAYERS,
   linkFeatures,
   LINKS_SOURCE,
   OVERLAY_SOURCE,
@@ -65,6 +66,7 @@ export function SoundMap({
   overlay,
   zones,
   activePoints = [],
+  pointLabels,
   parkLabels,
   pin,
   pinMoved,
@@ -107,6 +109,8 @@ export function SoundMap({
       m.addSource(LINKS_SOURCE, { type: 'geojson', data: linkFeatures(null, undefined, []) });
       const before = labelsBegin(assets);
       for (const layer of [...POSITION_LAYERS, ...RICH_LAYERS]) m.addLayer(layer as Parameters<MapLibreMap['addLayer']>[0], before);
+      // The point labels go on top of everything (they need the fonts, which web always has).
+      for (const layer of LINK_LABEL_LAYERS) m.addLayer(layer as Parameters<MapLibreMap['addLayer']>[0]);
       setReady(true);
     });
     const el = document.createElement('div');
@@ -148,7 +152,9 @@ export function SoundMap({
 
   useEffect(() => {
     if (!ready) return;
-    for (const layer of RICH_LAYERS) map.current?.setLayoutProperty(layer.id, 'visibility', view === 'rich' ? 'visible' : 'none');
+    for (const layer of [...RICH_LAYERS, ...LINK_LABEL_LAYERS]) {
+      map.current?.setLayoutProperty(layer.id, 'visibility', view === 'rich' ? 'visible' : 'none');
+    }
   }, [view, ready]);
 
   useEffect(() => {
@@ -157,11 +163,12 @@ export function SoundMap({
   }, [pin, pinMoved, accuracyMeters, ready]);
 
   const activeKey = activePoints.join(',');
+  const labelsKey = JSON.stringify(pointLabels ?? {});
   useEffect(() => {
     if (!ready) return;
-    map.current?.getSource<GeoJSONSource>(LINKS_SOURCE)?.setData(linkFeatures(pin, zones, activePoints));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeKey stands for activePoints
-  }, [pin, zones, activeKey, ready]);
+    map.current?.getSource<GeoJSONSource>(LINKS_SOURCE)?.setData(linkFeatures(pin, zones, activePoints, pointLabels));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeKey and labelsKey stand for activePoints and pointLabels
+  }, [pin, zones, activeKey, labelsKey, ready]);
 
   useEffect(() => {
     map.current?.getSource<GeoJSONSource>(OVERLAY_SOURCE)?.setData(overlay);

@@ -6,15 +6,17 @@
 //   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
 // - Rich view: the zones, distance and lap points and lines to the active points on the map, and below it the metadata
 //   panel, whose values can be edited for the session. Tapping the map moves the dot too.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initStrudel } from 'rn-strudel';
-import { boundsCenter, unitSystemForLocale } from '@sound-walk/core';
+import { boundsCenter, unitSystemForLocale, type UnitSystem } from '@sound-walk/core';
 import { SoundMap, type MapView } from '@sound-walk/map';
 import {
+  activePointIds,
   PARK_LABELS,
   parseWalkData,
+  pointLabels,
   TILE_BOUNDS,
   useMetadata,
   useWalk,
@@ -92,8 +94,10 @@ function Walker() {
   const rows = useMetadata(walk, LOCALE_UNITS);
   const { values, live, source } = walk;
   const moved = source === 'pin';
-  // Global points, and the points of the zones playing.
-  const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
+  const activePoints = activePointIds(DISTANCE_POINTS, values);
+  // The units of the distances on the map: one choice for every point, kept as the walker moves between zones.
+  const [distanceUnits, setDistanceUnits] = useState<UnitSystem>(LOCALE_UNITS);
+  const labels = useMemo(() => pointLabels(DISTANCE_POINTS, values, distanceUnits), [values, distanceUnits]);
   // Silences the output only; the walk keeps playing underneath. For this session.
   const [muted, setMuted] = useState(false);
   const playback = useWalkPlayback(ZONES, values, muted);
@@ -123,6 +127,7 @@ function Walker() {
             overlay={WALK_OVERLAY}
             zones={ZONE_GEOJSON}
             activePoints={activePoints}
+            pointLabels={labels}
             parkLabels={PARK_LABELS}
             pin={values.position}
             pinMoved={moved}
@@ -143,6 +148,20 @@ function Walker() {
             </Pressable>
           ))}
         </View>
+        {view === 'rich' ? (
+          <Pressable
+            style={[styles.units, { backgroundColor: bg, borderColor: fg }]}
+            onPress={() => setDistanceUnits((u) => (u === 'metric' ? 'us' : 'metric'))}
+            accessibilityRole="button"
+            accessibilityLabel={distanceUnits === 'metric' ? 'Distances in meters; show feet' : 'Distances in feet; show meters'}
+          >
+            <Text style={{ fontSize: 14 }}>
+              <Text style={distanceUnits === 'metric' ? { color: fg, fontWeight: '700' } : { color: '#9ca3af' }}>m</Text>
+              <Text style={{ color: '#9ca3af' }}> / </Text>
+              <Text style={distanceUnits === 'us' ? { color: fg, fontWeight: '700' } : { color: '#9ca3af' }}>ft</Text>
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           style={[styles.mute, { backgroundColor: bg, borderColor: fg }]}
           onPress={() => setMuted((m) => !m)}
@@ -195,6 +214,18 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Above the mute button.
+  units: {
+    position: 'absolute',
+    bottom: 92,
+    right: 12,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

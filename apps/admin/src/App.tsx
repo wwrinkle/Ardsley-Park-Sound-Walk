@@ -5,10 +5,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import { boundsCenter, unitSystemForLocale, type LngLat } from '@sound-walk/core';
+import { boundsCenter, unitSystemForLocale, type LngLat, type UnitSystem } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
 import {
+  activePointIds,
   PARK_LABELS,
+  pointLabels,
   TILE_BOUNDS,
   useMetadata,
   useWalk,
@@ -70,7 +72,10 @@ function Admin() {
   const walk = useWalk({ fix: null, zones, points, weatherStation: WEATHER_STATION, initialOverrides: INITIAL_OVERRIDES });
   const rows = useMetadata(walk, LOCALE_UNITS);
   const { values, live } = walk;
-  const activePoints = points.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
+  const activePoints = activePointIds(points, values);
+  // The units of the distances on the map: one choice for every point, kept while moving between zones.
+  const [distanceUnits, setDistanceUnits] = useState<UnitSystem>(LOCALE_UNITS);
+  const labels = useMemo(() => pointLabels(points, values, distanceUnits), [points, values, distanceUnits]);
   // Silences the output only; the walk keeps playing underneath. For this session.
   const [muted, setMuted] = useState(false);
   const playback = useWalkPlayback(zones, values, muted);
@@ -159,6 +164,7 @@ function Admin() {
           overlay={WALK_OVERLAY}
           zones={zoneGeoJSON}
           activePoints={activePoints}
+          pointLabels={labels}
           parkLabels={PARK_LABELS}
           pin={values.position}
           pinMoved
@@ -166,6 +172,15 @@ function Admin() {
           onMap={setMap}
           tapMovesPin={mode.kind === 'idle'}
         />
+        <button
+          className="units"
+          onClick={() => setDistanceUnits((u) => (u === 'metric' ? 'us' : 'metric'))}
+          title={distanceUnits === 'metric' ? 'Distances in meters; show feet' : 'Distances in feet; show meters'}
+        >
+          <span className={distanceUnits === 'metric' ? 'unit-on' : 'muted'}>m</span>
+          <span className="muted"> / </span>
+          <span className={distanceUnits === 'us' ? 'unit-on' : 'muted'}>ft</span>
+        </button>
         <button className="mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
           {muted ? '🔇' : '🔊'}
         </button>
