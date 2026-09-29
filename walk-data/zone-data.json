@@ -42,22 +42,24 @@
    "type": "Feature",
    "properties": {"id": "fields", "softEdge": 0},
    "geometry": {"type": "Polygon", "coordinates": [[
-     [-75.1514, 40.1263],
-     [-75.1498, 40.1263],
+     [-75.150235, 40.126058],
+     [-75.148812, 40.126273],
+     [-75.148402, 40.126852],
      [-75.1498, 40.1276],
-     [-75.1514, 40.1276],
-     [-75.1514, 40.1263]
+     [-75.15035, 40.127165],
+     [-75.150773, 40.127646],
+     [-75.150235, 40.126058]
    ]]}
   },
   {
    "type": "Feature",
-   "properties": {"id": "playground", "name": "Playground", "zone": "ardsley-park"},
+   "properties": {"id": "playground"},
    "geometry": {"type": "Point", "coordinates": [-75.150679, 40.125864]}
   },
   {
    "type": "Feature",
-   "properties": {"id": "information-board", "name": "Information board"},
-   "geometry": {"type": "Point", "coordinates": [-75.15005, 40.12513]}
+   "properties": {"id": "fields-track"},
+   "geometry": {"type": "Point", "coordinates": [-75.1494, 40.1268]}
   }
  ]
 }

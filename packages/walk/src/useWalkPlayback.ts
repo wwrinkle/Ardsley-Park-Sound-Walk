@@ -5,20 +5,20 @@
 // zone or point is edited.
 import { useEffect, useRef, useState } from 'react';
 import { initStrudel, loadDefaultSamples } from 'rn-strudel';
-import type { DistancePoint, Zone } from '@sound-walk/core';
+import type { Zone } from '@sound-walk/core';
 import { walkPattern } from './playback';
 import type { WalkValues } from './values';
 
 export type PlaybackState = 'starting' | 'playing' | 'failed';
 
-export function useWalkPlayback(zones: Zone[], points: DistancePoint[], values: WalkValues) {
+export function useWalkPlayback(zones: Zone[], values: WalkValues) {
   const inWalk = zones.some((zone) => (values.zones[zone.id] ?? 0) > 0);
   const [state, setState] = useState<PlaybackState>('starting');
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef({ zones, points, values });
+  const latest = useRef({ zones, values });
   useEffect(() => {
-    latest.current = { zones, points, values };
-  }, [zones, points, values]);
+    latest.current = { zones, values };
+  }, [zones, values]);
 
   useEffect(() => {
     let unmounted = false;
@@ -26,8 +26,7 @@ export function useWalkPlayback(zones: Zone[], points: DistancePoint[], values: 
       const engine = await initStrudel();
       await loadDefaultSamples();
       if (unmounted) return;
-      const { zones: z, points: p, values: v } = latest.current;
-      engine.scheduler.setPattern(walkPattern(z, p, v));
+      engine.scheduler.setPattern(walkPattern(latest.current.zones, latest.current.values));
       engine.scheduler.start();
       setState('playing');
     })().catch((err: unknown) => {
@@ -44,8 +43,8 @@ export function useWalkPlayback(zones: Zone[], points: DistancePoint[], values: 
   // Zones starting, stopping and changing level.
   useEffect(() => {
     if (state !== 'playing') return;
-    void initStrudel().then((engine) => engine.scheduler.setPattern(walkPattern(zones, points, values)));
-  }, [state, zones, points, values]);
+    void initStrudel().then((engine) => engine.scheduler.setPattern(walkPattern(zones, values)));
+  }, [state, zones, values]);
 
   return { state, error, inWalk };
 }

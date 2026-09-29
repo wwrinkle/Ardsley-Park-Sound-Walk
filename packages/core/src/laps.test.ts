@@ -1,9 +1,8 @@
 import type { LngLat } from './geo';
-import { trackLaps, type LapState } from './laps';
+import { parseLapSettings, trackLaps, type LapState } from './laps';
 import { parseZoneData, zoneLevels, type DistancePoint } from './zones';
 
 const CENTER: LngLat = [-75.151, 40.126];
-const REGISTERED = [{ id: 'park', name: 'Park' }];
 const METERS_PER_DEGREE_LAT = 110_574;
 const METERS_PER_DEGREE_LNG = 111_320 * Math.cos((CENTER[1] * Math.PI) / 180);
 
@@ -42,26 +41,32 @@ const ZONE = {
   },
 };
 
-function parsePoint(properties: object) {
-  const { points, errors, geojson } = parseZoneData({
-    type: 'FeatureCollection',
-    features: [
-      ZONE,
-      { type: 'Feature', properties: { id: 'track', name: 'Track', ...properties }, geometry: { type: 'Point', coordinates: CENTER } },
-    ],
-  }, REGISTERED);
+// The park registers one point, "track": a lap point when `laps` is given, else a distance point.
+const registered = (laps?: unknown) => [
+  {
+    id: 'park',
+    name: 'Park',
+    points: [laps === undefined ? { id: 'track', name: 'Track', kind: 'distance' as const } : { id: 'track', name: 'Track', kind: 'lap' as const, laps: laps as object }],
+  },
+];
+
+function parsePoint({ laps }: { laps?: unknown } = {}) {
+  const TRACK = { type: 'Feature', properties: { id: 'track' }, geometry: { type: 'Point', coordinates: CENTER } };
+  const { points, errors, geojson } = parseZoneData({ type: 'FeatureCollection', features: [ZONE, TRACK] }, registered(laps));
   return { point: points[0] as DistancePoint | undefined, errors, geojson };
 }
 
+// A lap point in the park, or with no zone one counted everywhere (the walk's points always have a zone; laps.ts
+// supports both).
 function lapPoint(laps: object, zone?: string): DistancePoint {
-  const { point, errors } = parsePoint({ laps, ...(zone ? { zone } : {}) });
+  const { point, errors } = parsePoint({ laps });
   expect(errors).toEqual([]);
-  return point!;
+  return { ...point!, zone: zone ?? null };
 }
 
 // Walks the positions and returns the last count.
 function walk(point: DistancePoint, positions: LngLat[], state: ReadonlyMap<string, LapState> = new Map()) {
-  const { zones } = parseZoneData({ type: 'FeatureCollection', features: [ZONE] }, REGISTERED);
+  const { zones } = parseZoneData({ type: 'FeatureCollection', features: [ZONE] }, registered());
   let result = { counts: [] as ReturnType<typeof trackLaps>['counts'], state: new Map(state) };
   for (const position of positions) {
     const inside = new Set(zoneLevels(position, zones).map(({ zone }) => zone.id));
@@ -90,11 +95,16 @@ describe('lap settings', () => {
     [{ laps: { minRadius: 20, maxRadius: 10 } }, 'laps.maxRadius must be null or a number of meters above minRadius'],
     [{ laps: { direction: 'left' } }, 'laps.direction must be one of either, clockwise, counterclockwise'],
     [{ laps: { reset: 'always' } }, 'laps.reset must be one of never, zoneExit'],
-    [{ laps: { reset: 'zoneExit' } }, 'laps.reset "zoneExit" needs the point to belong to a zone'],
   ])('rejects %j', (properties, message) => {
     const { point, errors } = parsePoint(properties);
     expect(point).toBeUndefined();
-    expect(errors.join('\n')).toContain(message);
+    expect(errors.join('\n')).toContain(`point "track" of zone "park": ${message}`);
+  });
+
+  it('needs a zone to reset on leaving it', () => {
+    const problems: string[] = [];
+    expect(parseLapSettings({ reset: 'zoneExit' }, null, problems)).toBeNull();
+    expect(problems).toEqual(['laps.reset "zoneExit" needs the point to belong to a zone']);
   });
 });
 

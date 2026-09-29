@@ -1,5 +1,6 @@
 import { distanceToRingMeters, signedArea, type LngLat, type Ring } from './geo';
 import {
+  checkRegistered,
   formatZoneData,
   parseZoneData as parseWith,
   pointDistances,
@@ -7,10 +8,21 @@ import {
   zoneDataFile,
   zoneLevel,
   zoneLevels,
+  type RegisteredZone,
 } from './zones';
 
 // The zones registered in code (the walk's are its behavior files, packages/walk).
-const REGISTERED = ['test', 'outer', 'inner', 'lake'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
+const REGISTERED: RegisteredZone[] = ['test', 'outer', 'inner', 'lake'].map((id) => ({
+  id,
+  name: id[0].toUpperCase() + id.slice(1),
+  points:
+    id === 'test'
+      ? [
+          { id: 'bench', name: 'Bench', kind: 'distance' as const },
+          { id: 'track', name: 'Track', kind: 'lap' as const, laps: { minRadius: 20 } },
+        ]
+      : [],
+}));
 const parseZoneData = (json: unknown) => parseWith(json, REGISTERED);
 
 // A 0.002 x 0.002 degree square, counter-clockwise, near the walk.
@@ -88,8 +100,8 @@ describe('formatZoneData', () => {
     const { zones, points } = parseZoneData(
       collection(
         zone({ softEdge: 12 }),
-        { type: 'Feature', properties: { id: 'gate', name: 'Gate', zone: 'test', laps: { minRadius: 20 } }, geometry: { type: 'Point', coordinates: CENTER } },
-        { type: 'Feature', properties: { id: 'bench', name: 'Bench' }, geometry: { type: 'Point', coordinates: [-75.1500001, 40.1260004] } }
+        { type: 'Feature', properties: { id: 'track' }, geometry: { type: 'Point', coordinates: CENTER } },
+        { type: 'Feature', properties: { id: 'bench' }, geometry: { type: 'Point', coordinates: [-75.1500001, 40.1260004] } }
       )
     );
     const text = formatZoneData(zoneDataFile(zones, points));
@@ -97,11 +109,12 @@ describe('formatZoneData', () => {
     expect(again.errors).toEqual([]);
     expect(again.zones).toEqual(zones);
     expect(again.points.map((p) => [p.id, p.zone, p.laps?.minRadius, p.position])).toEqual([
-      ['gate', 'test', 20, CENTER],
-      ['bench', null, undefined, [-75.15, 40.126]],
+      ['track', 'test', 20, CENTER],
+      ['bench', 'test', undefined, [-75.15, 40.126]],
     ]);
-    // One corner per line, the name left to the registration.
+    // One corner per line; names, zones and lap settings left to the registration.
     expect(text).toContain('"properties": {"id": "test", "softEdge": 12}');
+    expect(text).toContain('"properties": {"id": "track"},');
     expect(text).toContain('\n     [-75.152, 40.125],\n');
   });
 });
@@ -138,48 +151,67 @@ describe('zoneLevel', () => {
   });
 });
 
-describe('distance points', () => {
-  function point(properties: object, coordinates: unknown = CENTER) {
-    return {
-      type: 'Feature',
-      properties: { id: 'bench', name: 'Bench', ...properties },
-      geometry: { type: 'Point', coordinates },
-    };
+describe('points', () => {
+  function point(id: string, coordinates: unknown = CENTER) {
+    return { type: 'Feature', properties: { id }, geometry: { type: 'Point', coordinates } };
   }
 
-  it('parses global points and points belonging to a zone', () => {
-    const { points, errors, geojson } = parseZoneData(collection(zone({}), point({}), point({ id: 'gate', zone: 'test' })));
+  it('takes the name, zone and lap settings from the registration', () => {
+    const { points, errors, geojson } = parseZoneData(collection(zone({}), point('bench'), point('track')));
     expect(errors).toEqual([]);
-    expect(points.map((p) => [p.id, p.zone])).toEqual([
-      ['bench', null],
-      ['gate', 'test'],
+    expect(points.map((p) => [p.id, p.name, p.zone, p.laps?.minRadius ?? null])).toEqual([
+      ['bench', 'Bench', 'test', null],
+      ['track', 'Track', 'test', 20],
     ]);
     expect(geojson.features.map((f) => f.geometry.type)).toEqual(['Polygon', 'Point', 'Point']);
   });
 
+  it("places a point whose zone isn't placed", () => {
+    expect(parseZoneData(collection(point('bench'))).points.map((p) => p.id)).toEqual(['bench']);
+  });
+
   it.each([
-    [point({ zone: 'lake' }), 'point "bench" (features[1]): zone "lake" is not a zone in this file'],
-    [point({ id: 'test' }), 'point "test" (features[1]): duplicate id "test"'],
-    [point({ radius: 10 }), 'unknown property "radius"'],
-    [point({}, [200, 40]), 'point must be a [longitude, latitude] position'],
+    [point('lake-gate'), 'point "lake-gate" (features[1]): no zone registers this point'],
+    [point('test'), 'point "test" (features[1]): no zone registers this point'],
+    [{ ...point('bench'), properties: { id: 'bench', name: 'Bench' } }, 'unknown property "name" (points take id)'],
+    [point('bench', [200, 40]), 'point must be a [longitude, latitude] position'],
   ])('rejects %j', (feature, message) => {
     const { points, errors } = parseZoneData(collection(zone({}), feature));
     expect(points).toEqual([]);
     expect(errors.join('\n')).toContain(message);
   });
 
-  it('rejects a point whose zone has errors', () => {
-    const { errors } = parseZoneData(collection(zone({ softEdge: -1 }), point({ zone: 'test' })));
-    expect(errors.join('\n')).toContain('zone "test" is not a zone in this file');
+  it('rejects a point placed twice', () => {
+    const { points, errors } = parseZoneData(collection(point('bench'), point('bench')));
+    expect(points).toHaveLength(1);
+    expect(errors).toEqual(['point "bench" (features[1]): duplicate id "bench"']);
   });
 
   it('measures the distance to every point, in meters', () => {
     // 0.001 degrees of latitude north of the center: about 110.6 m.
-    const { points } = parseZoneData(collection(point({}, [-75.151, 40.127]), point({ id: 'here' })));
+    const { points } = parseZoneData(collection(point('bench', [-75.151, 40.127]), point('track')));
     const distances = pointDistances(CENTER, points).map(({ point: p, meters }) => [p.id, Math.round(meters)]);
     expect(distances).toEqual([
       ['bench', 111],
-      ['here', 0],
+      ['track', 0],
+    ]);
+  });
+});
+
+describe('checkRegistered', () => {
+  it('passes the test registration', () => {
+    expect(checkRegistered(REGISTERED)).toEqual([]);
+  });
+
+  it('finds bad and shared ids, and invalid lap settings', () => {
+    const problems = checkRegistered([
+      { id: 'a', name: 'A', points: [{ id: 'Gate', name: 'Gate', kind: 'distance' }, { id: 'b', name: 'B', kind: 'distance' }] },
+      { id: 'b', name: 'B', points: [{ id: 'loop', name: 'Loop', kind: 'lap', laps: { minRadius: -1 } }] },
+    ]);
+    expect(problems).toEqual([
+      'point "Gate" of zone "a": id must be lowercase words joined by hyphens',
+      'zone "b": id "b" is registered twice (zones and points share ids)',
+      'point "loop" of zone "b": laps.minRadius must be a number of meters, 0 or more, got -1',
     ]);
   });
 });

@@ -1,17 +1,9 @@
-// The zones and points being edited (docs/ARCHITECTURE.md, section 5.2). The zones are the registered behaviors
-// (BEHAVIORS, packages/walk): every one has a place in the draft, with or without a polygon, and none can be added or
-// removed here. Points can. Every edit is parsed again at once (parseWalkData), so the map and playback follow the draft
-// before it's saved. Saving writes walk-data/zone-data.json through the dev server (vite.config.ts).
+// The zones and points being edited (docs/ARCHITECTURE.md, section 5.2). The zones and their points are registered in
+// code (BEHAVIORS, packages/walk): every one has a place in the draft, placed or not, and none can be added or removed
+// here. Every edit is parsed again at once (parseWalkData), so the map and playback follow the draft before it's saved.
+// Saving writes walk-data/zone-data.json through the dev server (vite.config.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  formatZoneData,
-  ID_PATTERN,
-  zoneDataFile,
-  type DistancePoint,
-  type LapSettings,
-  type LngLat,
-  type ParsedZoneData,
-} from '@sound-walk/core';
+import { formatZoneData, zoneDataFile, type LngLat, type ParsedZoneData } from '@sound-walk/core';
 import { BEHAVIORS, parseWalkData } from '@sound-walk/walk';
 
 export type DraftZone = {
@@ -21,14 +13,11 @@ export type DraftZone = {
   softEdge: number;
 };
 
+// A registered point: its registration, and where it is (null while it isn't placed).
 export type DraftPoint = {
-  // Stays the same while the point's id is edited, for React keys and the map's handles.
-  key: string;
   id: string;
-  name: string;
-  zone: string | null;
-  position: LngLat;
-  laps: LapSettings | null;
+  zone: string;
+  position: LngLat | null;
 };
 
 export type Draft = { zones: DraftZone[]; points: DraftPoint[] };
@@ -36,25 +25,24 @@ export type Draft = { zones: DraftZone[]; points: DraftPoint[] };
 const API = '/api/zone-data';
 const UNDO_LIMIT = 200;
 
-let nextKey = 0;
-export const newPointKey = () => `p${++nextKey}`;
-
 function draftFrom(parsed: ParsedZoneData): Draft {
   return {
     zones: BEHAVIORS.map(({ id }) => {
       const zone = parsed.zones.find((z) => z.id === id);
       return { id, corners: zone ? zone.ring.slice(0, -1) : null, softEdge: zone?.softEdge ?? 0 };
     }),
-    points: parsed.points.map((p) => ({ key: newPointKey(), ...p })),
+    points: BEHAVIORS.flatMap((zone) =>
+      (zone.points ?? []).map(({ id }) => ({ id, zone: zone.id, position: parsed.points.find((p) => p.id === id)?.position ?? null }))
+    ),
   };
 }
 
-// The draft as zone-data.json: zones with fewer than 3 corners aren't placed yet.
+// The draft as zone-data.json: zones with fewer than 3 corners, and points without a position, aren't placed yet.
 function fileJson(draft: Draft) {
   const zones = draft.zones.flatMap(({ id, corners, softEdge }) =>
     corners && corners.length >= 3 ? [{ id, softEdge, ring: [...corners, corners[0]] }] : []
   );
-  const points: DistancePoint[] = draft.points.map(({ key: _, ...p }) => p);
+  const points = draft.points.flatMap(({ id, position }) => (position ? [{ id, position }] : []));
   return zoneDataFile(zones, points);
 }
 
@@ -170,13 +158,3 @@ export function useZoneDraft() {
 }
 
 export type ZoneDraft = ReturnType<typeof useZoneDraft>;
-
-// A point id no zone or point has yet: "<base>", then "<base>-2", "<base>-3"...
-export function freePointId(draft: Draft, base: string): string {
-  const taken = new Set([...draft.zones.map((z) => z.id), ...draft.points.map((p) => p.id)]);
-  const clean = ID_PATTERN.test(base) ? base : 'point';
-  if (!taken.has(clean)) return clean;
-  let n = 2;
-  while (taken.has(`${clean}-${n}`)) n++;
-  return `${clean}-${n}`;
-}

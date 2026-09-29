@@ -1,11 +1,11 @@
 // The admin: the web walker's rich view (the same map, dot, playback and metadata panel, apps/walker/App.tsx), with a
 // Zones tab beside Metadata. The Zones tab edits walk-data/zone-data.json: the registered zones' polygons and soft
-// edges, and their points. Playback follows every edit at once, so a change can be heard where it's made; Save writes
+// edges, and where their registered points are. Playback follows every edit at once, so a change can be heard where it's made; Save writes
 // the file (useZoneDraft).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import { boundsCenter, LAP_DEFAULTS, unitSystemForLocale, type LngLat } from '@sound-walk/core';
+import { boundsCenter, unitSystemForLocale, type LngLat } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
 import {
   PARK_LABELS,
@@ -21,7 +21,7 @@ import { initStrudel } from 'rn-strudel';
 import tilesPath from '../../../walk-data/map.pmtiles?url';
 import { MetadataPanel } from './MetadataPanel';
 import { ZonesPanel } from './ZonesPanel';
-import { freePointId, newPointKey, useZoneDraft } from './useZoneDraft';
+import { useZoneDraft } from './useZoneDraft';
 import { useZoneEditing, type EditMode, type Selection } from './useZoneEditing';
 
 const TILES_URL = `pmtiles://${new URL(tilesPath, window.location.href).href}`;
@@ -71,7 +71,7 @@ function Admin() {
   const rows = useMetadata(walk, LOCALE_UNITS);
   const { values, live } = walk;
   const activePoints = points.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
-  const playback = useWalkPlayback(zones, points, values);
+  const playback = useWalkPlayback(zones, values);
 
   const [tab, setTab] = useState<Tab>('metadata');
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -89,38 +89,20 @@ function Admin() {
 
   const onDrawn = useCallback(
     (corners: LngLat[] | null) => {
-      const zone = selection?.zone;
-      if (corners && zone) edit((d) => ({ ...d, zones: d.zones.map((z) => (z.id === zone ? { ...z, corners } : z)) }));
+      if (corners && selection) edit((d) => ({ ...d, zones: d.zones.map((z) => (z.id === selection ? { ...z, corners } : z)) }));
       setMode({ kind: 'idle' });
     },
     [selection, edit]
   );
   const onPlaced = useCallback(
     (position: LngLat | null) => {
-      if (position && selection && mode.kind === 'place') {
-        const laps = mode.laps;
-        edit((d) => {
-          const n = d.points.filter((p) => p.zone === selection.zone && !!p.laps === laps).length + 1;
-          const kind = laps ? 'lap' : 'distance';
-          return {
-            ...d,
-            points: [
-              ...d.points,
-              {
-                key: newPointKey(),
-                id: freePointId(d, `${selection.zone ?? 'global'}-${kind}`),
-                name: `${laps ? 'Lap' : 'Distance'} point ${n}`,
-                zone: selection.zone,
-                position,
-                laps: laps ? LAP_DEFAULTS : null,
-              },
-            ],
-          };
-        });
+      if (position && mode.kind === 'place') {
+        const id = mode.point;
+        edit((d) => ({ ...d, points: d.points.map((p) => (p.id === id ? { ...p, position } : p)) }));
       }
       setMode({ kind: 'idle' });
     },
-    [selection, mode, edit]
+    [mode, edit]
   );
   useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn, onPlaced });
 

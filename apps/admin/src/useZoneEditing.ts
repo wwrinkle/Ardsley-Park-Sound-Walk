@@ -1,21 +1,25 @@
-// Zone editing on the map, for the selected zone (or the global points): handles on top of SoundMap's layers.
+// Zone editing on the map, for the selected zone: handles on top of SoundMap's layers.
 // - Corners: drag to move, right-click to delete (a zone keeps at least 3).
 // - Midpoints, between corners: click, or drag, to add a corner there.
-// - Points: drag to move.
+// - The zone's placed points: dots to drag (a dotted ring for a lap point).
 // - Drawing (mode 'draw'): each click on the map adds a corner; click the first corner or press Enter to finish,
 //   Backspace takes the last one back, Escape cancels.
-// - Placing a point (mode 'place'): the next click on the map is where it goes; Escape cancels.
+// - Placing a point (mode 'place'): the next click on the map is where that registered point goes; Escape cancels.
 // Drags preview every move and undo as one step (checkpoint when a drag starts).
 import { useEffect, useRef, useState } from 'react';
 import { Marker, type GeoJSONSource, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
 import type { LngLat } from '@sound-walk/core';
-import type { Draft, DraftPoint, ZoneDraft } from './useZoneDraft';
+import { BEHAVIORS } from '@sound-walk/walk';
+import type { Draft, ZoneDraft } from './useZoneDraft';
 
-// A zone by id, or with zone null the global points.
-export type Selection = { zone: string | null } | null;
+// The zone being edited, by id.
+export type Selection = string | null;
 
-export type EditMode = { kind: 'idle' } | { kind: 'draw' } | { kind: 'place'; laps: boolean };
+export type EditMode = { kind: 'idle' } | { kind: 'draw' } | { kind: 'place'; point: string };
+
+// Every registered point, by id.
+const REGISTERED_POINTS = new Map(BEHAVIORS.flatMap((b) => (b.points ?? []).map((p) => [p.id, p] as const)));
 
 const SOURCE = 'admin-edit';
 const EDIT_COLOR = '#ea580c';
@@ -63,9 +67,9 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
     latest.current = { draft, selection, zoneDraft, drawing, onDrawn, onPlaced };
   });
 
-  const zone = selection?.zone ? draft?.zones.find((z) => z.id === selection.zone) : undefined;
+  const zone = selection ? draft?.zones.find((z) => z.id === selection) : undefined;
   const corners = mode.kind === 'draw' ? null : (zone?.corners ?? null);
-  const points: DraftPoint[] = selection && draft ? draft.points.filter((p) => p.zone === selection.zone) : [];
+  const points = draft?.points.filter((p) => p.zone === selection && p.position) ?? [];
 
   // The layers: the selected zone's outline, and the drawing with a line on to the cursor.
   useEffect(() => {
@@ -193,51 +197,47 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
     };
   }, [map, corners, cornerCount]);
 
-  // Point handles, the same way: rebuilt when points come or go, moved otherwise.
+  // Point handles, the same way: rebuilt when points are placed or removed, moved otherwise.
   const pointMarkers = useRef(new Map<string, Marker>());
-  const pointKeys = points.map((p) => `${p.key}:${p.laps ? 'lap' : 'distance'}`).join(',');
+  const pointIds = points.map((p) => p.id).join(',');
   useEffect(() => {
-    if (!map || !pointKeys) return;
+    if (!map || !pointIds) return;
     const markers = new Map<string, Marker>();
-    for (const entry of pointKeys.split(',')) {
-      const [key, kind] = entry.split(':');
-      const point = latest.current.draft?.points.find((p) => p.key === key);
-      if (!point) continue;
+    for (const id of pointIds.split(',')) {
+      const position = latest.current.draft?.points.find((p) => p.id === id)?.position;
+      const registered = REGISTERED_POINTS.get(id);
+      if (!position || !registered) continue;
       const el = handle(
         {
           width: '22px',
           height: '22px',
           borderRadius: '50%',
-          border: `3px ${kind === 'lap' ? 'dotted' : 'solid'} ${EDIT_COLOR}`,
+          border: `3px ${registered.kind === 'lap' ? 'dotted' : 'solid'} ${EDIT_COLOR}`,
           background: 'rgba(255,255,255,0.35)',
           cursor: 'move',
         },
-        `${point.name}: drag to move`
+        `${registered.name} (${registered.kind} point): drag to move`
       );
       el.addEventListener('click', (e) => e.stopPropagation());
-      const m = new Marker({ element: el, draggable: true }).setLngLat(point.position).addTo(map);
+      const m = new Marker({ element: el, draggable: true }).setLngLat(position).addTo(map);
       m.on('dragstart', () => latest.current.zoneDraft.checkpoint());
       m.on('drag', () =>
         latest.current.zoneDraft.preview((d) => ({
           ...d,
-          points: d.points.map((p) => (p.key === key ? { ...p, position: toLngLat(m) } : p)),
+          points: d.points.map((p) => (p.id === id ? { ...p, position: toLngLat(m) } : p)),
         }))
       );
-      markers.set(key, m);
+      markers.set(id, m);
     }
     pointMarkers.current = markers;
     return () => {
       for (const m of markers.values()) m.remove();
       pointMarkers.current = new Map();
     };
-  }, [map, pointKeys]);
+  }, [map, pointIds]);
 
   useEffect(() => {
-    for (const p of points) {
-      pointMarkers.current.get(p.key)?.setLngLat(p.position);
-      const el = pointMarkers.current.get(p.key)?.getElement();
-      if (el) el.title = `${p.name}: drag to move`;
-    }
+    for (const p of points) if (p.position) pointMarkers.current.get(p.id)?.setLngLat(p.position);
   }, [points]);
 
   // Drawing and placing: clicks on the map, the cursor line and the keys.

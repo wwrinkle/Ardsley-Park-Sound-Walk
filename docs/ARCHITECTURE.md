@@ -173,7 +173,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     accuracy circle. Once dragged it is hollow, without the circle, and a "Back to GPS" button appears, so it's clear
     the sound no longer follows the walker. Only dragging moves it: on a walk, a tap is more likely a pan gone wrong.
   - **Rich view:** everything the walk view hides. The walk's box, zone overlays with their soft edges, distance
-    points with a dashed line from the walker to each active one (global points, and the points of playing zones),
+    points with a dashed line from the walker to each active one (the points of the zones playing),
     and lap points as rings with dotted, heavier lines. Tapping the map moves the dot too. Below the map, on web and
     on phones alike, the **metadata panel**.
   - **The metadata panel** shows values the patterns may act on: the position, the walker's speed (GPS), the
@@ -229,17 +229,17 @@ Built 2026-09-29 (`apps/admin`, `npm run admin`; checked in headless Chrome).
   a DOM twin of its component) and **Zones**. Playback follows every edit before it's saved, so a change can be
   heard where it's made.
 - **Zones are code** (decided 2026-09-29): each behavior file in `packages/walk/src/behaviors/` is one zone, and the
-  Zones tab lists every registered one (section 5.3). **There is no way to add or remove a zone in the admin**: only to
-  place it. Selecting a zone shows its description and:
+  Zones tab lists every registered one with its registered points (section 5.3). **There is no way to add or remove a
+  zone or a point in the admin**: only to place them. Selecting a zone shows its description and:
   - **Polygon:** any shape, one ring. Draw it (click corners on the map; click the first corner or press Enter to
     finish, Backspace takes one back, Escape cancels), or reshape it: drag a corner, right-click a corner to delete
     it (3 at least), click or drag a midpoint handle to add one. Midpoints between corners closer than 28 px are
     hidden until zoomed in. "Remove polygon" un-places the zone.
   - **Soft edge** in meters.
-  - **Points:** "+ Distance point" / "+ Lap point", then a click on the map places it. Each point has a name, an id
-    (unique, `lower-case-hyphenated`; generated as `<zone>-distance`, `<zone>-lap`), a Distance | Lap switch, the
-    lap settings, and its live distance and lap count. Drag its handle to move it. Points belonging to no zone are
-    under **Global points**.
+  - **Points:** the zone's registered points, each with its name, id, kind (distance or lap), lap settings and live
+    distance and lap count. "Place" (or "Move by clicking"), then a click on the map puts it there; "Remove from map"
+    un-places it. While the zone is selected its placed points are dots on the map to drag (a dotted ring for a lap
+    point).
   - A draft that doesn't parse lists its problems and can't be saved. Undo (Ctrl+Z) steps back one edit; a drag, or
     typing in one field, undoes at once. Discard reloads the file.
 - **Saving** (Save, Ctrl+S) writes `walk-data/zone-data.json` through a dev-server endpoint (`/api/zone-data` in
@@ -261,39 +261,44 @@ walk-data/
 - **One walk only.** The apps know about a single walk, read from `walk-data/`. Multi-walk support can come later.
 
 - **`zone-data.json` is GeoJSON** (built 2026-09-28; parser, schema and levels in `packages/core/src/zones.ts`):
-  - The **zones are registered in code** (the behavior files, below). A **Polygon** feature places one: `id` (the
-    registered zone's), `softEdge` (meters, default 0). Its name comes from the registration. One ring, no holes;
+  - The **zones and their points are registered in code** (the behavior files, below); the file only places them.
+    A **Polygon** feature places a zone: `id` (the registered zone's), `softEdge` (meters, default 0). Its name
+    comes from the registration. One ring, no holes;
     clockwise rings are turned counter-clockwise on load. An id with no registered zone is an error; a registered
     zone with no polygon isn't on the map and doesn't play.
   - **Edges:** hard by default (full level inside, silent outside). A `softEdge` ramps the level linearly from 0 at the
     edge to full that far inside. The map shades the ramp: nested insets of the zone (`insetRings`, Clipper) stack
     opacity from faint at the edge to the full zone color, so the shading follows the zone's shape.
   - **Zones overlap and layer:** every zone containing the walker plays at its own level (`zoneLevels`).
-  - A **Point** feature is a **distance point**: `id`, `name`, optional `zone`. The walker's distance to every point is
-    always calculated (`pointDistances`); a point with `zone` belongs to that zone, whose behavior gets it as one of
-    its `points`, and one without is global. How a level or distance shapes the sound is up to each behavior
-    (playback, below).
-  - **Lap points:** a distance point with a `laps` object also counts the walker's laps around it (`trackLaps`,
+  - A **Point** feature places a registered point: `id` only. Its name, its zone, whether it's a distance or a lap
+    point, and the lap settings are in the registration (decided 2026-09-29). An id no zone registers is an error; a
+    registered point with no position has no distance. The walker's distance to every placed point is always
+    calculated (`pointDistances`). There are no global points: every point belongs to the zone that registers it. How
+    a level or distance shapes the sound is up to each behavior (playback, below).
+  - **Lap points:** a point registered with `kind: 'lap'` also counts the walker's laps around it (`trackLaps`,
     `packages/core/src/laps.ts`), for patterns that build up with each lap round a track or loop. A lap is one net
     turn of the direction from the point to the walker, whatever the loop's shape, so walking back and forth or GPS
-    jitter adds nothing. Settings, all optional: `minRadius` (meters, default 15) and `maxRadius` (default none) bound
+    jitter adds nothing. Settings (`laps` in the registration), all optional: `minRadius` (meters, default 15) and `maxRadius` (default none) bound
     the loop, and leaving that ring drops the lap in progress; `direction` (`either`, `clockwise`,
     `counterclockwise`); `reset` (`never`, or `zoneExit` to start again from 0 when the walker leaves the point's
     zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level. Each
     count gives completed `laps` plus `progress` (0 to 1) through the next.
   - **Behaviors are zones** (decided 2026-09-29). Each behavior is one file in `packages/walk/src/behaviors/`,
-    exporting a `Behavior`: the zone's `id`, `name`, a `description` for the admin, and `sound`, a function from a
+    exporting a `Behavior`: the zone's `id`, `name`, a `description` for the admin, its `points` (each an `id`,
+    `name`, `kind: 'distance' | 'lap'` and, for a lap point, optional `laps` settings), and `sound`, a function from a
     `BehaviorContext` to **one Strudel pattern**, free to do any calculation first. `BEHAVIORS` in
     `behaviors/index.ts` registers them by hand (Metro only bundles imports it can see). Registering one makes the
-    zone: the admin lists it, and `zone-data.json` places it by its id. Renaming an id leaves its polygon behind.
+    zone and its points: the admin lists them, and `zone-data.json` places them by id. Zone and point ids share one
+    namespace and must be unique (`checkRegistered`); renaming an id leaves its position behind.
     Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
-  - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, its **`points`** (the zone's distance
-    and lap points in file order, each with `id`, `name`, live `distance` in meters or null, and `laps`, a lap point's
-    `{ laps, progress, counting }` or null) and all the walk's `values`. The points are placed in the admin, so a
-    behavior can't count on any being there: find one by name or take the nearest, and play something sensible
-    without. The two placeholder behaviors show both: `ardsley-park` brightens near its closest point, and `fields`
-    adds a faster hi-hat with each lap round one of its lap points.
-  - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, points, values)` calls each
+  - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and all the walk's
+    `values`. `points` holds the points of **every zone playing now**, its own and the others', by id
+    (`points.playground?.distance`), each with `name`, `zone`, `kind`, live `distance` in meters (null until placed)
+    and `laps`, a lap point's `{ laps, progress, counting }` or null. A point is there exactly while its zone plays, so
+    another zone's point needs `?.`. The placeholder behaviors show both: `ardsley-park` brightens near its playground,
+    and `fields` adds a faster hi-hat with each lap round its track, and brightens near the playground while Ardsley
+    Park plays too.
+  - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, values)` calls each
     playing zone's behavior and `stack()`s the patterns (`silence` when none plays). A behavior that throws or
     returns something other than a pattern is skipped with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
     the pin out of the zones goes silent mid-play.
@@ -302,8 +307,8 @@ walk-data/
   be revisited).
 - Behavior files stay free of React Native imports, so the admin plays them too.
 - `parseZoneData(json, registered)` (`packages/core/src/zones.ts`) checks the file against the registered zones, and a
-  Jest test (`packages/walk/src/walkArea.test.ts`) keeps `zone-data.json` valid and the registered ids unique, so a
-  renamed zone fails in CI, not mid-walk. `parseWalkData` and the walk's bounds, overlay and weather station are in
+  Jest test (`packages/walk/src/walkArea.test.ts`) keeps `zone-data.json` valid and the registration sound (unique
+  ids, valid lap settings), so a renamed zone or point fails in CI, not mid-walk. `parseWalkData` and the walk's bounds, overlay and weather station are in
   `packages/walk/src/walkArea.ts`, shared by both apps.
 
 ### 5.4 Map

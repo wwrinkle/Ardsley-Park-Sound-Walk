@@ -1,7 +1,7 @@
 // Lap counting around a distance point: how many times the walker has gone around it, for patterns that build up the
 // more laps are walked (a track round a field, a loop path).
 //
-// A distance point counts laps when it has a `laps` object in zone-data.json (every field optional):
+// A point counts laps when its zone registers it as a lap point, with these settings (every field optional):
 //   minRadius  meters (default 15). Closer to the point than this, the direction to it swings wildly with GPS wander,
 //              and the walker is cutting across the loop, not going round it.
 //   maxRadius  meters, or null (the default) for no limit. Farther than this, the walker isn't on the loop.
@@ -48,12 +48,12 @@ export function parseLapSettings(raw: unknown, zone: string | null, problems: st
     problems.push(`laps must be an object (${Object.keys(LAP_DEFAULTS).join(', ')}, all optional), got ${JSON.stringify(raw)}`);
     return null;
   }
+  const count = problems.length;
   for (const key of Object.keys(raw)) {
     if (!(key in LAP_DEFAULTS)) problems.push(`unknown laps setting "${key}" (known: ${Object.keys(LAP_DEFAULTS).join(', ')})`);
   }
   const settings = { ...LAP_DEFAULTS, ...raw } as LapSettings;
   const { minRadius, maxRadius, direction, reset } = settings;
-  const count = problems.length;
   if (typeof minRadius !== 'number' || !Number.isFinite(minRadius) || minRadius < 0) {
     problems.push(`laps.minRadius must be a number of meters, 0 or more, got ${JSON.stringify(minRadius)}`);
   }

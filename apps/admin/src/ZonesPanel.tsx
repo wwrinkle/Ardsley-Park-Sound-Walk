@@ -1,12 +1,12 @@
-// The zones tab: every registered zone (the behavior files, BEHAVIORS in packages/walk), and the global points. Zones
-// can't be added or removed here, only placed: select one to draw or reshape its polygon on the map, set its soft
-// edge, and add, move and set up its distance and lap points. Each point's live distance and laps are shown as its
-// behavior gets them (context.points).
-import { LAP_DEFAULTS, LAP_DIRECTIONS, LAP_RESETS, type LapSettings } from '@sound-walk/core';
-import { BEHAVIORS, type WalkValues } from '@sound-walk/walk';
+// The zones tab: every registered zone (the behavior files, BEHAVIORS in packages/walk) with its registered points.
+// Zones and points can't be added or removed here, only placed: select a zone to draw or reshape its polygon on the map,
+// set its soft edge, and place and drag its points. Each point's live distance and laps are shown as the behaviors get
+// them (context.points).
+import { LAP_DEFAULTS, type LapSettings } from '@sound-walk/core';
+import { BEHAVIORS, type PointDefinition, type WalkValues } from '@sound-walk/walk';
 import { parseNumber, useDraft } from './MetadataPanel';
 import type { EditMode, Selection } from './useZoneEditing';
-import type { Draft, DraftPoint, DraftZone, ZoneDraft } from './useZoneDraft';
+import type { Draft, DraftZone, ZoneDraft } from './useZoneDraft';
 
 type Props = {
   zoneDraft: ZoneDraft;
@@ -22,7 +22,7 @@ const DIRECTION_LABELS: Record<LapSettings['direction'], string> = {
   clockwise: 'Clockwise',
   counterclockwise: 'Counterclockwise',
 };
-const RESET_LABELS: Record<LapSettings['reset'], string> = { never: 'Never', zoneExit: 'On leaving the zone' };
+const RESET_LABELS: Record<LapSettings['reset'], string> = { never: 'never', zoneExit: 'on leaving the zone' };
 
 export function ZonesPanel({ zoneDraft, values, selection, onSelect, mode, onMode }: Props) {
   const { draft, parsed, loadErrors } = zoneDraft;
@@ -46,11 +46,10 @@ export function ZonesPanel({ zoneDraft, values, selection, onSelect, mode, onMod
         <ZoneCard
           key={zone.id}
           zone={zone}
-          selected={selection?.zone === zone.id}
+          selected={selection === zone.id}
           {...{ zoneDraft, draft, values, onSelect, mode, onMode }}
         />
       ))}
-      <GlobalPoints selected={selection !== null && selection.zone === null} {...{ zoneDraft, draft, values, onSelect, mode, onMode }} />
     </div>
   );
 }
@@ -70,7 +69,7 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
   });
   return (
     <div className={`card zone${selected ? ' selected' : ''}`}>
-      <button className="zone-head" onClick={() => onSelect(selected ? null : { zone: zone.id })} disabled={mode.kind !== 'idle'}>
+      <button className="zone-head" onClick={() => onSelect(selected ? null : zone.id)} disabled={mode.kind !== 'idle'}>
         <span className="label">{behavior.name}</span>
         <code className="muted small">{zone.id}</code>
         <span className="spacer" />
@@ -121,29 +120,7 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
               <span className="small muted">0 is a hard edge; above 0 the level ramps up over that many meters inside.</span>
             </div>
           </div>
-          <PointsSection zone={zone.id} {...{ zoneDraft, draft, values, mode, onMode }} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function GlobalPoints({ selected, zoneDraft, draft, values, onSelect, mode, onMode }: CardProps) {
-  const count = draft.points.filter((p) => p.zone === null).length;
-  return (
-    <div className={`card zone${selected ? ' selected' : ''}`}>
-      <button className="zone-head" onClick={() => onSelect(selected ? null : { zone: null })} disabled={mode.kind !== 'idle'}>
-        <span className="label">Global points</span>
-        <span className="spacer" />
-        <span className="small muted">{count === 1 ? '1 point' : `${count} points`}</span>
-      </button>
-      {selected ? (
-        <div className="zone-body">
-          <p className="small muted">
-            Points that belong to no zone. Every behavior can read their distance and laps from the walk's values, but
-            none gets them as its own points.
-          </p>
-          <PointsSection zone={null} {...{ zoneDraft, draft, values, mode, onMode }} />
+          <PointsSection registered={behavior.points ?? []} {...{ zoneDraft, draft, values, mode, onMode }} />
         </div>
       ) : null}
     </div>
@@ -151,133 +128,85 @@ function GlobalPoints({ selected, zoneDraft, draft, values, onSelect, mode, onMo
 }
 
 function PointsSection({
-  zone,
+  registered,
   zoneDraft,
   draft,
   values,
   mode,
   onMode,
-}: Pick<Props, 'zoneDraft' | 'values' | 'mode' | 'onMode'> & { zone: string | null; draft: Draft }) {
-  const points = draft.points.filter((p) => p.zone === zone);
-  const placing = mode.kind === 'place';
+}: Pick<Props, 'zoneDraft' | 'values' | 'mode' | 'onMode'> & { registered: readonly PointDefinition[]; draft: Draft }) {
   return (
     <div className="section">
       <span className="section-title">Points</span>
-      {points.length === 0 ? <p className="small muted">None yet.</p> : null}
-      {points.map((point) => (
-        <PointCard key={point.key} point={point} zoneDraft={zoneDraft} values={values} />
+      {registered.length === 0 ? <p className="small muted">This zone registers no points.</p> : null}
+      {registered.map((point) => (
+        <PointCard
+          key={point.id}
+          point={point}
+          position={draft.points.find((p) => p.id === point.id)?.position ?? null}
+          {...{ zoneDraft, values, mode, onMode }}
+        />
       ))}
+    </div>
+  );
+}
+
+function PointCard({
+  point,
+  position,
+  zoneDraft,
+  values,
+  mode,
+  onMode,
+}: Pick<Props, 'zoneDraft' | 'values' | 'mode' | 'onMode'> & { point: PointDefinition; position: unknown }) {
+  const placing = mode.kind === 'place' && mode.point === point.id;
+  const distance = values.distances[point.id];
+  const laps = point.kind === 'lap' ? values.laps[point.id] : undefined;
+  const settings = point.kind === 'lap' ? { ...LAP_DEFAULTS, ...point.laps } : null;
+  const unplace = () =>
+    zoneDraft.edit((d) => ({ ...d, points: d.points.map((p) => (p.id === point.id ? { ...p, position: null } : p)) }));
+  return (
+    <div className="card point">
+      <div className="row-head">
+        <span>
+          <span className="label">{point.name}</span> <code className="muted small">{point.id}</code>{' '}
+          <span className={`kind ${point.kind}`}>{point.kind === 'lap' ? 'lap point' : 'distance point'}</span>
+        </span>
+        {position ? (
+          <span className="small muted">
+            {distance !== undefined ? `${Math.round(distance)} m away` : ''}
+            {laps ? ` · ${laps.laps} laps + ${Math.round(laps.progress * 100)}%${laps.counting ? '' : ' (not counting)'}` : ''}
+          </span>
+        ) : (
+          <span className="small accent">not placed</span>
+        )}
+      </div>
+      {settings ? (
+        <p className="small muted">
+          Counts laps {DIRECTION_LABELS[settings.direction].toLowerCase()} between {settings.minRadius} m and{' '}
+          {settings.maxRadius === null ? 'any distance' : `${settings.maxRadius} m`}; resets {RESET_LABELS[settings.reset]}.
+        </p>
+      ) : null}
       {placing ? (
         <div className="input-line">
-          <span className="small">Click the map where the {mode.laps ? 'lap' : 'distance'} point goes (Escape cancels).</span>
+          <span className="small">Click the map where {point.name} goes (Escape cancels).</span>
           <button className="button" onClick={() => onMode({ kind: 'idle' })}>Cancel</button>
         </div>
       ) : (
         <div className="input-line">
-          <button className="button" disabled={mode.kind !== 'idle'} onClick={() => onMode({ kind: 'place', laps: false })}>
-            + Distance point
+          <button className="button" disabled={mode.kind !== 'idle'} onClick={() => onMode({ kind: 'place', point: point.id })}>
+            {position ? 'Move by clicking' : 'Place'}
           </button>
-          <button className="button" disabled={mode.kind !== 'idle'} onClick={() => onMode({ kind: 'place', laps: true })}>
-            + Lap point
-          </button>
+          {position ? (
+            <>
+              <button className="button" disabled={mode.kind !== 'idle'} onClick={unplace}>
+                Remove from map
+              </button>
+              <span className="small muted">or drag its dot on the map</span>
+            </>
+          ) : null}
         </div>
       )}
     </div>
-  );
-}
-
-function PointCard({ point, zoneDraft, values }: { point: DraftPoint; zoneDraft: ZoneDraft; values: WalkValues }) {
-  const setPoint = (change: Partial<DraftPoint>, undoable = true) => {
-    const apply = (d: Draft) => ({ ...d, points: d.points.map((p) => (p.key === point.key ? { ...p, ...change } : p)) });
-    if (undoable) zoneDraft.edit(apply);
-    else zoneDraft.preview(apply);
-  };
-  const setLaps = (change: Partial<LapSettings>) => setPoint({ laps: { ...(point.laps ?? LAP_DEFAULTS), ...change } });
-  const distance = values.distances[point.id];
-  const laps = point.laps ? values.laps[point.id] : undefined;
-  return (
-    <div className="card point">
-      <div className="row-head">
-        <div className="chips">
-          <button className={`chip${point.laps ? '' : ' on'}`} onClick={() => point.laps && setPoint({ laps: null })}>
-            Distance
-          </button>
-          <button className={`chip${point.laps ? ' on' : ''}`} onClick={() => !point.laps && setPoint({ laps: LAP_DEFAULTS })}>
-            Lap
-          </button>
-        </div>
-        <span className="small muted">
-          {distance !== undefined ? `${Math.round(distance)} m away` : ''}
-          {laps ? ` · ${laps.laps} laps + ${Math.round(laps.progress * 100)}%${laps.counting ? '' : ' (not counting)'}` : ''}
-        </span>
-        <button className="button" onClick={() => zoneDraft.edit((d) => ({ ...d, points: d.points.filter((p) => p.key !== point.key) }))}>
-          Remove
-        </button>
-      </div>
-      {/* Typing previews; focusing the field is the undo step, so a whole word undoes at once. */}
-      <label className="input-line">
-        <span className="field">Name</span>
-        <input
-          className="input wide"
-          value={point.name}
-          onFocus={zoneDraft.checkpoint}
-          onChange={(e) => setPoint({ name: e.target.value }, false)}
-        />
-      </label>
-      <label className="input-line">
-        <span className="field">Id</span>
-        <input
-          className="input wide mono"
-          value={point.id}
-          onFocus={zoneDraft.checkpoint}
-          onChange={(e) => setPoint({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }, false)}
-        />
-      </label>
-      {point.laps ? <LapFields laps={point.laps} inZone={point.zone !== null} onChange={setLaps} /> : null}
-    </div>
-  );
-}
-
-function LapFields({ laps, inZone, onChange }: { laps: LapSettings; inZone: boolean; onChange: (change: Partial<LapSettings>) => void }) {
-  const min = useDraft(String(laps.minRadius), (t) => {
-    const n = parseNumber(t);
-    if (n !== null) onChange({ minRadius: n });
-  });
-  const max = useDraft(laps.maxRadius === null ? '' : String(laps.maxRadius), (t) => {
-    const n = parseNumber(t);
-    onChange({ maxRadius: t.trim() === '' ? null : n });
-  });
-  return (
-    <>
-      <div className="input-line">
-        <span className="field">Radius</span>
-        <input {...min} className="input narrow" inputMode="decimal" />
-        <span>to</span>
-        <input {...max} className="input narrow" inputMode="decimal" placeholder="no limit" />
-        <span>m</span>
-      </div>
-      <div className="input-line">
-        <span className="field">Direction</span>
-        <div className="chips">
-          {LAP_DIRECTIONS.map((d) => (
-            <button key={d} className={`chip${laps.direction === d ? ' on' : ''}`} onClick={() => onChange({ direction: d })}>
-              {DIRECTION_LABELS[d]}
-            </button>
-          ))}
-        </div>
-      </div>
-      {inZone ? (
-        <div className="input-line">
-          <span className="field">Reset</span>
-          <div className="chips">
-            {LAP_RESETS.map((r) => (
-              <button key={r} className={`chip${laps.reset === r ? ' on' : ''}`} onClick={() => onChange({ reset: r })}>
-                {RESET_LABELS[r]}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </>
   );
 }

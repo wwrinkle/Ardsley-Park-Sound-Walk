@@ -94,7 +94,7 @@ function Walker() {
   const moved = source === 'pin';
   // Global points, and the points of the zones playing.
   const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
-  const playback = useWalkPlayback(ZONES, DISTANCE_POINTS, values);
+  const playback = useWalkPlayback(ZONES, values);
 
   const fg = dark ? '#eee' : '#1a1a1a';
   const bg = dark ? '#111' : '#fff';
