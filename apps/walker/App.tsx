@@ -1,18 +1,22 @@
-// The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views, and a button that plays the
-// walk: every playing zone's behavior, stacked (walkPattern), through rn-strudel and rn-web-audio-compat.
-// - Walk view: the map, the walker's dot and play/stop. The dot follows GPS (solid, with its accuracy circle); dragged,
+// The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views. The walk plays by itself: every
+// playing zone's behavior, stacked (walkPattern), through rn-strudel and rn-web-audio-compat, starting when the dot is
+// in a zone and stopping when it's in none (useWalkPlayback). Browsers only start audio from a click, so on web a Start
+// screen comes first, and the map loads after it.
+// - Walk view: the map and the walker's dot. The dot follows GPS (solid, with its accuracy circle); dragged,
 //   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
 // - Rich view: the zones, distance and lap points and lines to the active points on the map, and below it the metadata
 //   panel, whose values can be edited for the session. Tapping the map moves the dot too.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { initStrudel, loadDefaultSamples } from 'rn-strudel';
+import { initStrudel } from 'rn-strudel';
 import { boundsCenter, unitSystemForLocale } from '@sound-walk/core';
 import { SoundMap, type MapView } from '@sound-walk/map';
-import { useMetadata, useWalk, walkPattern, type Overrides } from '@sound-walk/walk';
+import { useMetadata, useWalk, type Overrides } from '@sound-walk/walk';
+import { audioNeedsGesture } from './src/audioGate';
 import { HAS_GPS, useGps } from './src/useGps';
 import { MetadataPanel } from './src/MetadataPanel';
+import { useWalkPlayback } from './src/useWalkPlayback';
 import { useWalkTiles } from './src/useWalkTiles';
 import {
   DISTANCE_POINTS,
@@ -31,9 +35,44 @@ const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WAL
 const LOCALE_UNITS = unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale);
 
 export default function App() {
+  const [started, setStarted] = useState(() => !audioNeedsGesture());
+  return started ? <Walker /> : <StartScreen onStarted={() => setStarted(true)} />;
+}
+
+// One big Start button. Creating the audio engine inside the click lets the browser start its AudioContext.
+function StartScreen({ onStarted }: { onStarted: () => void }) {
   const dark = useColorScheme() === 'dark';
-  const [state, setState] = useState<'stopped' | 'starting' | 'playing'>('stopped');
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fg = dark ? '#eee' : '#1a1a1a';
+  const start = () => {
+    setStarting(true);
+    setError(null);
+    initStrudel().then(onStarted, (err: unknown) => {
+      setError(String((err as Error)?.message ?? err));
+      setStarting(false);
+    });
+  };
+  return (
+    <View style={[styles.container, styles.start, { backgroundColor: dark ? '#111' : '#fff' }]}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <Pressable
+        style={[styles.startButton, { borderColor: fg }]}
+        disabled={starting}
+        onPress={start}
+        accessibilityRole="button"
+        accessibilityLabel="Start"
+      >
+        <Text style={[styles.startIcon, { color: fg }]}>▶</Text>
+        <Text style={[styles.startLabel, { color: fg }]}>{starting ? 'Starting…' : 'Start'}</Text>
+      </Pressable>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </View>
+  );
+}
+
+function Walker() {
+  const dark = useColorScheme() === 'dark';
   const [view, setView] = useState<MapView>('walk');
   const tiles = useWalkTiles();
   const gps = useGps();
@@ -49,36 +88,19 @@ export default function App() {
   const moved = source === 'pin';
   // Global points, and the points of the zones playing.
   const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
-
-  // While playing, the pattern follows the values: zones starting, stopping and changing level.
-  useEffect(() => {
-    if (state !== 'playing') return;
-    void initStrudel().then((engine) => engine.scheduler.setPattern(walkPattern(ZONES, values)));
-  }, [state, values]);
-
-  const toggle = async () => {
-    setError(null);
-    try {
-      const engine = await initStrudel();
-      if (state === 'playing') {
-        engine.scheduler.stop();
-        setState('stopped');
-        return;
-      }
-      setState('starting');
-      await loadDefaultSamples();
-      engine.scheduler.setPattern(walkPattern(ZONES, values));
-      engine.scheduler.start();
-      setState('playing');
-    } catch (err) {
-      setError(String((err as Error)?.message ?? err));
-      setState('stopped');
-    }
-  };
+  const playback = useWalkPlayback(ZONES, values);
 
   const fg = dark ? '#eee' : '#1a1a1a';
   const bg = dark ? '#111' : '#fff';
-  const status = gps.error ? `GPS: ${gps.error}` : HAS_GPS && !values.position ? 'Waiting for GPS…' : null;
+  const status = gps.error
+    ? `GPS: ${gps.error}`
+    : HAS_GPS && !values.position
+      ? 'Waiting for GPS…'
+      : playback.state === 'starting'
+        ? 'Starting the music…'
+        : !playback.inWalk
+          ? 'Walk into the park to hear the music.'
+          : null;
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -122,13 +144,12 @@ export default function App() {
           </Pressable>
         ) : null}
       </View>
-      <View style={styles.bar}>
-        <Pressable style={[styles.button, { borderColor: fg }]} disabled={state === 'starting'} onPress={() => void toggle()}>
-          <Text style={{ color: fg, fontSize: 17 }}>{state === 'playing' ? 'Stop' : state === 'starting' ? 'Starting…' : 'Play'}</Text>
-        </Pressable>
-        {status ? <Text style={[styles.note, { color: fg }]}>{status}</Text> : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </View>
+      {status || playback.error ? (
+        <View style={styles.bar}>
+          {status ? <Text style={[styles.note, { color: fg }]}>{status}</Text> : null}
+          {playback.error ? <Text style={styles.error}>{playback.error}</Text> : null}
+        </View>
+      ) : null}
       {view === 'rich' ? (
         <View style={styles.panel}>
           <MetadataPanel
@@ -161,6 +182,17 @@ const styles = StyleSheet.create({
   bar: { alignItems: 'center', padding: 12, gap: 6 },
   panel: { flex: 1 },
   note: { fontSize: 13, textAlign: 'center' },
-  button: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 28, paddingVertical: 10 },
+  start: { alignItems: 'center', justifyContent: 'center', gap: 16 },
+  startButton: {
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  startIcon: { fontSize: 56, marginLeft: 8 },
+  startLabel: { fontSize: 24, fontWeight: '600' },
   error: { color: '#dc2626', fontSize: 13, textAlign: 'center' },
 });

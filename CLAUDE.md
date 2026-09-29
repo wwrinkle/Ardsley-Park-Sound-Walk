@@ -85,6 +85,6 @@ its findings are condensed in those two FINDINGS docs.
 This repo used to hold the demo harness the libraries grew out of: a 960-line `App.tsx` demo screen,
 `src/audio/` (demo patterns, A/B switches, benchmarks, coverage table) and a `web-demo/`. All of it moved into the
 libraries or was duplicated there: their example apps, web demos, COVERAGE.md files and rn-strudel's Benchmarks panel.
-`apps/walker/App.tsx` is now a placeholder with one Play button that checks the audio stack in this app's build, until the walker
-app replaces it (ARCHITECTURE.md section 5). To look anything up, the last commit with the harness is `ba50af7` (e.g.
+`apps/walker/App.tsx` became a placeholder with one Play button, since replaced by the walker app (ARCHITECTURE.md
+section 5). To look anything up, the last commit with the harness is `ba50af7` (e.g.
 `git show ba50af7:App.tsx`).
