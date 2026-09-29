@@ -7,6 +7,7 @@ import baseballField from './baseball-field';
 import basketballCourt from './basketball-court';
 import benches from './benches';
 import hockeyRink from './hockey-rink';
+import library from './library';
 import playground from './playground';
 import soccerField from './soccer-field';
 import softballField from './softball-field';
@@ -29,4 +30,5 @@ export const BEHAVIORS: readonly Behavior[] = [
   hockeyRink,
   tennisCourts,
   playground,
+  library,
 ];

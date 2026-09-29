@@ -313,7 +313,9 @@ walk-data/
     hole), `walking-track` (a band 8 m either side of the path round the baseball, softball and soccer fields, the
     fields inside as a hole; lap point `track-center`), `baseball-field`, `softball-field`, `soccer-field`,
     `basketball-court`, `hockey-rink`, `tennis-courts` (both courts) and `playground`, each its OpenStreetMap
-    outline. Zones overlap: the fields lie under the track's band, and everything is inside the park.
+    outline, and `library` (a rectangle in the south corner at Maple and Jefferson, from the playground's side to the
+    midline of the gap between the playground and the basketball court; distance point `library-box` at the center of
+    the path circle). Zones overlap: the fields lie under the track's band, and everything is inside the park.
   - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, values)` calls each
     playing zone's behavior and `stack()`s the patterns (`silence` when none plays). A behavior that throws or
     returns something other than a pattern is skipped with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29, with the earlier placeholder

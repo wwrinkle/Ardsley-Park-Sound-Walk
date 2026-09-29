@@ -208,6 +208,17 @@
   },
   {
    "type": "Feature",
+   "properties": {"id": "library", "softEdge": 0},
+   "geometry": {"type": "Polygon", "coordinates": [[
+     [-75.150243, 40.125308],
+     [-75.149834, 40.125726],
+     [-75.150269, 40.125961],
+     [-75.150656, 40.125544],
+     [-75.150243, 40.125308]
+   ]]}
+  },
+  {
+   "type": "Feature",
    "properties": {"id": "darkest-point"},
    "geometry": {"type": "Point", "coordinates": [-75.149325, 40.127785]}
   },
@@ -215,6 +226,11 @@
    "type": "Feature",
    "properties": {"id": "track-center"},
    "geometry": {"type": "Point", "coordinates": [-75.15064, 40.12694]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "library-box"},
+   "geometry": {"type": "Point", "coordinates": [-75.150272, 40.125585]}
   }
  ]
 }
