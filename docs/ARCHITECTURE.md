@@ -175,11 +175,30 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
     saved. Which values are editable is decided as playback is built.
   - **Zone descriptions:** optional text shown when the walker enters a zone. This is content for walkers, so it can
     appear in the walk view too. Not yet in the schema.
-  - The map layers for zones, points and laps live in `packages/map`, so the admin (section 5.2) can reuse them.
+  - **How the rich view is shared between phones, the web walker and the admin** (decided 2026-09-28). Everything is
+    shared except the panel's UI, which is written twice and kept thin:
+    - **Map:** the rich layers (zone overlays, dashed lines to active points, lap points) are layers and GeoJSON
+      sources in `buildWalkStyle` (`packages/map/src/style.ts`), selected by a `view: 'walk' | 'rich'` option. Both
+      SoundMap implementations draw that one style, so no rich map code is per platform. The dashed lines are a small
+      GeoJSON source recomputed from the position.
+    - **Panel state:** a plain React hook, `useMetadata()`, in a shared package (planned `packages/walk`, section 5.5).
+      It returns the panel's rows (label, live value, override, input kind, `set`, `revert`) and holds all the logic:
+      which values are editable, the session's overrides, the edited flag. Playback reads the same overridden values.
+    - **Panel UI:** a React Native component in the walker and a DOM component in the admin. Each only maps rows to a
+      label, an input and a revert control. What the panel shows changes in the hook, once.
+    - **Not chosen:** react-native-web in the Vite admin (one panel component, but it ties the admin to RNW and breaks
+      the first time the panel uses a native-only library), and a WebView of the admin page in the phone app (its Web
+      Audio would not be the native playback, and it dies on screen lock).
+    - On a phone, the rich view plays the device's own sound with real GPS, so a walk can be tuned in the park. Judge
+      how the native rich map looks on a real device: the headless emulator doesn't draw dashed lines or the pin
+      (section 5.4).
+    - Whether walkers can reach the rich view (visible toggle, hidden gesture, development builds only) is not yet
+      decided.
 
 ### 5.2 Admin: web only
 
-- A separate Vite + React app (not react-native-web), used as a **local tool** to fine-tune one walk's geometry.
+- A separate Vite + React app (not react-native-web), used as a **local tool** to fine-tune one walk's geometry. It
+  shares the rich view with the walker through `packages/map` and `packages/walk` (section 5.1).
 - **For now, the admin is the web walker's rich view plus UI to create and edit zones and points** (decided
   2026-09-28): the same map, pin and metadata panel (section 5.1), so a change can be heard where it's made.
 - It saves JSON into the repo through a small dev-server endpoint. **Publishing is a git commit plus a walker
@@ -291,6 +310,7 @@ apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web)
 packages/core/   walk schema, geometry, zone logic, behavior registry (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
+packages/walk/   planned: shared React hooks (walk state, metadata overrides, useMetadata) and playback, no RN imports
 walk-data/       the walk's data (section 5.3)
 ```
 
