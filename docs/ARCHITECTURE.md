@@ -314,8 +314,8 @@ walk-data/
   - **The walk's zones** (provisioned 2026-09-29 from OpenStreetMap; every behavior plays `silence` for now):
     `ardsley-park` (the park, soft edge 30 m, less the parking loop and restroom at the Tennis and Jefferson
     corner: its western edge is one straight line, set 6 m outside the walking path), `woods` (from the park's
-    Meyer Avenue edge to the walking path; distance point `darkest-point`, the darkest spot in the woods),
-    `benches` (from the western edge along Jefferson past Central, round the tennis courts, which are cut out as a
+    Meyer Avenue edge across the walking track to its hole; distance point `darkest-point`, the darkest spot in the
+    woods), `benches` (from the western edge along Jefferson past Central, round the tennis courts, which are cut out as a
     hole), `walking-track` (a band 8 m either side of the path round the baseball, softball and soccer fields, the
     fields inside as a hole; lap point `track-center`), `baseball-field`, `softball-field`, `soccer-field`,
     `basketball-court`, `hockey-rink`, `tennis-courts` (both courts) and `playground`, each its OpenStreetMap
