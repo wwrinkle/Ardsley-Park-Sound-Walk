@@ -5,7 +5,7 @@ the current state, kept short on purpose. How each limit below was found, with d
 libraries' `docs/FINDINGS.md`; per-feature status is in their `COVERAGE.md` files. [CLAUDE.md](../CLAUDE.md) has the
 device workflows.
 
-Last updated: 2026-09-28.
+Last updated: 2026-09-29.
 
 ## 1. What it is
 
@@ -127,7 +127,7 @@ Details are in the libraries' `docs/FINDINGS.md`.
 | Call `resetGlobalEffects()` when a pattern or zone change should start with clean effects (`initStrudel` does this on start by default). | Orbit effects such as the DJ filter persist across patterns. |
 | Start the device log tail (`pymobiledevice3 syslog live`, `adb logcat`) **before** relaunching. | Startup crashes are too fast to catch. |
 
-## 5. Apps (decided, not yet built)
+## 5. Apps
 
 The walker ([apps/walker/App.tsx](../apps/walker/App.tsx)) has the map views, the metadata panel and plays the walk's
 zones by itself (section 5.3, playback). The demo harness it replaced moved into the libraries' `example/` apps. The design below was agreed on
@@ -162,7 +162,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
   - **No play button** (decided 2026-09-29). Playback can't be assumed to start from the background on iOS or
     Android (the scheduler's `start()` starts the Android playback service and activates the iOS audio session, and
     both platforms restrict that), so the scheduler starts as soon as the walker opens and never stops
-    (`useWalkPlayback`, `apps/walker/src/useWalkPlayback.ts`). Outside every zone it plays `silence`, and the music
+    (`useWalkPlayback`, `packages/walk/src/useWalkPlayback.ts`). Outside every zone it plays `silence`, and the music
     comes in when the position (GPS or the dragged dot) enters a zone and goes quiet when it leaves. Outside, the
     walker shows "Walk into the park to hear the music." Web does the same. Browsers only start audio from a user
     gesture, so on web a Start screen (one big ▶ Start button) comes first, and the map loads after it
@@ -178,7 +178,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     on phones alike, the **metadata panel**.
   - **The metadata panel** shows values the patterns may act on: the position, the walker's speed (GPS), the
     temperature, the wind speed and direction, and the precipitation (type, and intensity while there is some). It
-    is not admin data: zone and point configuration (geometry, behaviors, params) is edited in the admin (section
+    is not admin data: zone and point configuration (polygons, soft edges, points) is edited in the admin (section
     5.2), not here. Zone levels, distances and laps are in the walk values but not yet in the panel.
   - **Its values are inputs.** Every row can be changed, and playback picks up the change right away, so the user
     hears how a pattern responds. An edited row is tinted amber with a bar at its left and a "↺ Live: …" button that
@@ -220,35 +220,59 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
 
 ### 5.2 Admin: web only
 
+Built 2026-09-29 (`apps/admin`, `npm run admin`; checked in headless Chrome).
+
 - A separate Vite + React app (not react-native-web), used as a **local tool** to fine-tune one walk's geometry. It
   shares the rich view with the walker through `packages/map` and `packages/walk` (section 5.1).
-- **For now, the admin is the web walker's rich view plus UI to create and edit zones and points** (decided
-  2026-09-28): the same map, pin and metadata panel (section 5.1), so a change can be heard where it's made.
-- It saves JSON into the repo through a small dev-server endpoint. **Publishing is a git commit plus a walker
-  rebuild.**
-- How the admin connects to the zone and point behavior code (choosing behaviors, editing their params) is not yet
-  worked out.
+- **The admin is the web walker's rich view** (the same Start screen, map, dot, playback and metadata panel; always
+  rich, no Walk | Rich toggle), with two tabs where the panel's title was: **Metadata** (the panel as in the walker,
+  a DOM twin of its component) and **Zones**. Playback follows every edit before it's saved, so a change can be
+  heard where it's made.
+- **Zones are code** (decided 2026-09-29): each behavior file in `packages/walk/src/behaviors/` is one zone, and the
+  Zones tab lists every registered one (section 5.3). **There is no way to add or remove a zone in the admin**: only to
+  place it. Selecting a zone shows its description and:
+  - **Polygon:** any shape, one ring. Draw it (click corners on the map; click the first corner or press Enter to
+    finish, Backspace takes one back, Escape cancels), or reshape it: drag a corner, right-click a corner to delete
+    it (3 at least), click or drag a midpoint handle to add one. Midpoints between corners closer than 28 px are
+    hidden until zoomed in. "Remove polygon" un-places the zone.
+  - **Soft edge** in meters.
+  - **Points:** "+ Distance point" / "+ Lap point", then a click on the map places it. Each point has a name, an id
+    (unique, `lower-case-hyphenated`; generated as `<zone>-distance`, `<zone>-lap`), a Distance | Lap switch, the
+    lap settings, and its live distance and lap count. Drag its handle to move it. Points belonging to no zone are
+    under **Global points**.
+  - A draft that doesn't parse lists its problems and can't be saved. Undo (Ctrl+Z) steps back one edit; a drag, or
+    typing in one field, undoes at once. Discard reloads the file.
+- **Saving** (Save, Ctrl+S) writes `walk-data/zone-data.json` through a dev-server endpoint (`/api/zone-data` in
+  `apps/admin/vite.config.ts`: GET reads it, PUT replaces it). The admin formats it (`formatZoneData`: one feature's
+  properties per line, one corner per line, coordinates to 6 decimals) so a change is a small git diff. The dev server
+  doesn't import the file, so saving doesn't reload the page. **Publishing is a git commit plus a walker rebuild.**
+- The editing is the admin's own layer on SoundMap's web map (`useZoneEditing`: maplibre-gl markers and a GeoJSON
+  source), through two web-only SoundMap props: `onMap` (the map instance) and `tapMovesPin` (off while drawing or
+  placing, so a click there doesn't move the dot).
 
 ### 5.3 Walk data
 
 ```
 walk-data/
-  zone-data.json zones (stable ids), geometry, parameters, behavior references
+  zone-data.json where the zones are (polygon, soft edge) and their distance and lap points
   map.pmtiles    Protomaps extract of the walk area (with a margin)
 ```
 
 - **One walk only.** The apps know about a single walk, read from `walk-data/`. Multi-walk support can come later.
 
 - **`zone-data.json` is GeoJSON** (built 2026-09-28; parser, schema and levels in `packages/core/src/zones.ts`):
-  - A **Polygon** feature is a **zone**: `id` (stable, `lower-case-hyphenated`), `name`, `behavior`, `params`,
-    `softEdge` (meters, default 0). One ring, no holes; clockwise rings are turned counter-clockwise on load.
+  - The **zones are registered in code** (the behavior files, below). A **Polygon** feature places one: `id` (the
+    registered zone's), `softEdge` (meters, default 0). Its name comes from the registration. One ring, no holes;
+    clockwise rings are turned counter-clockwise on load. An id with no registered zone is an error; a registered
+    zone with no polygon isn't on the map and doesn't play.
   - **Edges:** hard by default (full level inside, silent outside). A `softEdge` ramps the level linearly from 0 at the
     edge to full that far inside. The map shades the ramp: nested insets of the zone (`insetRings`, Clipper) stack
     opacity from faint at the edge to the full zone color, so the shading follows the zone's shape.
   - **Zones overlap and layer:** every zone containing the walker plays at its own level (`zoneLevels`).
   - A **Point** feature is a **distance point**: `id`, `name`, optional `zone`. The walker's distance to every point is
-    always calculated (`pointDistances`); a point with `zone` belongs to that zone's pattern, one without is global.
-    How a level or distance shapes the sound is up to each behavior (playback, below).
+    always calculated (`pointDistances`); a point with `zone` belongs to that zone, whose behavior gets it as one of
+    its `points`, and one without is global. How a level or distance shapes the sound is up to each behavior
+    (playback, below).
   - **Lap points:** a distance point with a `laps` object also counts the walker's laps around it (`trackLaps`,
     `packages/core/src/laps.ts`), for patterns that build up with each lap round a track or loop. A lap is one net
     turn of the direction from the point to the walker, whatever the loop's shape, so walking back and forth or GPS
@@ -257,23 +281,30 @@ walk-data/
     `counterclockwise`); `reset` (`never`, or `zoneExit` to start again from 0 when the walker leaves the point's
     zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level. Each
     count gives completed `laps` plus `progress` (0 to 1) through the next.
-  - The behavior registry (`packages/core/src/behaviors.ts`) holds each behavior's parameters (type, range,
-    default) for validation and the admin.
-  - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, values)` calls each playing
-    zone's behavior and `stack()`s the patterns (`silence` when none plays). Each behavior is one file in
-    `packages/walk/src/behaviors/`: a function (`BehaviorSound`) from the zone's level, params and the walk's values
-    to **one Strudel pattern**, free to do any calculation first. `BEHAVIOR_SOUNDS` in `behaviors/index.ts` imports
-    them by hand (Metro only bundles imports it can see) and is typed over the registry's names, so a behavior
-    without a sound is a type error. A behavior that throws or returns something other than a pattern is skipped
-    with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
+  - **Behaviors are zones** (decided 2026-09-29). Each behavior is one file in `packages/walk/src/behaviors/`,
+    exporting a `Behavior`: the zone's `id`, `name`, a `description` for the admin, and `sound`, a function from a
+    `BehaviorContext` to **one Strudel pattern**, free to do any calculation first. `BEHAVIORS` in
+    `behaviors/index.ts` registers them by hand (Metro only bundles imports it can see). Registering one makes the
+    zone: the admin lists it, and `zone-data.json` places it by its id. Renaming an id leaves its polygon behind.
+    Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
+  - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, its **`points`** (the zone's distance
+    and lap points in file order, each with `id`, `name`, live `distance` in meters or null, and `laps`, a lap point's
+    `{ laps, progress, counting }` or null) and all the walk's `values`. The points are placed in the admin, so a
+    behavior can't count on any being there: find one by name or take the nearest, and play something sensible
+    without. The two placeholder behaviors show both: `ardsley-park` brightens near its closest point, and `fields`
+    adds a faster hi-hat with each lap round one of its lap points.
+  - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, points, values)` calls each
+    playing zone's behavior and `stack()`s the patterns (`silence` when none plays). A behavior that throws or
+    returns something other than a pattern is skipped with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
     the pin out of the zones goes silent mid-play.
 
-- **Behavior is code only.** `zone-data.json` names behaviors (`"behavior": "droneSwell"`) that resolve to a TypeScript
-  registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
-- Behavior functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
-  previews.
-- A shared schema plus a Jest test (`packages/core/src/zones.test.ts`) validates `zone-data.json` against the
-  registry, so a mistyped name fails in CI, not mid-walk.
+- **Behavior is code only.** There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can
+  be revisited).
+- Behavior files stay free of React Native imports, so the admin plays them too.
+- `parseZoneData(json, registered)` (`packages/core/src/zones.ts`) checks the file against the registered zones, and a
+  Jest test (`packages/walk/src/walkArea.test.ts`) keeps `zone-data.json` valid and the registered ids unique, so a
+  renamed zone fails in CI, not mid-walk. `parseWalkData` and the walk's bounds, overlay and weather station are in
+  `packages/walk/src/walkArea.ts`, shared by both apps.
 
 ### 5.4 Map
 
@@ -334,14 +365,15 @@ walk-data/
 
 ### 5.5 Repo layout
 
-npm workspaces, scaffolded 2026-09-28. `core`, `map` and `walk` are built; `admin` is still a placeholder page:
+npm workspaces, scaffolded 2026-09-28:
 
 ```
 apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web)
-packages/core/   walk schema, geometry, zone logic, behavior registry (pure TS)
+packages/core/   walk schema, geometry, zone logic (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
-packages/walk/   shared React state: useWalk (walk values, session overrides), useMetadata, playback (behaviors/). No RN imports
+packages/walk/   the zones (behaviors/), shared React state: useWalk (walk values, session overrides), useMetadata,
+                 playback (useWalkPlayback, through rn-strudel), the walk's area (walkArea). No RN imports of its own
 walk-data/       the walk's data (section 5.3)
 ```
 
@@ -378,5 +410,6 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
   shared walk state with session overrides (`useWalk`, `packages/walk`), the walk and rich map views and the
   metadata panel (section 5.1; checked on web only, 2026-09-29) are built. GPS is checked on the Android emulator
   only: not yet on a phone, walking, or with the screen locked.
-  Playback (section 5.3) is built, with two placeholder behaviors, and checked on web only. Not built: the admin,
-  and crossfades between patterns (a zone starting or stopping switches at the scheduler's next query).
+  Playback (section 5.3) is built, with two placeholder behaviors, and checked on web only. The admin (section 5.2)
+  is built and checked in headless Chrome (2026-09-29). Not built: crossfades between patterns (a zone starting or
+  stopping switches at the scheduler's next query), and zone descriptions for walkers.

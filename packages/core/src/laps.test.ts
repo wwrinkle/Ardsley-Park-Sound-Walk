@@ -3,6 +3,7 @@ import { trackLaps, type LapState } from './laps';
 import { parseZoneData, zoneLevels, type DistancePoint } from './zones';
 
 const CENTER: LngLat = [-75.151, 40.126];
+const REGISTERED = [{ id: 'park', name: 'Park' }];
 const METERS_PER_DEGREE_LAT = 110_574;
 const METERS_PER_DEGREE_LNG = 111_320 * Math.cos((CENTER[1] * Math.PI) / 180);
 
@@ -26,7 +27,7 @@ function arc(from: number, to: number, meters = 50): LngLat[] {
 // A 0.002 x 0.002 degree square zone around the center (about 170 x 220 m).
 const ZONE = {
   type: 'Feature',
-  properties: { id: 'park', name: 'Park', behavior: 'testBeat' },
+  properties: { id: 'park' },
   geometry: {
     type: 'Polygon',
     coordinates: [
@@ -48,7 +49,7 @@ function parsePoint(properties: object) {
       ZONE,
       { type: 'Feature', properties: { id: 'track', name: 'Track', ...properties }, geometry: { type: 'Point', coordinates: CENTER } },
     ],
-  });
+  }, REGISTERED);
   return { point: points[0] as DistancePoint | undefined, errors, geojson };
 }
 
@@ -60,7 +61,7 @@ function lapPoint(laps: object, zone?: string): DistancePoint {
 
 // Walks the positions and returns the last count.
 function walk(point: DistancePoint, positions: LngLat[], state: ReadonlyMap<string, LapState> = new Map()) {
-  const { zones } = parseZoneData({ type: 'FeatureCollection', features: [ZONE] });
+  const { zones } = parseZoneData({ type: 'FeatureCollection', features: [ZONE] }, REGISTERED);
   let result = { counts: [] as ReturnType<typeof trackLaps>['counts'], state: new Map(state) };
   for (const position of positions) {
     const inside = new Set(zoneLevels(position, zones).map(({ zone }) => zone.id));

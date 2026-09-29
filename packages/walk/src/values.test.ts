@@ -1,7 +1,7 @@
 import type { DistancePoint, Precipitation, Weather, Zone } from '@sound-walk/core';
 import { applyOverrides, isEdited, liveValues, valueAt, withOverride, type Overrides } from './values';
 
-const zone = (id: string): Zone => ({ id, name: id, behavior: 'testBeat', params: {}, softEdge: 0, ring: [] });
+const zone = (id: string): Zone => ({ id, name: id, softEdge: 0, ring: [] });
 const point = (id: string, laps = false): DistancePoint => ({
   id,
   name: id,

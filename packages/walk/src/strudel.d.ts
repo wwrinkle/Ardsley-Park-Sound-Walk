@@ -17,6 +17,11 @@ declare module '@strudel/core' {
   // A continuous pattern: fn is called with the time in cycles each time the scheduler queries it.
   export function signal(fn: (t: number) => unknown): StrudelPattern;
   export const silence: StrudelPattern;
+  // Not used here, but rn-strudel's sources import them (useWalkPlayback brings them into this package's program), and
+  // this declaration hides rn-strudel's catch-all one.
+  export const evalScope: any;
+  export const evaluate: any;
+  export const repl: any;
 }
 
 declare module '@strudel/mini' {

@@ -12,7 +12,8 @@
     "@sound-walk/core": "*"
   },
   "peerDependencies": {
-    "react": "*"
+    "react": "*",
+    "rn-strudel": "*"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

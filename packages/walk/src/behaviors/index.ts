@@ -1,11 +1,10 @@
-// What each behavior plays, one file per behavior. The names and params are in the registry
-// (packages/core/src/behaviors.ts); typing this as a Record over its names makes a behavior without a sound a type
-// error. Metro only bundles imports it can see, so a new behavior file is imported here by hand.
-import type { BehaviorName } from '@sound-walk/core';
-import droneSwell from './droneSwell';
-import testBeat from './testBeat';
-import type { BehaviorSound } from './types';
+// The walk's zones: one behavior file each, registered here by hand (Metro only bundles imports it can see). A zone
+// exists because its file does; the admin can't add or remove one, only place its polygon and points, which it saves
+// in walk-data/zone-data.json. A registered zone with no polygon there doesn't play yet.
+import ardsleyPark from './ardsley-park';
+import fields from './fields';
+import type { Behavior } from './types';
 
-export type { BehaviorContext, BehaviorSound, Pattern } from './types';
+export type { Behavior, BehaviorContext, BehaviorSound, Pattern, PointValue } from './types';
 
-export const BEHAVIOR_SOUNDS: Record<BehaviorName, BehaviorSound> = { droneSwell, testBeat };
+export const BEHAVIORS: readonly Behavior[] = [ardsleyPark, fields];

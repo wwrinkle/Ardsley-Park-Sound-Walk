@@ -1,6 +1,17 @@
-import zoneDataFile from '../../../walk-data/zone-data.json';
 import { distanceToRingMeters, signedArea, type LngLat, type Ring } from './geo';
-import { parseZoneData, pointDistances, trackZoneLevels, zoneLevel, zoneLevels } from './zones';
+import {
+  formatZoneData,
+  parseZoneData as parseWith,
+  pointDistances,
+  trackZoneLevels,
+  zoneDataFile,
+  zoneLevel,
+  zoneLevels,
+} from './zones';
+
+// The zones registered in code (the walk's are its behavior files, packages/walk).
+const REGISTERED = ['test', 'outer', 'inner', 'lake'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
+const parseZoneData = (json: unknown) => parseWith(json, REGISTERED);
 
 // A 0.002 x 0.002 degree square, counter-clockwise, near the walk.
 const SQUARE: Ring = [
@@ -19,7 +30,7 @@ function collection(...features: object[]) {
 function zone(properties: object, ring: unknown = SQUARE) {
   return {
     type: 'Feature',
-    properties: { id: 'test', name: 'Test', behavior: 'testBeat', ...properties },
+    properties: { id: 'test', ...properties },
     geometry: { type: 'Polygon', coordinates: [ring] },
   };
 }
@@ -28,17 +39,11 @@ function parseOne(properties: object, ring?: unknown) {
   return parseZoneData(collection(zone(properties, ring)));
 }
 
-describe('walk-data/zone-data.json', () => {
-  it('is valid against the schema and behavior registry', () => {
-    expect(parseZoneData(zoneDataFile).errors).toEqual([]);
-  });
-});
-
 describe('parseZoneData', () => {
-  it('fills in parameter defaults and a hard edge', () => {
+  it('takes the name from the registration, and fills in a hard edge', () => {
     const { zones, errors } = parseOne({});
     expect(errors).toEqual([]);
-    expect(zones[0]).toMatchObject({ params: { gain: 0.8 }, softEdge: 0 });
+    expect(zones[0]).toMatchObject({ id: 'test', name: 'Test', softEdge: 0 });
   });
 
   it('turns clockwise rings counter-clockwise', () => {
@@ -49,12 +54,9 @@ describe('parseZoneData', () => {
   });
 
   it.each([
-    [{ behavior: 'nope' }, 'unknown behavior "nope"'],
-    [{ params: { gain: 2 } }, 'param "gain" must be a number from 0 to 1'],
-    [{ params: { volume: 1 } }, 'unknown param "volume"'],
-    [{ behavior: 'droneSwell', params: { root: 'h' } }, 'param "root" must be one of'],
+    [{ id: 'pond' }, 'no behavior is registered for this zone (registered: test, outer, inner, lake)'],
+    [{ behavior: 'droneSwell' }, 'unknown property "behavior" (zones take id, softEdge)'],
     [{ id: 'Not An Id' }, 'id must be lowercase words joined by hyphens'],
-    [{ name: '' }, 'name must be a non-empty string'],
     [{ softEdge: -5 }, 'softEdge must be a number of meters'],
   ])('rejects %j', (properties, message) => {
     const { zones, errors } = parseOne(properties);
@@ -77,7 +79,30 @@ describe('parseZoneData', () => {
   });
 
   it('names the zone in each error', () => {
-    expect(parseOne({ id: 'lake', behavior: 'nope' }).errors[0]).toMatch(/^zone "lake" \(features\[0\]\): /);
+    expect(parseOne({ id: 'lake', softEdge: -1 }).errors[0]).toMatch(/^zone "lake" \(features\[0\]\): /);
+  });
+});
+
+describe('formatZoneData', () => {
+  it('writes a file that parses back to the same zones and points', () => {
+    const { zones, points } = parseZoneData(
+      collection(
+        zone({ softEdge: 12 }),
+        { type: 'Feature', properties: { id: 'gate', name: 'Gate', zone: 'test', laps: { minRadius: 20 } }, geometry: { type: 'Point', coordinates: CENTER } },
+        { type: 'Feature', properties: { id: 'bench', name: 'Bench' }, geometry: { type: 'Point', coordinates: [-75.1500001, 40.1260004] } }
+      )
+    );
+    const text = formatZoneData(zoneDataFile(zones, points));
+    const again = parseZoneData(JSON.parse(text));
+    expect(again.errors).toEqual([]);
+    expect(again.zones).toEqual(zones);
+    expect(again.points.map((p) => [p.id, p.zone, p.laps?.minRadius, p.position])).toEqual([
+      ['gate', 'test', 20, CENTER],
+      ['bench', null, undefined, [-75.15, 40.126]],
+    ]);
+    // One corner per line, the name left to the registration.
+    expect(text).toContain('"properties": {"id": "test", "softEdge": 12}');
+    expect(text).toContain('\n     [-75.152, 40.125],\n');
   });
 });
 
@@ -144,7 +169,7 @@ describe('distance points', () => {
   });
 
   it('rejects a point whose zone has errors', () => {
-    const { errors } = parseZoneData(collection(zone({ behavior: 'nope' }), point({ zone: 'test' })));
+    const { errors } = parseZoneData(collection(zone({ softEdge: -1 }), point({ zone: 'test' })));
     expect(errors.join('\n')).toContain('zone "test" is not a zone in this file');
   });
 

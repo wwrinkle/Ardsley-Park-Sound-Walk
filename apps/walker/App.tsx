@@ -12,22 +12,28 @@ import { StatusBar } from 'expo-status-bar';
 import { initStrudel } from 'rn-strudel';
 import { boundsCenter, unitSystemForLocale } from '@sound-walk/core';
 import { SoundMap, type MapView } from '@sound-walk/map';
-import { useMetadata, useWalk, type Overrides } from '@sound-walk/walk';
-import { audioNeedsGesture } from './src/audioGate';
-import { HAS_GPS, useGps } from './src/useGps';
-import { MetadataPanel } from './src/MetadataPanel';
-import { useWalkPlayback } from './src/useWalkPlayback';
-import { useWalkTiles } from './src/useWalkTiles';
 import {
-  DISTANCE_POINTS,
   PARK_LABELS,
+  parseWalkData,
   TILE_BOUNDS,
+  useMetadata,
+  useWalk,
+  useWalkPlayback,
   WALK_BOUNDS,
   WALK_OVERLAY,
   WEATHER_STATION,
-  ZONE_GEOJSON,
-  ZONES,
-} from './src/walkArea';
+  type Overrides,
+} from '@sound-walk/walk';
+import type { FeatureCollection } from 'geojson';
+import zoneData from '../../walk-data/zone-data.json';
+import { audioNeedsGesture } from './src/audioGate';
+import { HAS_GPS, useGps } from './src/useGps';
+import { MetadataPanel } from './src/MetadataPanel';
+import { useWalkTiles } from './src/useWalkTiles';
+
+// The zones and distance points, bundled: the admin edits walk-data/zone-data.json, and a rebuild publishes it.
+const { zones: ZONES, points: DISTANCE_POINTS, geojson } = parseWalkData(zoneData);
+const ZONE_GEOJSON = geojson as FeatureCollection;
 
 // Web has no GPS: the session starts with the pin in the middle of the walk.
 const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WALK_BOUNDS) };
@@ -88,7 +94,7 @@ function Walker() {
   const moved = source === 'pin';
   // Global points, and the points of the zones playing.
   const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
-  const playback = useWalkPlayback(ZONES, values);
+  const playback = useWalkPlayback(ZONES, DISTANCE_POINTS, values);
 
   const fg = dark ? '#eee' : '#1a1a1a';
   const bg = dark ? '#111' : '#fff';

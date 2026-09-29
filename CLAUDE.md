@@ -74,6 +74,11 @@ its findings are condensed in those two FINDINGS docs.
 - `cd apps/walker && npx expo start --web`. The running dev server can miss edits under `packages/*` and keep serving
   the old bundle. If a change doesn't show, restart it with `--clear`.
 
+**Admin** (web only, a local tool; ARCHITECTURE.md section 5.2):
+- `npm run admin` at the root (Vite, http://localhost:5173). Its Save writes `walk-data/zone-data.json` straight into
+  the repo; commit it and rebuild the walker to publish. A new zone is a new behavior file in
+  `packages/walk/src/behaviors/`, registered in its `index.ts`.
+
 **On any platform:**
 - Start the log capture **before** launching the app. A crash during module loading is over in milliseconds, and a
   late capture looks like a hang.

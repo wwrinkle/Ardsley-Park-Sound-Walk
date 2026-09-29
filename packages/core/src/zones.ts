@@ -1,30 +1,32 @@
-// The walk's zones and distance points, from walk-data/zone-data.json: a GeoJSON FeatureCollection.
+// The walk's zones and distance points, from walk-data/zone-data.json: a GeoJSON FeatureCollection. The admin writes it
+// (formatZoneData).
 //
-// A Polygon feature is a zone:
-//   properties.id        stable id, lowercase words joined by hyphens ("ardsley-park"); never reuse or rename
-//   properties.name      shown to people
-//   properties.behavior a name from the behavior registry (behaviors.ts)
-//   properties.params    that behavior's parameters; missing ones take the registry's defaults
+// The zones themselves are code: each is a behavior file in packages/walk/src/behaviors/, registered with its id and
+// name. The file only places them. A Polygon feature is a registered zone's area:
+//   properties.id        the registered zone's id (lowercase words joined by hyphens, "ardsley-park")
 //   properties.softEdge  meters (default 0). 0 is a hard edge: full level inside, silent outside. Above 0, the level
 //                        ramps from 0 at the edge to full that far inside it.
-// Zones may overlap: every zone containing the walker plays at its own level (zoneLevels).
+// A registered zone without a polygon isn't on the map yet, and doesn't play. Zones may overlap: every zone containing
+// the walker plays at its own level (zoneLevels).
 //
 // A Point feature is a distance point: the walker's distance to it, in meters, is always calculated (pointDistances)
 // for patterns to use.
-//   properties.id, properties.name   as for zones (ids are shared: no point may reuse a zone's id)
-//   properties.zone      a zone id: the point belongs to that zone's pattern. Leave it out for a global point,
-//                        available to every pattern.
+//   properties.id        stable id, lowercase words joined by hyphens; no point may reuse a zone's id
+//   properties.name      shown to people
+//   properties.zone      a zone id: the point belongs to that zone, and its behavior gets its distance and laps.
+//                        Leave it out for a global point, available to every pattern.
 //   properties.laps      optional: count the walker's laps around the point (settings in laps.ts).
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
-import { BEHAVIORS, type BehaviorDefinition, type ParamValue } from './behaviors';
 import { distanceMeters, distanceToRingMeters, isInsidePolygon, signedArea, type LngLat, type Ring } from './geo';
 import { parseLapSettings, type LapSettings } from './laps';
 
+// A zone registered in code (a behavior file): parseZoneData places these.
+export type RegisteredZone = { id: string; name: string };
+
 export type Zone = {
   id: string;
+  // From the registration, not the file.
   name: string;
-  behavior: string;
-  params: Record<string, ParamValue>;
   softEdge: number;
   // Closed and counter-clockwise, whatever order the file had.
   ring: Ring;
@@ -55,14 +57,11 @@ export type ParsedZoneData = {
   errors: string[];
 };
 
-const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-export function parseZoneData(
-  json: unknown,
-  behaviors: Record<string, BehaviorDefinition> = BEHAVIORS
-): ParsedZoneData {
+export function parseZoneData(json: unknown, registered: readonly RegisteredZone[]): ParsedZoneData {
   const errors: string[] = [];
   const zones: Zone[] = [];
   const points: DistancePoint[] = [];
@@ -76,7 +75,7 @@ export function parseZoneData(
     const id = isObject(feature) && isObject(feature.properties) ? feature.properties.id : undefined;
     const where = typeof id === 'string' ? `${isPoint ? 'point' : 'zone'} "${id}" (features[${i}])` : `features[${i}]`;
     const problems: string[] = [];
-    const parsed = isPoint ? parsePoint(feature, problems) : parseZone(feature, behaviors, problems);
+    const parsed = isPoint ? parsePoint(feature, problems) : parseZone(feature, registered, problems);
     if (parsed && seen.has(parsed.id)) problems.push(`duplicate id "${parsed.id}"`);
     if (parsed) seen.add(parsed.id);
     if (problems.length > 0 || !parsed) {
@@ -98,13 +97,18 @@ export function parseZoneData(
   return { zones, points: validPoints, geojson: toGeoJSON(zones, validPoints), errors };
 }
 
-function parseIdAndName(p: Record<string, unknown>, problems: string[]) {
-  const { id, name } = p;
+function parseId(p: Record<string, unknown>, problems: string[]): string {
+  const { id } = p;
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
     problems.push(`id must be lowercase words joined by hyphens, got ${JSON.stringify(id)}`);
   }
-  if (typeof name !== 'string' || name.trim() === '') problems.push('name must be a non-empty string');
-  return { id: id as string, name: name as string };
+  return id as string;
+}
+
+function checkKeys(p: Record<string, unknown>, known: string[], what: string, problems: string[]) {
+  for (const key of Object.keys(p)) {
+    if (!known.includes(key)) problems.push(`unknown property "${key}" (${what} take ${known.join(', ')})`);
+  }
 }
 
 function parsePoint(feature: Record<string, unknown>, problems: string[]): DistancePoint | null {
@@ -119,20 +123,18 @@ function parsePoint(feature: Record<string, unknown>, problems: string[]): Dista
   if (!valid) problems.push('point must be a [longitude, latitude] position');
   const p = isObject(feature.properties) ? feature.properties : {};
   if (!isObject(feature.properties)) problems.push('missing properties');
-  const { id, name } = parseIdAndName(p, problems);
+  const id = parseId(p, problems);
+  const { name } = p;
+  if (typeof name !== 'string' || name.trim() === '') problems.push('name must be a non-empty string');
   const zone = p.zone ?? null;
   if (zone !== null && typeof zone !== 'string') problems.push(`zone must be a zone id, got ${JSON.stringify(zone)}`);
-  for (const key of Object.keys(p)) {
-    if (!['id', 'name', 'zone', 'laps'].includes(key)) {
-      problems.push(`unknown property "${key}" (points take id, name, zone, laps)`);
-    }
-  }
+  checkKeys(p, ['id', 'name', 'zone', 'laps'], 'points', problems);
   const laps = p.laps === undefined ? null : parseLapSettings(p.laps, zone as string | null, problems);
   if (problems.length > 0) return null;
-  return { id, name, zone: zone as string | null, laps, position: [c[0], c[1]] as LngLat };
+  return { id, name: name as string, zone: zone as string | null, laps, position: [c[0], c[1]] as LngLat };
 }
 
-function parseZone(feature: unknown, behaviors: Record<string, BehaviorDefinition>, problems: string[]): Zone | null {
+function parseZone(feature: unknown, registered: readonly RegisteredZone[], problems: string[]): Zone | null {
   if (!isObject(feature) || feature.type !== 'Feature') {
     problems.push('not a GeoJSON Feature');
     return null;
@@ -141,33 +143,22 @@ function parseZone(feature: unknown, behaviors: Record<string, BehaviorDefinitio
   const p = isObject(feature.properties) ? feature.properties : {};
   if (!isObject(feature.properties)) problems.push('missing properties');
 
-  const { id, name } = parseIdAndName(p, problems);
+  const id = parseId(p, problems);
+  const registration = registered.find((z) => z.id === id);
+  if (typeof id === 'string' && ID_PATTERN.test(id) && !registration) {
+    problems.push(
+      `no behavior is registered for this zone (registered: ${registered.map((z) => z.id).join(', ') || 'none'})`
+    );
+  }
+  checkKeys(p, ['id', 'softEdge'], 'zones', problems);
 
   const softEdge = p.softEdge ?? 0;
   if (typeof softEdge !== 'number' || !Number.isFinite(softEdge) || softEdge < 0) {
     problems.push(`softEdge must be a number of meters, 0 or more, got ${JSON.stringify(p.softEdge)}`);
   }
 
-  const behaviorName = p.behavior;
-  const behavior = typeof behaviorName === 'string' ? behaviors[behaviorName] : undefined;
-  let params: Record<string, ParamValue> = {};
-  if (!behavior) {
-    problems.push(
-      `unknown behavior ${JSON.stringify(behaviorName)} (known: ${Object.keys(behaviors).join(', ')})`
-    );
-  } else {
-    params = parseParams(p.params ?? {}, behavior, problems);
-  }
-
-  if (problems.length > 0 || !ring) return null;
-  return {
-    id,
-    name,
-    behavior: behaviorName as string,
-    params,
-    softEdge: softEdge as number,
-    ring,
-  };
+  if (problems.length > 0 || !ring || !registration) return null;
+  return { id, name: registration.name, softEdge: softEdge as number, ring };
 }
 
 function parseRing(geometry: unknown, problems: string[]): Ring | null {
@@ -207,32 +198,6 @@ function parseRing(geometry: unknown, problems: string[]): Ring | null {
     return null;
   }
   return area > 0 ? positions : positions.reverse();
-}
-
-function parseParams(raw: unknown, behavior: BehaviorDefinition, problems: string[]): Record<string, ParamValue> {
-  if (!isObject(raw)) {
-    problems.push('params must be an object');
-    return {};
-  }
-  for (const key of Object.keys(raw)) {
-    if (!(key in behavior.params)) {
-      problems.push(`unknown param "${key}" (known: ${Object.keys(behavior.params).join(', ') || 'none'})`);
-    }
-  }
-  const params: Record<string, ParamValue> = {};
-  for (const [key, spec] of Object.entries(behavior.params)) {
-    const value = raw[key] ?? spec.default;
-    const bad = (expected: string) => problems.push(`param "${key}" must be ${expected}, got ${JSON.stringify(value)}`);
-    if (spec.type === 'number') {
-      if (typeof value !== 'number' || value < spec.min || value > spec.max) bad(`a number from ${spec.min} to ${spec.max}`);
-    } else if (spec.type === 'choice') {
-      if (typeof value !== 'string' || !spec.options.includes(value)) bad(`one of ${spec.options.join(', ')}`);
-    } else if (typeof value !== 'boolean') {
-      bad('true or false');
-    }
-    params[key] = value as ParamValue;
-  }
-  return params;
 }
 
 function toGeoJSON(zones: Zone[], points: DistancePoint[]): ZoneDataGeoJSON {
@@ -305,4 +270,51 @@ export function trackZoneLevels(
     if (level > 0) levels.push({ zone, level });
   }
   return { levels, inside: nowInside };
+}
+
+// zone-data.json as the admin saves it: only what the file holds (a zone's name is in its registration), coordinates
+// rounded to 6 decimals (about 0.1 m).
+export function zoneDataFile(zones: Pick<Zone, 'id' | 'softEdge' | 'ring'>[], points: DistancePoint[]): ZoneDataFile {
+  const round = ([lng, lat]: LngLat): LngLat => [Math.round(lng * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6];
+  return {
+    type: 'FeatureCollection',
+    features: [
+      ...zones.map(
+        ({ id, softEdge, ring }): Feature<Polygon, ZoneFileProperties> => ({
+          type: 'Feature',
+          properties: { id, softEdge },
+          geometry: { type: 'Polygon', coordinates: [ring.map(round)] },
+        })
+      ),
+      ...points.map(
+        ({ id, name, zone, laps, position }): Feature<Point, DistancePointProperties> => ({
+          type: 'Feature',
+          properties: { id, name, ...(zone !== null ? { zone } : {}), ...(laps ? { laps } : {}) } as DistancePointProperties,
+          geometry: { type: 'Point', coordinates: round(position) },
+        })
+      ),
+    ],
+  };
+}
+
+export type ZoneFileProperties = Pick<Zone, 'id' | 'softEdge'>;
+export type ZoneDataFile = FeatureCollection<Polygon | Point, ZoneFileProperties | DistancePointProperties>;
+
+// The file's text: one feature's properties per line and one polygon corner per line, so a change in the admin shows
+// up in git as a small diff.
+export function formatZoneData(file: ZoneDataFile): string {
+  const inline = (v: unknown): string =>
+    Array.isArray(v)
+      ? `[${v.map(inline).join(', ')}]`
+      : v !== null && typeof v === 'object'
+        ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(', ')}}`
+        : JSON.stringify(v);
+  const features = file.features.map((f) => {
+    const geometry =
+      f.geometry.type === 'Polygon'
+        ? `{"type": "Polygon", "coordinates": [[\n${f.geometry.coordinates[0].map((c) => `     ${inline(c)}`).join(',\n')}\n   ]]}`
+        : inline(f.geometry);
+    return `  {\n   "type": "Feature",\n   "properties": ${inline(f.properties)},\n   "geometry": ${geometry}\n  }`;
+  });
+  return `{\n "type": "FeatureCollection",\n "features": [\n${features.join(',\n')}\n ]\n}\n`;
 }

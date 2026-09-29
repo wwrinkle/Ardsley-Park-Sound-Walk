@@ -40,6 +40,15 @@ function setUpMaplibre() {
 
 const RICH_LAYERS = richLayers();
 
+// Web only, for the admin, which edits zones on top of the map.
+export type WebSoundMapProps = SoundMapProps & {
+  // Called with the map once its style has loaded and SoundMap's layers are in, and with null when it goes.
+  onMap?: (map: MapLibreMap | null) => void;
+  // false: a click on the map leaves the dot where it is (while the admin draws a zone or places a point).
+  // Dragging the dot still moves it. Default true.
+  tapMovesPin?: boolean;
+};
+
 // The dot: solid while it follows GPS, hollow once dragged away.
 function stylePin(el: HTMLElement, moved: boolean) {
   Object.assign(el.style, moved
@@ -61,16 +70,18 @@ export function SoundMap({
   pinMoved,
   accuracyMeters = null,
   onPinChange,
-}: SoundMapProps) {
+  onMap,
+  tapMovesPin = true,
+}: WebSoundMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
   // Set once the style has loaded and the position and rich layers are added: the effects below wait for it.
   const [ready, setReady] = useState(false);
   // The map's event handlers are bound once, so they read the latest props through refs.
-  const latest = useRef({ onPinChange, overlay, zones, parkLabels, view });
+  const latest = useRef({ onPinChange, overlay, zones, parkLabels, view, tapMovesPin });
   useEffect(() => {
-    latest.current = { onPinChange, overlay, zones, parkLabels, view };
+    latest.current = { onPinChange, overlay, zones, parkLabels, view, tapMovesPin };
   });
 
   // One map per tile source. The view options only apply when it's created, as on native.
@@ -104,7 +115,11 @@ export function SoundMap({
     const emit = (lngLat: MapLngLat) => latest.current.onPinChange([lngLat.lng, lngLat.lat]);
     mk.on('drag', () => emit(mk.getLngLat()));
     // Tapping moves the dot in the rich view only: on a walk, a tap is more likely a pan gone wrong.
-    m.on('click', (e) => latest.current.view === 'rich' && emit(e.lngLat));
+    // Clicks on a marker (the dot, the admin's editing handles) bubble up to the map: only the map itself counts.
+    m.on('click', (e) => {
+      const { view: v, tapMovesPin: tap } = latest.current;
+      if (v === 'rich' && tap && e.originalEvent.target === m.getCanvas()) emit(e.lngLat);
+    });
     map.current = m;
     marker.current = mk;
     return () => {
@@ -115,6 +130,12 @@ export function SoundMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initial view only; see above
   }, [tilesUrl]);
+
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    onMap?.(map.current);
+    return () => onMap?.(null);
+  }, [ready, onMap]);
 
   useEffect(() => {
     const mk = marker.current;

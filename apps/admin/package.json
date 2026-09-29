@@ -6,19 +6,25 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node ../../packages/map/scripts/copy-web-assets.js public"
   },
   "dependencies": {
     "@sound-walk/core": "*",
     "@sound-walk/map": "*",
+    "@sound-walk/walk": "*",
+    "maplibre-gl": "^6.11.2",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "rn-strudel": "github:wwrinkle/rn-strudel"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
     "@types/react-dom": "~19.2.3",
     "@vitejs/plugin-react": "^6.1.1",
     "typescript": "~6.0.3",
-    "vite": "^8.3.1"
+    "vite": "^8.3.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.3"
   }
 }
