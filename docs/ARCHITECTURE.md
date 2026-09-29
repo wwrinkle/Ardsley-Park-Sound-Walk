@@ -157,13 +157,35 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
   - **Edge jitter:** with GPS, zone levels come from `trackZoneLevels`, which puts a 4 m dead band on each side of every
     edge. A zone switches on 4 m inside and off 4 m outside, so standing on a hard edge doesn't flicker it. The pin
     gets no band.
+- **Two map views** (decided 2026-09-28), on every platform:
+  - **Walk view** (the default): the map, the walker's dot and a play/stop control. Nothing about how the sound is
+    made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid with an accuracy
+    circle. Once dragged it looks different (for example hollow, no accuracy circle), and a "Back to GPS" button
+    appears, so it's clear the sound no longer follows the walker.
+  - **Rich view** (a toggle; the web's main use, section 5.1 above): everything the walk view hides. Zone overlays
+    with their soft edges and current mix levels, distance points with a dashed line from the walker to each active
+    one, and lap points drawn differently from plain distance points (for example with lap progress around them).
+    Below the map, on web and on phones alike, the **metadata panel**.
+  - **The metadata panel** shows the values the patterns may act on: zone levels, point distances, lap counts and
+    progress, the weather, and whatever else playback comes to read. It is not admin data: zone and point
+    configuration (geometry, behaviors, params) is edited in the admin (section 5.2), not here.
+  - **Its values are inputs.** Some or all of them can be changed in the panel, and playback picks up the change right
+    away, so the user hears how a pattern responds (say, a lap count of 5 or rain). An edited value looks different
+    from a live one and has a control to revert it to the live value. Edits last for the session only and are never
+    saved. Which values are editable is decided as playback is built.
+  - **Zone descriptions:** optional text shown when the walker enters a zone. This is content for walkers, so it can
+    appear in the walk view too. Not yet in the schema.
+  - The map layers for zones, points and laps live in `packages/map`, so the admin (section 5.2) can reuse them.
 
 ### 5.2 Admin: web only
 
 - A separate Vite + React app (not react-native-web), used as a **local tool** to fine-tune one walk's geometry.
+- **For now, the admin is the web walker's rich view plus UI to create and edit zones and points** (decided
+  2026-09-28): the same map, pin and metadata panel (section 5.1), so a change can be heard where it's made.
 - It saves JSON into the repo through a small dev-server endpoint. **Publishing is a git commit plus a walker
   rebuild.**
-- It can audition a spot by dropping a pin, using the same code path as the web walker.
+- How the admin connects to the zone and point behavior code (choosing behaviors, editing their params) is not yet
+  worked out.
 
 ### 5.3 Walk data
 
