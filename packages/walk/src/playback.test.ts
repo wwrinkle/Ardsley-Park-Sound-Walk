@@ -15,7 +15,7 @@ const ring: Zone['ring'] = [
   [1, 1],
   [0, 0],
 ];
-const zone = (id: string): Zone => ({ id, name: id, softEdge: 0, ring });
+const zone = (id: string): Zone => ({ id, name: id, softEdge: 0, ring, holes: [] });
 const behavior = (id: string, sound: BehaviorSound, points: PointDefinition[] = []): Behavior => ({
   id,
   name: id,

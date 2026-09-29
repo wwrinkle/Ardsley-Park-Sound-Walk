@@ -4,10 +4,11 @@
 // The zones and points themselves are code: each zone is a behavior file in packages/walk/src/behaviors/, registered
 // with its id, name and points (RegisteredZone). The file only places them.
 //
-// A Polygon feature is a registered zone's area:
+// A Polygon feature is a registered zone's area: its outline, then any holes (areas cut out of it, such as the fields
+// inside a running track; each inside the outline):
 //   properties.id        the registered zone's id (lowercase words joined by hyphens, "ardsley-park")
 //   properties.softEdge  meters (default 0). 0 is a hard edge: full level inside, silent outside. Above 0, the level
-//                        ramps from 0 at the edge to full that far inside it.
+//                        ramps from 0 at the edge (the outline's or a hole's) to full that far inside it.
 // A registered zone without a polygon isn't on the map yet, and doesn't play. Zones may overlap: every zone containing
 // the walker plays at its own level (zoneLevels).
 //
@@ -32,8 +33,10 @@ export type Zone = {
   // From the registration, not the file.
   name: string;
   softEdge: number;
-  // Closed and counter-clockwise, whatever order the file had.
+  // The outline: closed and counter-clockwise, whatever order the file had.
   ring: Ring;
+  // Areas cut out of it, each inside the outline: closed and clockwise.
+  holes: Ring[];
 };
 
 export type DistancePoint = {
@@ -46,7 +49,7 @@ export type DistancePoint = {
   position: LngLat;
 };
 
-export type ZoneProperties = Omit<Zone, 'ring'>;
+export type ZoneProperties = Omit<Zone, 'ring' | 'holes'>;
 // `laps` is left out for a point that doesn't count laps.
 export type DistancePointProperties = Omit<DistancePoint, 'position' | 'laps'> & { laps?: LapSettings };
 
@@ -177,7 +180,7 @@ function parseZone(feature: unknown, registered: readonly RegisteredZone[], prob
     problems.push('not a GeoJSON Feature');
     return null;
   }
-  const ring = parseRing(feature.geometry, problems);
+  const polygon = parsePolygon(feature.geometry, problems);
   const p = isObject(feature.properties) ? feature.properties : {};
   if (!isObject(feature.properties)) problems.push('missing properties');
 
@@ -195,20 +198,31 @@ function parseZone(feature: unknown, registered: readonly RegisteredZone[], prob
     problems.push(`softEdge must be a number of meters, 0 or more, got ${JSON.stringify(p.softEdge)}`);
   }
 
-  if (problems.length > 0 || !ring || !registration) return null;
-  return { id, name: registration.name, softEdge: softEdge as number, ring };
+  if (problems.length > 0 || !polygon || !registration) return null;
+  return { id, name: registration.name, softEdge: softEdge as number, ...polygon };
 }
 
-function parseRing(geometry: unknown, problems: string[]): Ring | null {
+function parsePolygon(geometry: unknown, problems: string[]): Pick<Zone, 'ring' | 'holes'> | null {
   if (!isObject(geometry) || geometry.type !== 'Polygon' || !Array.isArray(geometry.coordinates)) {
     problems.push('geometry must be a Polygon (a zone) or a Point (a distance point)');
     return null;
   }
-  if (geometry.coordinates.length !== 1) {
-    problems.push('polygons with holes are not supported (exactly one ring)');
+  if (geometry.coordinates.length === 0) {
+    problems.push('polygon has no rings');
     return null;
   }
-  const ring = geometry.coordinates[0] as unknown;
+  const rings = geometry.coordinates.map((ring: unknown, i: number) => parseRing(ring, i === 0 ? 'outline' : `hole ${i}`, problems));
+  if (rings.some((r) => r === null)) return null;
+  const [outline, ...holes] = rings as Ring[];
+  const ring = signedArea(outline) > 0 ? outline : [...outline].reverse();
+  holes.forEach((hole, i) => {
+    if (!hole.every((corner) => isInsidePolygon(corner, ring))) problems.push(`hole ${i + 1} must be inside the outline`);
+  });
+  if (problems.length > 0) return null;
+  return { ring, holes: holes.map((hole) => (signedArea(hole) < 0 ? hole : [...hole].reverse())) };
+}
+
+function parseRing(ring: unknown, what: string, problems: string[]): Ring | null {
   const valid =
     Array.isArray(ring) &&
     ring.every(
@@ -221,21 +235,20 @@ function parseRing(geometry: unknown, problems: string[]): Ring | null {
         Math.abs(pt[1]) <= 90
     );
   if (!valid) {
-    problems.push('ring must be a list of [longitude, latitude] positions');
+    problems.push(`${what} must be a list of [longitude, latitude] positions`);
     return null;
   }
   const positions = (ring as number[][]).map(([lng, lat]) => [lng, lat] as LngLat);
   const [first, last] = [positions[0], positions[positions.length - 1]];
   if (positions.length < 4 || first[0] !== last[0] || first[1] !== last[1]) {
-    problems.push('ring must be closed (first position repeated at the end) with at least 3 corners');
+    problems.push(`${what} must be closed (first position repeated at the end) with at least 3 corners`);
     return null;
   }
-  const area = signedArea(positions);
-  if (area === 0) {
-    problems.push('ring has no area');
+  if (signedArea(positions) === 0) {
+    problems.push(`${what} has no area`);
     return null;
   }
-  return area > 0 ? positions : positions.reverse();
+  return positions;
 }
 
 function toGeoJSON(zones: Zone[], points: DistancePoint[]): ZoneDataGeoJSON {
@@ -243,10 +256,10 @@ function toGeoJSON(zones: Zone[], points: DistancePoint[]): ZoneDataGeoJSON {
     type: 'FeatureCollection',
     features: [
       ...zones.map(
-        ({ ring, ...properties }): Feature<Polygon, ZoneProperties> => ({
+        ({ ring, holes, ...properties }): Feature<Polygon, ZoneProperties> => ({
           type: 'Feature',
           properties,
-          geometry: { type: 'Polygon', coordinates: [ring] },
+          geometry: { type: 'Polygon', coordinates: [ring, ...holes] },
         })
       ),
       ...points.map(
@@ -260,12 +273,22 @@ function toGeoJSON(zones: Zone[], points: DistancePoint[]): ZoneDataGeoJSON {
   };
 }
 
-// A zone's level at a point, 0 to 1: 0 outside; inside, 1 for a hard edge, or for a soft edge a linear ramp from 0 at
-// the edge to 1 at softEdge meters in. (How the level maps to loudness is up to playback.)
+// Inside the zone's outline and outside all its holes.
+export function isInsideZone(point: LngLat, zone: Pick<Zone, 'ring' | 'holes'>): boolean {
+  return isInsidePolygon(point, zone.ring) && !zone.holes.some((hole) => isInsidePolygon(point, hole));
+}
+
+// Meters from a point to the nearest of the zone's edges: its outline or a hole's.
+function edgeDistanceMeters(point: LngLat, zone: Pick<Zone, 'ring' | 'holes'>): number {
+  return Math.min(distanceToRingMeters(point, zone.ring), ...zone.holes.map((hole) => distanceToRingMeters(point, hole)));
+}
+
+// A zone's level at a point, 0 to 1: 0 outside (or in a hole); inside, 1 for a hard edge, or for a soft edge a linear
+// ramp from 0 at the nearest edge to 1 at softEdge meters in. (How the level maps to loudness is up to playback.)
 export function zoneLevel(point: LngLat, zone: Zone): number {
-  if (!isInsidePolygon(point, zone.ring)) return 0;
+  if (!isInsideZone(point, zone)) return 0;
   if (zone.softEdge <= 0) return 1;
-  return Math.min(1, distanceToRingMeters(point, zone.ring) / zone.softEdge);
+  return Math.min(1, edgeDistanceMeters(point, zone) / zone.softEdge);
 }
 
 // Every zone playing at a point, in file order, with its level.
@@ -279,10 +302,10 @@ export function pointDistances(position: LngLat, points: DistancePoint[]): { poi
   return points.map((point) => ({ point, meters: distanceMeters(position, point.position) }));
 }
 
-// Meters from a point to a zone's edge: positive inside, negative outside.
+// Meters from a point to a zone's nearest edge: positive inside, negative outside (or in a hole).
 export function signedEdgeDistanceMeters(point: LngLat, zone: Zone): number {
-  const meters = distanceToRingMeters(point, zone.ring);
-  return isInsidePolygon(point, zone.ring) ? meters : -meters;
+  const meters = edgeDistanceMeters(point, zone);
+  return isInsideZone(point, zone) ? meters : -meters;
 }
 
 // zoneLevels for a GPS position, which wanders a few meters even when the walker stands still. Standing on a hard edge
@@ -313,7 +336,7 @@ export function trackZoneLevels(
 // zone-data.json as the admin saves it: only what the file holds (names, points' zones and lap settings are in the
 // registration), coordinates rounded to 6 decimals (about 0.1 m).
 export function zoneDataFile(
-  zones: Pick<Zone, 'id' | 'softEdge' | 'ring'>[],
+  zones: (Pick<Zone, 'id' | 'softEdge' | 'ring'> & { holes?: Ring[] })[],
   points: Pick<DistancePoint, 'id' | 'position'>[]
 ): ZoneDataFile {
   const round = ([lng, lat]: LngLat): LngLat => [Math.round(lng * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6];
@@ -321,10 +344,10 @@ export function zoneDataFile(
     type: 'FeatureCollection',
     features: [
       ...zones.map(
-        ({ id, softEdge, ring }): Feature<Polygon, ZoneFileProperties> => ({
+        ({ id, softEdge, ring, holes = [] }): Feature<Polygon, ZoneFileProperties> => ({
           type: 'Feature',
           properties: { id, softEdge },
-          geometry: { type: 'Polygon', coordinates: [ring.map(round)] },
+          geometry: { type: 'Polygon', coordinates: [ring, ...holes].map((r) => r.map(round)) },
         })
       ),
       ...points.map(
@@ -342,8 +365,8 @@ export type ZoneFileProperties = Pick<Zone, 'id' | 'softEdge'>;
 export type PointFileProperties = Pick<DistancePoint, 'id'>;
 export type ZoneDataFile = FeatureCollection<Polygon | Point, ZoneFileProperties | PointFileProperties>;
 
-// The file's text: one feature's properties per line and one polygon corner per line, so a change in the admin shows
-// up in git as a small diff.
+// The file's text: one feature's properties per line and one polygon corner per line (the outline, then each hole), so
+// a change in the admin shows up in git as a small diff.
 export function formatZoneData(file: ZoneDataFile): string {
   const inline = (v: unknown): string =>
     Array.isArray(v)
@@ -354,7 +377,9 @@ export function formatZoneData(file: ZoneDataFile): string {
   const features = file.features.map((f) => {
     const geometry =
       f.geometry.type === 'Polygon'
-        ? `{"type": "Polygon", "coordinates": [[\n${f.geometry.coordinates[0].map((c) => `     ${inline(c)}`).join(',\n')}\n   ]]}`
+        ? `{"type": "Polygon", "coordinates": [[\n${f.geometry.coordinates
+            .map((ring) => ring.map((c) => `     ${inline(c)}`).join(',\n'))
+            .join('\n   ], [\n')}\n   ]]}`
         : inline(f.geometry);
     return `  {\n   "type": "Feature",\n   "properties": ${inline(f.properties)},\n   "geometry": ${geometry}\n  }`;
   });

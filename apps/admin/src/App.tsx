@@ -91,10 +91,23 @@ function Admin() {
 
   const onDrawn = useCallback(
     (corners: LngLat[] | null) => {
-      if (corners && selection) edit((d) => ({ ...d, zones: d.zones.map((z) => (z.id === selection ? { ...z, corners } : z)) }));
+      if (corners && selection && mode.kind === 'draw') {
+        const ring = mode.ring;
+        edit((d) => ({
+          ...d,
+          zones: d.zones.map((z) => {
+            if (z.id !== selection) return z;
+            // A new outline starts without holes; a hole past the last one is added.
+            if (ring === 0) return { ...z, corners, holes: z.corners ? z.holes : [] };
+            const holes = [...z.holes];
+            holes[ring - 1] = corners;
+            return { ...z, holes };
+          }),
+        }));
+      }
       setMode({ kind: 'idle' });
     },
-    [selection, edit]
+    [selection, mode, edit]
   );
   const onPlaced = useCallback(
     (position: LngLat | null) => {

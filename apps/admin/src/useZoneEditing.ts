@@ -1,9 +1,9 @@
-// Zone editing on the map, for the selected zone: handles on top of SoundMap's layers.
-// - Corners: drag to move, right-click to delete (a zone keeps at least 3).
+// Zone editing on the map, for the selected zone: handles on top of SoundMap's layers, for its outline and each hole.
+// - Corners: drag to move, right-click to delete (a ring keeps at least 3).
 // - Midpoints, between corners: click, or drag, to add a corner there.
 // - The zone's placed points: dots to drag (a dotted ring for a lap point).
-// - Drawing (mode 'draw'): each click on the map adds a corner; click the first corner or press Enter to finish,
-//   Backspace takes the last one back, Escape cancels.
+// - Drawing (mode 'draw', the outline or a hole): each click on the map adds a corner; click the first corner or press
+//   Enter to finish, Backspace takes the last one back, Escape cancels.
 // - Placing a point (mode 'place'): the next click on the map is where that registered point goes; Escape cancels.
 // Drags preview every move and undo as one step (checkpoint when a drag starts).
 import { useEffect, useRef, useState } from 'react';
@@ -11,12 +11,13 @@ import { Marker, type GeoJSONSource, type Map as MapLibreMap, type MapMouseEvent
 import type { FeatureCollection } from 'geojson';
 import type { LngLat } from '@sound-walk/core';
 import { BEHAVIORS } from '@sound-walk/walk';
-import type { Draft, ZoneDraft } from './useZoneDraft';
+import type { Draft, DraftZone, ZoneDraft } from './useZoneDraft';
 
 // The zone being edited, by id.
 export type Selection = string | null;
 
-export type EditMode = { kind: 'idle' } | { kind: 'draw' } | { kind: 'place'; point: string };
+// Drawing `ring`: 0 the outline, 1 and up a hole (one past the last is a new hole).
+export type EditMode = { kind: 'idle' } | { kind: 'draw'; ring: number } | { kind: 'place'; point: string };
 
 // Every registered point, by id.
 const REGISTERED_POINTS = new Map(BEHAVIORS.flatMap((b) => (b.points ?? []).map((p) => [p.id, p] as const)));
@@ -33,7 +34,7 @@ type Options = {
   selection: Selection;
   mode: EditMode;
   zoneDraft: Pick<ZoneDraft, 'edit' | 'preview' | 'checkpoint'>;
-  // A drawing finished (at least 3 corners), or null when it was cancelled.
+  // A drawing finished (at least 3 corners) for the ring in the mode, or null when it was cancelled.
   onDrawn: (corners: LngLat[] | null) => void;
   // Where the point being placed goes, or null when placing was cancelled.
   onPlaced: (position: LngLat | null) => void;
@@ -51,9 +52,17 @@ function handle(style: Partial<CSSStyleDeclaration>, title: string): HTMLElement
   return el;
 }
 
-const setCorners = (draft: Draft, zone: string, change: (corners: LngLat[]) => LngLat[]): Draft => ({
+// A zone's rings: its outline, then its holes (none while it isn't placed).
+export const ringsOf = (zone: DraftZone): LngLat[][] => (zone.corners ? [zone.corners, ...zone.holes] : []);
+
+// Changes one ring of a zone: 0 the outline, 1 and up a hole.
+export const setRing = (draft: Draft, zone: string, ring: number, change: (corners: LngLat[]) => LngLat[]): Draft => ({
   ...draft,
-  zones: draft.zones.map((z) => (z.id === zone && z.corners ? { ...z, corners: change(z.corners) } : z)),
+  zones: draft.zones.map((z) => {
+    if (z.id !== zone || !z.corners) return z;
+    if (ring === 0) return { ...z, corners: change(z.corners) };
+    return { ...z, holes: z.holes.map((h, k) => (k === ring - 1 ? change(h) : h)) };
+  }),
 });
 
 const midpoint = (a: LngLat, b: LngLat): LngLat => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -68,7 +77,10 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
   });
 
   const zone = selection ? draft?.zones.find((z) => z.id === selection) : undefined;
-  const corners = mode.kind === 'draw' ? null : (zone?.corners ?? null);
+  const rings = zone ? ringsOf(zone) : [];
+  // While drawing, the ring being redrawn is left out, and the others have no handles.
+  const drawingRing = mode.kind === 'draw' ? mode.ring : null;
+  const handleRings = drawingRing === null ? rings : [];
   const points = draft?.points.filter((p) => p.zone === selection && p.position) ?? [];
 
   // The layers: the selected zone's outline, and the drawing with a line on to the cursor.
@@ -106,13 +118,14 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
 
   useEffect(() => {
     const features: FeatureCollection['features'] = [];
-    if (corners && corners.length >= 2) {
+    rings.forEach((corners, r) => {
+      if (r === drawingRing || corners.length < 2) return;
       features.push({
         type: 'Feature',
         properties: { kind: 'outline' },
         geometry: { type: 'LineString', coordinates: [...corners, corners[0]] },
       });
-    }
+    });
     if (mode.kind === 'draw' && drawing.length > 0) {
       const line = cursor ? [...drawing, cursor] : drawing;
       features.push({ type: 'Feature', properties: { kind: 'drawing' }, geometry: { type: 'LineString', coordinates: line } });
@@ -121,81 +134,94 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
       }
     }
     map?.getSource<GeoJSONSource>(SOURCE)?.setData({ type: 'FeatureCollection', features });
-  }, [map, corners, mode.kind, drawing, cursor]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rings follows zone
+  }, [map, zone, drawingRing, drawing, cursor]);
 
-  // Corner and midpoint handles. Rebuilt when the corners are added or removed; a drag only moves them (below), so
-  // the handle being dragged stays put under the mouse.
-  const cornerMarkers = useRef<Marker[]>([]);
-  const midMarkers = useRef<Marker[]>([]);
-  const cornerCount = corners?.length ?? 0;
+  // Corner and midpoint handles, per ring. Rebuilt when corners are added or removed; a drag only moves them (below),
+  // so the handle being dragged stays put under the mouse.
+  const cornerMarkers = useRef<Marker[][]>([]);
+  const midMarkers = useRef<Marker[][]>([]);
+  const shape = handleRings.map((r) => r.length).join(',');
   const zoneId = zone?.id ?? null;
   useEffect(() => {
-    if (!map || !zoneId || cornerCount === 0) return;
-    const current = () => latest.current.draft?.zones.find((z) => z.id === zoneId)?.corners ?? [];
-    const cornerHandles = Array.from({ length: cornerCount }, (_, i) => {
-      const el = handle(
-        { width: '12px', height: '12px', background: '#fff', border: `2px solid ${EDIT_COLOR}`, cursor: 'move' },
-        'Drag to move. Right-click to delete.'
-      );
-      const m = new Marker({ element: el, draggable: true }).setLngLat(current()[i]).addTo(map);
-      m.on('dragstart', () => latest.current.zoneDraft.checkpoint());
-      m.on('drag', () =>
-        latest.current.zoneDraft.preview((d) => setCorners(d, zoneId, (c) => c.map((p, j) => (j === i ? toLngLat(m) : p))))
-      );
-      el.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (current().length > 3) latest.current.zoneDraft.edit((d) => setCorners(d, zoneId, (c) => c.filter((_, j) => j !== i)));
-      });
-      return m;
-    });
-    const midHandles = Array.from({ length: cornerCount }, (_, i) => {
-      const el = handle(
-        { width: '10px', height: '10px', borderRadius: '50%', background: EDIT_COLOR, opacity: '0.55', border: '1px solid #fff' },
-        'Click or drag to add a corner'
-      );
-      const c = current();
-      const m = new Marker({ element: el, draggable: true }).setLngLat(midpoint(c[i], c[(i + 1) % c.length])).addTo(map);
-      const insert = (at: LngLat) =>
-        latest.current.zoneDraft.edit((d) => setCorners(d, zoneId, (cs) => [...cs.slice(0, i + 1), at, ...cs.slice(i + 1)]));
-      // A drag ends with a click on the handle too: that one mustn't add a second corner.
-      let dragged = false;
-      m.on('dragstart', () => (dragged = true));
-      m.on('dragend', () => insert(toLngLat(m)));
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (dragged) dragged = false;
-        else insert(toLngLat(m));
-      });
-      return m;
-    });
+    if (!map || !zoneId || !shape) return;
+    const current = (r: number) => {
+      const z = latest.current.draft?.zones.find((x) => x.id === zoneId);
+      return (z ? ringsOf(z) : [])[r] ?? [];
+    };
+    const counts = shape.split(',').map(Number);
+    const cornerHandles = counts.map((count, r) =>
+      Array.from({ length: count }, (_, i) => {
+        const el = handle(
+          { width: '12px', height: '12px', background: '#fff', border: `2px solid ${EDIT_COLOR}`, cursor: 'move' },
+          'Drag to move. Right-click to delete.'
+        );
+        const m = new Marker({ element: el, draggable: true }).setLngLat(current(r)[i]).addTo(map);
+        m.on('dragstart', () => latest.current.zoneDraft.checkpoint());
+        m.on('drag', () =>
+          latest.current.zoneDraft.preview((d) => setRing(d, zoneId, r, (c) => c.map((p, j) => (j === i ? toLngLat(m) : p))))
+        );
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (current(r).length > 3) latest.current.zoneDraft.edit((d) => setRing(d, zoneId, r, (c) => c.filter((_, j) => j !== i)));
+        });
+        return m;
+      })
+    );
+    const midHandles = counts.map((count, r) =>
+      Array.from({ length: count }, (_, i) => {
+        const el = handle(
+          { width: '10px', height: '10px', borderRadius: '50%', background: EDIT_COLOR, opacity: '0.55', border: '1px solid #fff' },
+          'Click or drag to add a corner'
+        );
+        const c = current(r);
+        const m = new Marker({ element: el, draggable: true }).setLngLat(midpoint(c[i], c[(i + 1) % c.length])).addTo(map);
+        const insert = (at: LngLat) =>
+          latest.current.zoneDraft.edit((d) => setRing(d, zoneId, r, (cs) => [...cs.slice(0, i + 1), at, ...cs.slice(i + 1)]));
+        // A drag ends with a click on the handle too: that one mustn't add a second corner.
+        let dragged = false;
+        m.on('dragstart', () => (dragged = true));
+        m.on('dragend', () => insert(toLngLat(m)));
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dragged) dragged = false;
+          else insert(toLngLat(m));
+        });
+        return m;
+      })
+    );
     cornerMarkers.current = cornerHandles;
     midMarkers.current = midHandles;
     return () => {
-      for (const m of [...cornerHandles, ...midHandles]) m.remove();
+      for (const m of [...cornerHandles.flat(), ...midHandles.flat()]) m.remove();
       cornerMarkers.current = [];
       midMarkers.current = [];
     };
-  }, [map, zoneId, cornerCount]);
+  }, [map, zoneId, shape]);
 
   useEffect(() => {
-    if (!map || !corners) return;
-    cornerMarkers.current.forEach((m, i) => corners[i] && m.setLngLat(corners[i]));
-    midMarkers.current.forEach((m, i) => corners[i] && m.setLngLat(midpoint(corners[i], corners[(i + 1) % corners.length])));
+    if (!map) return;
+    const ringsNow = handleRings;
+    const next = (r: number, i: number) => ringsNow[r][(i + 1) % ringsNow[r].length];
+    cornerMarkers.current.forEach((ms, r) => ms.forEach((m, i) => ringsNow[r]?.[i] && m.setLngLat(ringsNow[r][i])));
+    midMarkers.current.forEach((ms, r) => ms.forEach((m, i) => ringsNow[r]?.[i] && m.setLngLat(midpoint(ringsNow[r][i], next(r, i)))));
     // A midpoint between corners close together on screen would sit on top of them: hidden until zoomed in.
     const spaceMidpoints = () =>
-      midMarkers.current.forEach((m, i) => {
-        const [a, b] = [corners[i], corners[(i + 1) % corners.length]];
-        if (!a || !b) return;
-        const gap = map.project(a).dist(map.project(b));
-        m.getElement().style.visibility = gap < MIN_MIDPOINT_GAP_PX ? 'hidden' : '';
-      });
+      midMarkers.current.forEach((ms, r) =>
+        ms.forEach((m, i) => {
+          if (!ringsNow[r]?.[i]) return;
+          const gap = map.project(ringsNow[r][i]).dist(map.project(next(r, i)));
+          m.getElement().style.visibility = gap < MIN_MIDPOINT_GAP_PX ? 'hidden' : '';
+        })
+      );
     spaceMidpoints();
     map.on('zoom', spaceMidpoints);
     return () => {
       map.off('zoom', spaceMidpoints);
     };
-  }, [map, corners, cornerCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleRings follows zone and the mode
+  }, [map, zone, drawingRing, shape]);
 
   // Point handles, the same way: rebuilt when points are placed or removed, moved otherwise.
   const pointMarkers = useRef(new Map<string, Marker>());

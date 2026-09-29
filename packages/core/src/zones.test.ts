@@ -34,6 +34,14 @@ const SQUARE: Ring = [
   [-75.152, 40.125],
 ];
 const CENTER: LngLat = [-75.151, 40.126];
+// A 0.001 x 0.001 degree square around the center, counter-clockwise (holes are turned clockwise on load).
+const HOLE: Ring = [
+  [-75.1515, 40.1255],
+  [-75.1505, 40.1255],
+  [-75.1505, 40.1265],
+  [-75.1515, 40.1265],
+  [-75.1515, 40.1255],
+];
 
 function collection(...features: object[]) {
   return { type: 'FeatureCollection', features };
@@ -76,10 +84,12 @@ describe('parseZoneData', () => {
     expect(errors.join('\n')).toContain(message);
   });
 
-  it('rejects open rings, holes and non-polygons', () => {
-    expect(parseOne({}, SQUARE.slice(0, 4)).errors.join()).toContain('ring must be closed');
-    const withHole = { ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, SQUARE] } };
-    expect(parseZoneData(collection(withHole)).errors.join()).toContain('holes are not supported');
+  it('rejects open rings, holes outside the outline and non-polygons', () => {
+    expect(parseOne({}, SQUARE.slice(0, 4)).errors.join()).toContain('outline must be closed');
+    const outside = { ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, [...HOLE.map(([x, y]) => [x + 0.0015, y])]] } };
+    expect(parseZoneData(collection(outside)).errors.join()).toContain('hole 1 must be inside the outline');
+    const open = { ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE.slice(0, 3)] } };
+    expect(parseZoneData(collection(open)).errors.join()).toContain('hole 1 must be closed');
     const line = { ...zone({}), geometry: { type: 'LineString', coordinates: [CENTER, [-75.15, 40.126]] } };
     expect(parseZoneData(collection(line)).errors.join()).toContain('must be a Polygon (a zone) or a Point');
   });
@@ -95,7 +105,53 @@ describe('parseZoneData', () => {
   });
 });
 
+describe('holes', () => {
+  const donut = (properties: object = {}) =>
+    parseZoneData(collection({ ...zone(properties), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } })).zones[0];
+  const metersPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
+
+  it('turns holes clockwise, and keeps them in the normalized GeoJSON', () => {
+    const { zones, geojson } = parseZoneData(
+      collection({ ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } })
+    );
+    expect(zones[0].holes).toHaveLength(1);
+    expect(signedArea(zones[0].holes[0])).toBeLessThan(0);
+    expect(geojson.features[0].geometry.coordinates).toHaveLength(2);
+  });
+
+  it('are outside the zone', () => {
+    const zone = donut();
+    expect(zoneLevel(CENTER, zone)).toBe(0);
+    // Between the hole's west edge and the zone's.
+    expect(zoneLevel([-75.1518, 40.126], zone)).toBe(1);
+  });
+
+  it('are an edge a soft edge ramps from', () => {
+    const zone = donut({ softEdge: 40 });
+    // 20 m west of the hole's west edge: about 23 m from the zone's, so the hole's edge is nearer.
+    const point: LngLat = [-75.1515 - 20 / metersPerDegreeLng, 40.126];
+    expect(zoneLevel(point, zone)).toBeCloseTo(0.5, 2);
+  });
+
+  it('switch a zone off with the same dead band as its outline', () => {
+    const zone = donut();
+    const start = trackZoneLevels([-75.1518, 40.126], [zone], new Set(), 4);
+    expect(start.levels).toHaveLength(1);
+    // 2 m into the hole: still on (inside the band); then well in: off.
+    const inHole: LngLat = [-75.1515 + 2 / metersPerDegreeLng, 40.126];
+    expect(trackZoneLevels(inHole, [zone], start.inside, 4).levels).toHaveLength(1);
+    expect(trackZoneLevels(CENTER, [zone], start.inside, 4).levels).toHaveLength(0);
+  });
+});
+
 describe('formatZoneData', () => {
+  it('writes holes after the outline, keeping one corner per line', () => {
+    const { zones } = parseZoneData(collection({ ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } }));
+    const text = formatZoneData(zoneDataFile(zones, []));
+    expect(text).toContain('     [-75.152, 40.125]\n   ], [\n     [-75.1515, 40.1255],\n');
+    expect(parseZoneData(JSON.parse(text)).zones).toEqual(zones);
+  });
+
   it('writes a file that parses back to the same zones and points', () => {
     const { zones, points } = parseZoneData(
       collection(

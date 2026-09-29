@@ -1,5 +1,5 @@
 import { distanceToRingMeters, isInsidePolygon, type LngLat, type Ring } from './geo';
-import { insetRings } from './insets';
+import { insetPolygons, insetRings } from './insets';
 
 const metersPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
 const metersPerDegreeLat = 110_574;
@@ -43,5 +43,30 @@ describe('insetRings', () => {
 
   it('returns closed rings', () => {
     for (const r of insetRings(rect(100, 100), 10)) expect(r[r.length - 1]).toEqual(r[0]);
+  });
+});
+
+describe('insetPolygons', () => {
+  it('grows a hole as it shrinks the outline', () => {
+    const outline = rect(200, 200);
+    // A 100 m square hole in the middle, clockwise.
+    const hole = rect(100, 100, [-75.152 + 50 / metersPerDegreeLng, 40.125 + 50 / metersPerDegreeLat]).reverse();
+    const [polygon, ...rest] = insetPolygons([outline, hole], 20);
+    expect(rest).toEqual([]);
+    const [insetOutline, insetHole] = polygon;
+    expect(polygon).toHaveLength(2);
+    for (const corner of insetHole.slice(0, -1)) {
+      expect(isInsidePolygon(corner, hole)).toBe(false);
+      expect(distanceToRingMeters(corner, hole)).toBeGreaterThan(19.9);
+      expect(distanceToRingMeters(corner, hole)).toBeLessThan(20.1);
+    }
+    for (const corner of insetOutline.slice(0, -1)) expect(isInsidePolygon(corner, outline)).toBe(true);
+  });
+
+  it('vanishes once the ring round a hole is used up', () => {
+    const outline = rect(200, 200);
+    const hole = rect(100, 100, [-75.152 + 50 / metersPerDegreeLng, 40.125 + 50 / metersPerDegreeLat]).reverse();
+    // The ring is 50 m wide: more than 25 m in from both sides leaves nothing.
+    expect(insetPolygons([outline, hole], 30)).toEqual([]);
   });
 });

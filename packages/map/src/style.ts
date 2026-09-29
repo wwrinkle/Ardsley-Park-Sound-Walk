@@ -6,7 +6,7 @@ import type {
   StyleSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
-import { insetRings, type LngLat, type Ring } from '@sound-walk/core';
+import { insetPolygons, type LngLat, type Ring } from '@sound-walk/core';
 
 export const OVERLAY_SOURCE = 'walk';
 export const ZONES_SOURCE = 'zones';
@@ -139,21 +139,22 @@ const ZONE_OPACITY = 0.22;
 const SOFT_EDGE_STEPS = 6;
 const SOFT_EDGE_BASE_OPACITY = 0.05;
 
-// The soft edges drawn as geometry: each soft-edged zone shrunk by 1/6, 2/6 ... of its soft edge (insetRings from
-// @sound-walk/core), so the shading follows the zone's shape and never leaves it.
+// The soft edges drawn as geometry: each soft-edged zone shrunk by 1/6, 2/6 ... of its soft edge (insetPolygons from
+// @sound-walk/core: the outline moves in and the holes grow), so the shading follows the zone's shape, round its
+// holes too, and never leaves it.
 export function softEdgeFeatures(zones: FeatureCollection | undefined): FeatureCollection {
   const features: Feature<MultiPolygon>[] = [];
   for (const feature of zones?.features ?? []) {
     const softEdge = Number(feature.properties?.softEdge ?? 0);
     if (feature.geometry.type !== 'Polygon' || !(softEdge > 0)) continue;
-    const ring = feature.geometry.coordinates[0] as Ring;
+    const rings = feature.geometry.coordinates as Ring[];
     for (let step = 1; step <= SOFT_EDGE_STEPS; step++) {
-      const rings = insetRings(ring, (softEdge * step) / SOFT_EDGE_STEPS);
-      if (rings.length === 0) break;
+      const polygons = insetPolygons(rings, (softEdge * step) / SOFT_EDGE_STEPS);
+      if (polygons.length === 0) break;
       features.push({
         type: 'Feature',
         properties: { zone: feature.properties?.id, step },
-        geometry: { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) },
+        geometry: { type: 'MultiPolygon', coordinates: polygons },
       });
     }
   }

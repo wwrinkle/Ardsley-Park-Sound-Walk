@@ -87,6 +87,11 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
             {drawing ? (
               <>
                 <p className="small">
+                  {mode.ring === 0
+                    ? 'Drawing the outline.'
+                    : mode.ring > zone.holes.length
+                      ? 'Drawing a new hole, inside the outline.'
+                      : `Redrawing hole ${mode.ring}.`}{' '}
                   Click the map to add corners. Click the first corner or press Enter to finish, Backspace takes the last
                   one back, Escape cancels.
                 </p>
@@ -102,16 +107,53 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
                     : 'Not on the map yet, so it never plays. Draw its polygon to place it.'}
                 </p>
                 <div className="input-line">
-                  <button className="button" onClick={() => onMode({ kind: 'draw' })}>
+                  <button className="button" onClick={() => onMode({ kind: 'draw', ring: 0 })}>
                     {placed ? 'Redraw' : 'Draw polygon'}
                   </button>
                   {placed ? (
-                    <button className="button" onClick={() => setZone({ corners: null })}>Remove polygon</button>
+                    <button className="button" onClick={() => setZone({ corners: null, holes: [] })}>Remove polygon</button>
                   ) : null}
                 </div>
               </>
             )}
           </div>
+          {placed ? (
+            <div className="section">
+              <span className="section-title">Holes</span>
+              <p className="small muted">
+                Areas cut out of the zone, such as the fields inside a track: silent, and a soft edge ramps in from their
+                edges too.
+              </p>
+              {zone.holes.map((hole, k) => (
+                <div key={k} className="input-line">
+                  <span className="small">
+                    Hole {k + 1} · {hole.length} corners
+                  </span>
+                  <button className="button" disabled={mode.kind !== 'idle'} onClick={() => onMode({ kind: 'draw', ring: k + 1 })}>
+                    Redraw
+                  </button>
+                  <button
+                    className="button"
+                    disabled={mode.kind !== 'idle'}
+                    onClick={() => setZone({ holes: zone.holes.filter((_, j) => j !== k) })}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              {!drawing ? (
+                <div className="input-line">
+                  <button
+                    className="button"
+                    disabled={mode.kind !== 'idle'}
+                    onClick={() => onMode({ kind: 'draw', ring: zone.holes.length + 1 })}
+                  >
+                    + Add hole
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="section">
             <span className="section-title">Soft edge</span>
             <div className="input-line">

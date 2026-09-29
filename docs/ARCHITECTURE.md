@@ -239,6 +239,8 @@ Built 2026-09-29 (`apps/admin`, `npm run admin`; checked in headless Chrome).
     finish, Backspace takes one back, Escape cancels), or reshape it: drag a corner, right-click a corner to delete
     it (3 at least), click or drag a midpoint handle to add one. Midpoints between corners closer than 28 px are
     hidden until zoomed in. "Remove polygon" un-places the zone.
+  - **Holes:** "+ Add hole" draws an area to cut out of the zone (a donut round the fields inside a track), the same
+    way as the outline; each hole gets the same handles, and can be redrawn or removed.
   - **Soft edge** in meters.
   - **Points:** the zone's registered points, each with its name, id, kind (distance or lap), lap settings and live
     distance and lap count. "Place" (or "Move by clicking"), then a click on the map puts it there; "Remove from map"
@@ -267,12 +269,15 @@ walk-data/
 - **`zone-data.json` is GeoJSON** (built 2026-09-28; parser, schema and levels in `packages/core/src/zones.ts`):
   - The **zones and their points are registered in code** (the behavior files, below); the file only places them.
     A **Polygon** feature places a zone: `id` (the registered zone's), `softEdge` (meters, default 0). Its name
-    comes from the registration. One ring, no holes;
-    clockwise rings are turned counter-clockwise on load. An id with no registered zone is an error; a registered
+    comes from the registration. The first ring is the outline; any more are **holes** (added 2026-09-29), areas
+    cut out of it such as the fields inside a running track, each inside the outline. Outlines are turned
+    counter-clockwise and holes clockwise on load. A hole is outside the zone: silent, and the GPS dead band applies
+    at its edge as at the outline's. An id with no registered zone is an error; a registered
     zone with no polygon isn't on the map and doesn't play.
   - **Edges:** hard by default (full level inside, silent outside). A `softEdge` ramps the level linearly from 0 at the
-    edge to full that far inside. The map shades the ramp: nested insets of the zone (`insetRings`, Clipper) stack
-    opacity from faint at the edge to the full zone color, so the shading follows the zone's shape.
+    nearest edge, the outline's or a hole's, to full that far inside. The map shades the ramp: nested insets of the
+    zone (`insetPolygons`, Clipper: the outline moves in and the holes grow) stack opacity from faint at the edge to
+    the full zone color, so the shading follows the zone's shape.
   - **Zones overlap and layer:** every zone containing the walker plays at its own level (`zoneLevels`).
   - A **Point** feature places a registered point: `id` only. Its name, its zone, whether it's a distance or a lap
     point, and the lap settings are in the registration (decided 2026-09-29). An id no zone registers is an error; a

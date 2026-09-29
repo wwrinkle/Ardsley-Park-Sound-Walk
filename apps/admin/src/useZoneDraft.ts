@@ -3,13 +3,15 @@
 // here. Every edit is parsed again at once (parseWalkData), so the map and playback follow the draft before it's saved.
 // Saving writes walk-data/zone-data.json through the dev server (vite.config.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatZoneData, zoneDataFile, type LngLat, type ParsedZoneData } from '@sound-walk/core';
+import { formatZoneData, signedArea, zoneDataFile, type LngLat, type ParsedZoneData } from '@sound-walk/core';
 import { BEHAVIORS, parseWalkData } from '@sound-walk/walk';
 
 export type DraftZone = {
   id: string;
-  // The corners, without the closing repeat of the first; null while the zone isn't placed.
+  // The outline's corners, without the closing repeat of the first; null while the zone isn't placed.
   corners: LngLat[] | null;
+  // Areas cut out of it, each a list of corners the same way.
+  holes: LngLat[][];
   softEdge: number;
 };
 
@@ -29,7 +31,12 @@ function draftFrom(parsed: ParsedZoneData): Draft {
   return {
     zones: BEHAVIORS.map(({ id }) => {
       const zone = parsed.zones.find((z) => z.id === id);
-      return { id, corners: zone ? zone.ring.slice(0, -1) : null, softEdge: zone?.softEdge ?? 0 };
+      return {
+        id,
+        corners: zone ? zone.ring.slice(0, -1) : null,
+        holes: zone ? zone.holes.map((hole) => hole.slice(0, -1)) : [],
+        softEdge: zone?.softEdge ?? 0,
+      };
     }),
     points: BEHAVIORS.flatMap((zone) =>
       (zone.points ?? []).map(({ id }) => ({ id, zone: zone.id, position: parsed.points.find((p) => p.id === id)?.position ?? null }))
@@ -37,10 +44,18 @@ function draftFrom(parsed: ParsedZoneData): Draft {
   };
 }
 
+// A ring closed, and turned the way GeoJSON has it: counter-clockwise for an outline, clockwise for a hole.
+function closed(corners: LngLat[], counterClockwise: boolean): LngLat[] {
+  const ring = [...corners, corners[0]];
+  return signedArea(ring) > 0 === counterClockwise ? ring : ring.reverse();
+}
+
 // The draft as zone-data.json: zones with fewer than 3 corners, and points without a position, aren't placed yet.
 function fileJson(draft: Draft) {
-  const zones = draft.zones.flatMap(({ id, corners, softEdge }) =>
-    corners && corners.length >= 3 ? [{ id, softEdge, ring: [...corners, corners[0]] }] : []
+  const zones = draft.zones.flatMap(({ id, corners, holes, softEdge }) =>
+    corners && corners.length >= 3
+      ? [{ id, softEdge, ring: closed(corners, true), holes: holes.filter((h) => h.length >= 3).map((h) => closed(h, false)) }]
+      : []
   );
   const points = draft.points.flatMap(({ id, position }) => (position ? [{ id, position }] : []));
   return zoneDataFile(zones, points);
