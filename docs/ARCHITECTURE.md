@@ -129,8 +129,8 @@ Details are in the libraries' `docs/FINDINGS.md`.
 
 ## 5. Apps (decided, not yet built)
 
-The walker currently holds a placeholder ([apps/walker/App.tsx](../apps/walker/App.tsx)): one button that plays a test pattern through both
-libraries. The demo harness it replaced moved into the libraries' `example/` apps. The design below was agreed on
+The walker ([apps/walker/App.tsx](../apps/walker/App.tsx)) has the map views, the metadata panel and a Play button that plays
+the walk's zones (section 5.3, playback). The demo harness it replaced moved into the libraries' `example/` apps. The design below was agreed on
 2026-09-25.
 
 ### 5.1 Walker: iOS, Android, web
@@ -239,7 +239,7 @@ walk-data/
   - **Zones overlap and layer:** every zone containing the walker plays at its own level (`zoneLevels`).
   - A **Point** feature is a **distance point**: `id`, `name`, optional `zone`. The walker's distance to every point is
     always calculated (`pointDistances`); a point with `zone` belongs to that zone's pattern, one without is global.
-    How a level or distance shapes the sound is up to playback, which isn't built yet.
+    How a level or distance shapes the sound is up to each behavior (playback, below).
   - **Lap points:** a distance point with a `laps` object also counts the walker's laps around it (`trackLaps`,
     `packages/core/src/laps.ts`), for patterns that build up with each lap round a track or loop. A lap is one net
     turn of the direction from the point to the walker, whatever the loop's shape, so walking back and forth or GPS
@@ -249,7 +249,16 @@ walk-data/
     zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level. Each
     count gives completed `laps` plus `progress` (0 to 1) through the next.
   - The behavior registry (`packages/core/src/behaviors.ts`) holds each behavior's parameters (type, range,
-    default) for validation and the admin; what each behavior plays comes with playback.
+    default) for validation and the admin.
+  - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, values)` calls each playing
+    zone's behavior and `stack()`s the patterns (`silence` when none plays). Each behavior is one file in
+    `packages/walk/src/behaviors/`: a function (`BehaviorSound`) from the zone's level, params and the walk's values
+    to **one Strudel pattern**, free to do any calculation first. `BEHAVIOR_SOUNDS` in `behaviors/index.ts` imports
+    them by hand (Metro only bundles imports it can see) and is typed over the registry's names, so a behavior
+    without a sound is a type error. A behavior that throws or returns something other than a pattern is skipped
+    with a warning, and the rest still play. While playing, the walker rebuilds the pattern whenever the values
+    change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
+    the pin out of the zones goes silent mid-play.
 
 - **Behavior is code only.** `zone-data.json` names behaviors (`"behavior": "droneSwell"`) that resolve to a TypeScript
   registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
@@ -324,7 +333,7 @@ apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web)
 packages/core/   walk schema, geometry, zone logic, behavior registry (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
-packages/walk/   shared React state: useWalk (walk values, session overrides); planned: useMetadata, playback. No RN imports
+packages/walk/   shared React state: useWalk (walk values, session overrides), useMetadata, playback (behaviors/). No RN imports
 walk-data/       the walk's data (section 5.3)
 ```
 
@@ -361,5 +370,5 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
   shared walk state with session overrides (`useWalk`, `packages/walk`), the walk and rich map views and the
   metadata panel (section 5.1; checked on web only, 2026-09-29) are built. GPS is checked on the Android emulator
   only: not yet on a phone, walking, or with the screen locked.
-  Not built: playback (behaviors turning levels and distances into Strudel; the Play button still plays a test
-  pattern) and the admin.
+  Playback (section 5.3) is built, with two placeholder behaviors, and checked on web only. Not built: the admin,
+  and crossfades between patterns (a zone starting or stopping switches at the scheduler's next query).

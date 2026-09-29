@@ -8,3 +8,5 @@ export * from './useWeather';
 export * from './useZoneLevels';
 export * from './metadata';
 export * from './useMetadata';
+export * from './behaviors';
+export * from './playback';

@@ -1,6 +1,6 @@
 // The behavior registry: the names zone-data.json may use, and the parameters each one takes. The admin reads it for
 // its dropdowns and parameter fields; parseZoneData checks every zone against it. What each behavior plays (turning
-// its parameters and the zone's level into Strudel) is added with playback.
+// its parameters and the zone's level into Strudel) is in packages/walk/src/behaviors/, one file per behavior.
 
 export type ParamValue = number | string | boolean;
 

@@ -1,16 +1,16 @@
-// The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views, and a button that plays a test
-// Strudel pattern through rn-strudel and rn-web-audio-compat until playback is built.
+// The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views, and a button that plays the
+// walk: every playing zone's behavior, stacked (walkPattern), through rn-strudel and rn-web-audio-compat.
 // - Walk view: the map, the walker's dot and play/stop. The dot follows GPS (solid, with its accuracy circle); dragged,
 //   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
 // - Rich view: the zones, distance and lap points and lines to the active points on the map, and below it the metadata
 //   panel, whose values can be edited for the session. Tapping the map moves the dot too.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initStrudel, loadDefaultSamples } from 'rn-strudel';
 import { boundsCenter, unitSystemForLocale } from '@sound-walk/core';
 import { SoundMap, type MapView } from '@sound-walk/map';
-import { useMetadata, useWalk, type Overrides } from '@sound-walk/walk';
+import { useMetadata, useWalk, walkPattern, type Overrides } from '@sound-walk/walk';
 import { HAS_GPS, useGps } from './src/useGps';
 import { MetadataPanel } from './src/MetadataPanel';
 import { useWalkTiles } from './src/useWalkTiles';
@@ -24,8 +24,6 @@ import {
   ZONE_GEOJSON,
   ZONES,
 } from './src/walkArea';
-
-const PATTERN = 'stack(s("bd sd [~ bd] sd"), note("c3 eb3 g3 bb3").s("sawtooth").cutoff(900).room(0.4))';
 
 // Web has no GPS: the session starts with the pin in the middle of the walk.
 const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WALK_BOUNDS) };
@@ -52,6 +50,12 @@ export default function App() {
   // Global points, and the points of the zones playing.
   const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
 
+  // While playing, the pattern follows the values: zones starting, stopping and changing level.
+  useEffect(() => {
+    if (state !== 'playing') return;
+    void initStrudel().then((engine) => engine.scheduler.setPattern(walkPattern(ZONES, values)));
+  }, [state, values]);
+
   const toggle = async () => {
     setError(null);
     try {
@@ -63,7 +67,7 @@ export default function App() {
       }
       setState('starting');
       await loadDefaultSamples();
-      engine.scheduler.setPattern(await engine.evaluate(PATTERN));
+      engine.scheduler.setPattern(walkPattern(ZONES, values));
       engine.scheduler.start();
       setState('playing');
     } catch (err) {
