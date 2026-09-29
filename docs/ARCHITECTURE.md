@@ -166,12 +166,25 @@ walk-data/
 
 - **One walk only.** The apps know about a single walk, read from `walk-data/`. Multi-walk support can come later.
 
+- **`zone-data.json` is GeoJSON** (built 2026-09-28; parser, schema and levels in `packages/core/src/zones.ts`):
+  - A **Polygon** feature is a **zone**: `id` (stable, `lower-case-hyphenated`), `name`, `behaviour`, `params`,
+    `softEdge` (metres, default 0). One ring, no holes; clockwise rings are turned counter-clockwise on load.
+  - **Edges:** hard by default (full level inside, silent outside). A `softEdge` ramps the level linearly from 0 at the
+    edge to full that far inside. The map shades the ramp: nested insets of the zone (`insetRings`, Clipper) stack
+    opacity from faint at the edge to the full zone colour, so the shading follows the zone's shape.
+  - **Zones overlap and layer:** every zone containing the walker plays at its own level (`zoneLevels`).
+  - A **Point** feature is a **distance point**: `id`, `name`, optional `zone`. The walker's distance to every point is
+    always calculated (`pointDistances`); a point with `zone` belongs to that zone's pattern, one without is global.
+    How a level or distance shapes the sound is up to playback, which isn't built yet.
+  - The behaviour registry (`packages/core/src/behaviours.ts`) holds each behaviour's parameters (type, range,
+    default) for validation and the admin; what each behaviour plays comes with playback.
+
 - **Behaviour is code only.** `zone-data.json` names behaviours (`"behaviour": "droneSwell"`) that resolve to a TypeScript
   registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
 - Behaviour functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
   previews.
-- A shared schema plus a Jest test validates `zone-data.json` against the registry, so a mistyped name fails in CI,
-  not mid-walk.
+- A shared schema plus a Jest test (`packages/core/src/zones.test.ts`) validates `zone-data.json` against the
+  registry, so a mistyped name fails in CI, not mid-walk.
 
 ### 5.4 Map
 

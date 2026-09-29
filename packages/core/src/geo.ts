@@ -20,3 +20,43 @@ export function isInsidePolygon([x, y]: LngLat, ring: Ring): boolean {
 export function boundsCenter([west, south, east, north]: Bounds): LngLat {
   return [(west + east) / 2, (south + north) / 2];
 }
+
+// Metres per degree, for the short distances inside one walk. An equirectangular projection around the point is
+// accurate to well under a metre across a few kilometres.
+const METRES_PER_DEGREE_LAT = 110_574;
+const METRES_PER_DEGREE_LNG_AT_EQUATOR = 111_320;
+
+// Shortest distance in metres from a point to a ring's edge (inside or outside).
+export function distanceToRingMetres([lng, lat]: LngLat, ring: Ring): number {
+  const kx = METRES_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((lat * Math.PI) / 180);
+  const ky = METRES_PER_DEGREE_LAT;
+  let best = Infinity;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const ax = (ring[i][0] - lng) * kx;
+    const ay = (ring[i][1] - lat) * ky;
+    const bx = (ring[i + 1][0] - lng) * kx;
+    const by = (ring[i + 1][1] - lat) * ky;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSq = dx * dx + dy * dy;
+    // Closest point on segment a-b to the origin (the point).
+    const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSq));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
+// Positive for a counter-clockwise ring (GeoJSON's order for outer rings), negative for clockwise.
+export function signedArea(ring: Ring): number {
+  let area = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  }
+  return area / 2;
+}
+
+// Distance in metres between two points in the walk (same projection as distanceToRingMetres).
+export function distanceMetres([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
+  const kx = METRES_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
+  return Math.hypot((lng2 - lng1) * kx, (lat2 - lat1) * METRES_PER_DEGREE_LAT);
+}

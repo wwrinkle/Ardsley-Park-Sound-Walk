@@ -1,8 +1,9 @@
-// The walk's area, hardcoded until walk-data/zone-data.json and its schema in @sound-walk/core exist
-// (docs/ARCHITECTURE.md, section 5.3).
+// The walk's area and data: its bounds, the zones and distance points (walk-data/zone-data.json, checked by
+// parseZoneData from @sound-walk/core), and the map's park labels.
 import type { FeatureCollection } from 'geojson';
-import type { Bounds, Ring } from '@sound-walk/core';
+import { parseZoneData, type Bounds } from '@sound-walk/core';
 import parkLabels from '../../../walk-data/park-labels.json';
+import zoneData from '../../../walk-data/zone-data.json';
 
 // Smallest box around the whole walk.
 export const WALK_BOUNDS: Bounds = [-75.154005, 40.124455, -75.146554, 40.128729];
@@ -10,17 +11,9 @@ export const WALK_BOUNDS: Bounds = [-75.154005, 40.124455, -75.146554, 40.128729
 // What walk-data/map.pmtiles covers (from its header): the walk plus about 300 m. The camera stays inside it.
 export const TILE_BOUNDS: Bounds = [-75.157528, 40.12176, -75.1430309, 40.131424];
 
-// One made-up zone in the middle of the walk, for testing the pin.
-export const TEST_ZONE: Ring = [
-  [-75.152, 40.1255],
-  [-75.1488, 40.1255],
-  [-75.1488, 40.1277],
-  [-75.152, 40.1277],
-  [-75.152, 40.1255],
-];
-
 const [w, s, e, n] = WALK_BOUNDS;
 
+// The walk's box, outlined on the map.
 export const WALK_OVERLAY: FeatureCollection = {
   type: 'FeatureCollection',
   features: [
@@ -29,9 +22,17 @@ export const WALK_OVERLAY: FeatureCollection = {
       properties: { kind: 'bounds' },
       geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] },
     },
-    { type: 'Feature', properties: { kind: 'zone' }, geometry: { type: 'Polygon', coordinates: [TEST_ZONE] } },
   ],
 };
+
+// packages/core's Jest test keeps zone-data.json valid, so errors here mean an unchecked edit: the walk carries on
+// without the bad features.
+const parsed = parseZoneData(zoneData);
+for (const error of parsed.errors) console.warn('[walker] zone-data.json:', error);
+
+export const ZONES = parsed.zones;
+export const DISTANCE_POINTS = parsed.points;
+export const ZONE_GEOJSON = parsed.geojson as FeatureCollection;
 
 // The sport on each field, and the playgrounds (scripts/fetch-park-labels.mjs).
 export const PARK_LABELS = parkLabels as FeatureCollection;

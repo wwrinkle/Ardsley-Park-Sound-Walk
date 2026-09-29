@@ -12,6 +12,7 @@ export function SoundMap({
   maxBounds,
   minZoom,
   overlay,
+  zones,
   parkLabels,
   pin,
   pinColor,
@@ -28,8 +29,8 @@ export function SoundMap({
       });
   }, []);
   const mapStyle = useMemo(
-    () => buildWalkStyle(tilesUrl, overlay, assets, parkLabels),
-    [tilesUrl, overlay, assets, parkLabels]
+    () => buildWalkStyle({ tilesUrl, overlay, zones, parkLabels, assets }),
+    [tilesUrl, overlay, zones, parkLabels, assets]
   );
   if (assets === undefined) return <View style={styles.map} />;
   return (

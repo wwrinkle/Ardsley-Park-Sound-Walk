@@ -1,15 +1,23 @@
 // Placeholder until the walker app is built (docs/ARCHITECTURE.md, section 5): the walk's map with a pin you can tap
-// or drag, and one button that plays a Strudel pattern through rn-strudel and rn-web-audio-compat, as a check that the
-// audio stack works in this app's build. The feature demos, tests and benchmarks live in the two libraries' example
-// apps.
+// or drag, the zone levels and point distances at the pin, and one button that plays a Strudel pattern through
+// rn-strudel and rn-web-audio-compat, as a check that the audio stack works in this app's build. The feature demos,
+// tests and benchmarks live in the two libraries' example apps.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initStrudel, loadDefaultSamples } from 'rn-strudel';
-import { boundsCenter, isInsidePolygon, type LngLat } from '@sound-walk/core';
+import { boundsCenter, pointDistances, zoneLevels, type LngLat } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
 import { useWalkTiles } from './src/useWalkTiles';
-import { PARK_LABELS, TEST_ZONE, TILE_BOUNDS, WALK_BOUNDS, WALK_OVERLAY } from './src/walkArea';
+import {
+  DISTANCE_POINTS,
+  PARK_LABELS,
+  TILE_BOUNDS,
+  WALK_BOUNDS,
+  WALK_OVERLAY,
+  ZONE_GEOJSON,
+  ZONES,
+} from './src/walkArea';
 
 const PATTERN = 'stack(s("bd sd [~ bd] sd"), note("c3 eb3 g3 bb3").s("sawtooth").cutoff(900).room(0.4))';
 
@@ -19,7 +27,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const tiles = useWalkTiles();
   const [pin, setPin] = useState<LngLat>(() => boundsCenter(WALK_BOUNDS));
-  const inside = isInsidePolygon(pin, TEST_ZONE);
+  const levels = zoneLevels(pin, ZONES);
+  const distances = pointDistances(pin, DISTANCE_POINTS);
 
   const toggle = async () => {
     setError(null);
@@ -53,9 +62,10 @@ export default function App() {
             maxBounds={TILE_BOUNDS}
             minZoom={14}
             overlay={WALK_OVERLAY}
+            zones={ZONE_GEOJSON}
             parkLabels={PARK_LABELS}
             pin={pin}
-            pinColor={inside ? '#7c3aed' : undefined}
+            pinColor={levels.length > 0 ? '#7c3aed' : undefined}
             onPinChange={setPin}
           />
         ) : (
@@ -65,7 +75,16 @@ export default function App() {
       <View style={styles.panel}>
         <Text style={[styles.title, { color: fg }]}>Sound Walk</Text>
         <Text style={[styles.note, { color: fg }]}>
-          Pin {inside ? 'inside' : 'outside'} the test zone ({pin[0].toFixed(5)}, {pin[1].toFixed(5)})
+          Pin at {pin[0].toFixed(5)}, {pin[1].toFixed(5)}
+        </Text>
+        <Text style={[styles.note, { color: fg }]}>
+          Zones:{' '}
+          {levels.length > 0
+            ? levels.map(({ zone, level }) => `${zone.name} ${Math.round(level * 100)}%`).join(' · ')
+            : 'none'}
+        </Text>
+        <Text style={[styles.note, { color: fg }]}>
+          Points: {distances.map(({ point, metres }) => `${point.name} ${Math.round(metres)} m`).join(' · ') || 'none'}
         </Text>
         <Pressable style={[styles.button, { borderColor: fg }]} disabled={state === 'starting'} onPress={() => void toggle()}>
           <Text style={{ color: fg, fontSize: 17 }}>{state === 'playing' ? 'Stop' : state === 'starting' ? 'Starting…' : 'Play'}</Text>

@@ -5,7 +5,14 @@ import { useEffect, useRef } from 'react';
 import { addProtocol, setWorkerUrl, Map as MapLibreMap, Marker, type GeoJSONSource, type LngLat as MapLngLat, type MapOptions } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { buildWalkStyle, PARK_LABELS_SOURCE, OVERLAY_SOURCE } from './style';
+import {
+  buildWalkStyle,
+  OVERLAY_SOURCE,
+  PARK_LABELS_SOURCE,
+  softEdgeFeatures,
+  ZONE_SOFT_EDGES_SOURCE,
+  ZONES_SOURCE,
+} from './style';
 import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
 import { mapAssets } from './webAssets';
 
@@ -30,6 +37,7 @@ export function SoundMap({
   maxBounds,
   minZoom,
   overlay,
+  zones,
   parkLabels,
   pin,
   pinColor,
@@ -39,9 +47,9 @@ export function SoundMap({
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
   // The map's event handlers are bound once, so they read the latest props through refs.
-  const latest = useRef({ onPinChange, overlay, parkLabels, pin });
+  const latest = useRef({ onPinChange, overlay, zones, parkLabels, pin });
   useEffect(() => {
-    latest.current = { onPinChange, overlay, parkLabels, pin };
+    latest.current = { onPinChange, overlay, zones, parkLabels, pin };
   });
 
   // One map per tile source. The view options only apply when it's created, as on native.
@@ -49,7 +57,13 @@ export function SoundMap({
     setUpMaplibre();
     const m = new MapLibreMap({
       container: container.current!,
-      style: buildWalkStyle(tilesUrl, latest.current.overlay, mapAssets(), latest.current.parkLabels) as WebStyle,
+      style: buildWalkStyle({
+        tilesUrl,
+        overlay: latest.current.overlay,
+        zones: latest.current.zones,
+        parkLabels: latest.current.parkLabels,
+        assets: mapAssets(),
+      }) as WebStyle,
       bounds,
       maxBounds,
       minZoom,
@@ -90,6 +104,12 @@ export function SoundMap({
   useEffect(() => {
     map.current?.getSource<GeoJSONSource>(OVERLAY_SOURCE)?.setData(overlay);
   }, [overlay]);
+
+  useEffect(() => {
+    if (!zones) return;
+    map.current?.getSource<GeoJSONSource>(ZONES_SOURCE)?.setData(zones);
+    map.current?.getSource<GeoJSONSource>(ZONE_SOFT_EDGES_SOURCE)?.setData(softEdgeFeatures(zones));
+  }, [zones]);
 
   useEffect(() => {
     if (parkLabels) map.current?.getSource<GeoJSONSource>(PARK_LABELS_SOURCE)?.setData(parkLabels);

@@ -9,8 +9,11 @@ export type SoundMapProps = {
   // The camera can't leave this box (use the tile extract's bounds: outside it the map is blank).
   maxBounds?: Bounds;
   minZoom?: number;
-  // Drawn over the basemap. Features with properties.kind === 'zone' are filled; every feature gets an outline.
+  // Outlined over the basemap (the walk's box).
   overlay: FeatureCollection;
+  // The walk's zones and distance points, normalized by parseZoneData (@sound-walk/core): zones filled, outlined and
+  // their soft edges shaded; points marked and named.
+  zones?: FeatureCollection;
   // Points labelled with properties.label from zoom 16, coloured by properties.kind ('pitch' or 'playground'):
   // walk-data/park-labels.json, the sport on each field and the playgrounds.
   parkLabels?: FeatureCollection;
