@@ -9,8 +9,9 @@
 //   direction  "either" (the default), "clockwise" or "counterclockwise": which way round counts as a lap.
 //   reset      "never" (the default) or "zoneExit", only for a point belonging to a zone: whether leaving the zone
 //              sets its lap count back to 0.
-// A point belonging to a zone counts only while the walker is in that zone; leaving it drops the lap in progress. A
-// global point counts everywhere (within maxRadius).
+// A point belonging to a zone counts only while the walker is in that zone. Leaving it pauses the lap in progress:
+// what was walked is kept and counting picks up again on return, but the way round walked outside the zone (a
+// corner cut through a hole in it, a detour) doesn't count. A global point counts everywhere (within maxRadius).
 //
 // A lap is one full turn of the direction from the point to the walker, whatever the path's shape: the net angle
 // turned is summed, so wandering back and forth, or GPS jitter, adds nothing until a whole turn has been made.
@@ -77,7 +78,8 @@ export type LapState = {
   // Net turns of the lap in progress: positive counterclockwise, negative clockwise.
   turns: number;
   // Direction from the point to the walker at the last counted position, in radians (counterclockwise from east), or
-  // null when the walker wasn't being counted there.
+  // null when the walker wasn't being counted there (turns is then paused: the next counted position starts afresh
+  // from its own direction).
   bearing: number | null;
 };
 
@@ -127,8 +129,9 @@ function stepLaps(
   insideZones: ReadonlySet<string>,
   prev: LapState
 ): LapState {
+  // Out of the zone: paused, keeping the lap in progress (or everything, with reset "zoneExit", starts again).
   if (point.zone !== null && !insideZones.has(point.zone)) {
-    return reset === 'zoneExit' ? START : { laps: prev.laps, turns: 0, bearing: null };
+    return reset === 'zoneExit' ? START : { laps: prev.laps, turns: prev.turns, bearing: null };
   }
   const [east, north] = offsetMeters(point.position, position);
   const radius = Math.hypot(east, north);

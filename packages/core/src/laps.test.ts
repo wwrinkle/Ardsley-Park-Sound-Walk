@@ -172,8 +172,23 @@ describe('trackLaps', () => {
       expect(walk(lapPoint({}, 'park'), [around(0, 200), around(90, 200)])).toMatchObject({ laps: 0, counting: false });
     });
 
-    it('keeps its laps on leaving the zone by default', () => {
-      expect(walk(lapPoint({}, 'park'), lapThenLeave)).toMatchObject({ laps: 1, progress: 0 });
+    it('keeps its laps, and pauses the lap in progress, on leaving the zone by default', () => {
+      const result = walk(lapPoint({}, 'park'), lapThenLeave);
+      expect(result).toMatchObject({ laps: 1, counting: true });
+      expect(result.progress).toBeCloseTo(0.5, 5);
+    });
+
+    it('finishes a paused lap on return', () => {
+      const result = walk(lapPoint({}, 'park'), [...lapThenLeave, ...arc(180, 360)]);
+      expect(result.laps).toBe(2);
+      expect(result.progress).toBeCloseTo(0, 5);
+    });
+
+    it("doesn't count the way round walked outside the zone", () => {
+      // Out at 180 degrees, back in at 270: the quarter turn outside is lost, so the lap stands at 3/4, not 1.
+      const result = walk(lapPoint({}, 'park'), [...arc(0, 180), around(180, 200), around(270, 50), ...arc(270, 360)]);
+      expect(result.laps).toBe(0);
+      expect(result.progress).toBeCloseTo(0.75, 5);
     });
 
     it('starts again from 0 on leaving the zone with reset "zoneExit"', () => {

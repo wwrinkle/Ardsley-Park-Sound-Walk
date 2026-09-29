@@ -217,7 +217,7 @@ function PointCard({
         {position ? (
           <span className="small muted">
             {distance !== undefined ? `${Math.round(distance)} m away` : ''}
-            {laps ? ` · ${laps.laps} laps + ${Math.round(laps.progress * 100)}%${laps.counting ? '' : ' (not counting)'}` : ''}
+            {laps ? ` · ${laps.laps} ${laps.laps === 1 ? 'lap' : 'laps'} + ${Math.round(laps.progress * 100)}%${laps.counting ? '' : ' (not counting here)'}` : ''}
           </span>
         ) : (
           <span className="small accent">not placed</span>

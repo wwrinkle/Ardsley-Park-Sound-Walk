@@ -293,8 +293,11 @@ walk-data/
     jitter adds nothing. Settings (`laps` in the registration), all optional: `minRadius` (meters, default 15) and `maxRadius` (default none) bound
     the loop, and leaving that ring drops the lap in progress; `direction` (`either`, `clockwise`,
     `counterclockwise`); `reset` (`never`, or `zoneExit` to start again from 0 when the walker leaves the point's
-    zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level. Each
-    count gives completed `laps` plus `progress` (0 to 1) through the next.
+    zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level.
+    Leaving the zone **pauses** the lap in progress (changed 2026-09-29; it used to drop it): progress is kept and
+    counting picks up on return, but the way round walked outside doesn't count. So cutting a corner through the
+    walking track's hole costs a few degrees, not the lap. Each count gives completed `laps` plus `progress` (0 to 1)
+    through the next.
   - **Behaviors are zones** (decided 2026-09-29). Each behavior is one file in `packages/walk/src/behaviors/`,
     exporting a `Behavior`: the zone's `id`, `name`, a `description` for the admin, its `points` (each an `id`,
     `name`, `kind: 'distance' | 'lap'` and, for a lap point, optional `laps` settings), and `sound`, a function from a
