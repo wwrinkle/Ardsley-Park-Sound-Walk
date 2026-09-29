@@ -1,5 +1,5 @@
 /// <reference path="./strudel.d.ts" />
-import { s } from '@strudel/core';
+import { isPattern, s } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import type { Zone } from '@sound-walk/core';
 import { BEHAVIORS, type Behavior, type BehaviorSound, type PointDefinition, type PointValue } from './behaviors';
@@ -97,7 +97,8 @@ describe('walkPattern', () => {
     expect(seen).toEqual({ a: expected, b: expected });
   });
 
-  it('plays every registered zone, with and without its points', () => {
+  // Silent zones are fine (they all are for now): each must return a pattern, with or without its points placed.
+  it('gets a pattern from every registered zone, with and without its points', () => {
     for (const b of BEHAVIORS) {
       const points: Record<string, PointValue> = {};
       for (const p of b.points ?? []) {
@@ -111,8 +112,9 @@ describe('walkPattern', () => {
         };
       }
       for (const pts of [{}, points]) {
-        const events = firstCycle(b.sound({ level: 0.5, zone: zone(b.id), points: pts, values: valuesWith({ [b.id]: 0.5 }) }));
-        expect(events.length).toBeGreaterThan(0);
+        const pattern = b.sound({ level: 0.5, zone: zone(b.id), points: pts, values: valuesWith({ [b.id]: 0.5 }) });
+        expect(isPattern(pattern)).toBe(true);
+        expect(() => firstCycle(pattern)).not.toThrow();
       }
     }
   });

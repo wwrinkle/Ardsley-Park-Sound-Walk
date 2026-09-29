@@ -302,15 +302,22 @@ walk-data/
     Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
   - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and all the walk's
     `values`. `points` holds the points of **every zone playing now**, its own and the others', by id
-    (`points.playground?.distance`), each with `name`, `zone`, `kind`, live `distance` in meters (null until placed)
+    (`points['track-center']?.laps`), each with `name`, `zone`, `kind`, live `distance` in meters (null until placed)
     and `laps`, a lap point's `{ laps, progress, counting }` or null. A point is there exactly while its zone plays, so
-    another zone's point needs `?.`. The placeholder behaviors show both: `ardsley-park` brightens near its playground,
-    and `fields` adds a faster hi-hat with each lap round its track, and brightens near the playground while Ardsley
-    Park plays too.
+    another zone's point needs `?.`.
+  - **The walk's zones** (provisioned 2026-09-29 from OpenStreetMap; every behavior plays `silence` for now):
+    `ardsley-park` (the park, soft edge 30 m, less the parking loop and restroom at the Tennis and Jefferson
+    corner: its western edge is one straight line, set 6 m outside the walking path), `woods` (from the park's
+    Meyer Avenue edge to the walking path; distance point `meyer-east-edge`, the park's easternmost point on Meyer),
+    `benches` (from the western edge along Jefferson past Central, round the tennis courts, which are cut out as a
+    hole), `walking-track` (a band 8 m either side of the path round the baseball, softball and soccer fields, the
+    fields inside as a hole; lap point `track-center`), `baseball-field`, `softball-field`, `soccer-field`,
+    `basketball-court`, `hockey-rink`, `tennis-courts` (both courts) and `playground`, each its OpenStreetMap
+    outline. Zones overlap: the fields lie under the track's band, and everything is inside the park.
   - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, values)` calls each
     playing zone's behavior and `stack()`s the patterns (`silence` when none plays). A behavior that throws or
-    returns something other than a pattern is skipped with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29): both behaviors play, and moving
-    the pin out of the zones goes silent mid-play.
+    returns something other than a pattern is skipped with a warning, and the rest still play. The walker starts playback when it opens (section 5.1, no play button) and rebuilds the pattern whenever the values change; the scheduler swaps it in without a restart. Checked on web (2026-09-29, with the earlier placeholder
+    behaviors): they played, and moving the pin out of the zones went silent mid-play.
 
 - **Behavior is code only.** There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can
   be revisited).
@@ -424,6 +431,6 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
   shared walk state with session overrides (`useWalk`, `packages/walk`), the walk and rich map views and the
   metadata panel (section 5.1; checked on web only, 2026-09-29) are built. GPS is checked on the Android emulator
   only: not yet on a phone, walking, or with the screen locked.
-  Playback (section 5.3) is built, with two placeholder behaviors, and checked on web only. The admin (section 5.2)
+  Playback (section 5.3) is built and checked on web only; the walk's zones are placed, all silent for now. The admin (section 5.2)
   is built and checked in headless Chrome (2026-09-29). Not built: crossfades between patterns (a zone starting or
   stopping switches at the scheduler's next query), and zone descriptions for walkers.
