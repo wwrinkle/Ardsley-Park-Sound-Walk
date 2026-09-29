@@ -1,5 +1,5 @@
-// Placeholder until the walker app is built (docs/ARCHITECTURE.md, section 5): the walk's map with a pin you can tap
-// or drag, the zone levels, point distances and current weather at the pin, and one button that plays a Strudel pattern through
+// Placeholder until the walker app is built (docs/ARCHITECTURE.md, section 5): the walk's map with the walker's position
+// (GPS on native, or a pin you can tap or drag, the only source on web), the zone levels, point distances, laps and current weather at the pin, and one button that plays a Strudel pattern through
 // rn-strudel and rn-web-audio-compat, as a check that the audio stack works in this app's build. The feature demos,
 // tests and benchmarks live in the two libraries' example apps.
 import { useState } from 'react';
@@ -14,14 +14,17 @@ import {
   formatTemperature,
   pointDistances,
   unitSystemForLocale,
-  zoneLevels,
+  type Fix,
   type LngLat,
   type UnitSystem,
   type Weather,
 } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
+import { HAS_GPS, usePosition, type PositionSource } from './src/usePosition';
+import { useLaps } from './src/useLaps';
 import { useWalkTiles } from './src/useWalkTiles';
 import { useWeather } from './src/useWeather';
+import { useZoneLevels } from './src/useZoneLevels';
 import {
   DISTANCE_POINTS,
   PARK_LABELS,
@@ -40,9 +43,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const tiles = useWalkTiles();
   const [pin, setPin] = useState<LngLat>(() => boundsCenter(WALK_BOUNDS));
-  const levels = zoneLevels(pin, ZONES);
-  const distances = pointDistances(pin, DISTANCE_POINTS);
-  const weather = useWeather(pin);
+  const [source, setSource] = useState<PositionSource>(HAS_GPS ? 'gps' : 'pin');
+  const { position, fix, error: positionError } = usePosition(source, pin);
+  const { levels, inside } = useZoneLevels(position, ZONES, source);
+  const laps = useLaps(position, DISTANCE_POINTS, inside);
+  const distances = position ? pointDistances(position, DISTANCE_POINTS) : [];
+  const weather = useWeather(position);
   const [units, setUnits] = useState<UnitSystem>(() => unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale));
 
   const toggle = async () => {
@@ -79,9 +85,9 @@ export default function App() {
             overlay={WALK_OVERLAY}
             zones={ZONE_GEOJSON}
             parkLabels={PARK_LABELS}
-            pin={pin}
+            pin={position ?? pin}
             pinColor={levels.length > 0 ? '#7c3aed' : undefined}
-            onPinChange={setPin}
+            onPinChange={(p) => source === 'pin' && setPin(p)}
           />
         ) : (
           <Text style={[styles.note, { color: fg }]}>{tiles.error ?? 'Loading map…'}</Text>
@@ -89,9 +95,19 @@ export default function App() {
       </View>
       <View style={styles.panel}>
         <Text style={[styles.title, { color: fg }]}>Sound Walk</Text>
-        <Text style={[styles.note, { color: fg }]}>
-          Pin at {pin[0].toFixed(5)}, {pin[1].toFixed(5)}
-        </Text>
+        <Text style={[styles.note, { color: fg }]}>{describePosition(source, position, fix, positionError, units)}</Text>
+        {HAS_GPS ? (
+          <Pressable
+            style={[styles.smallButton, { borderColor: fg }]}
+            onPress={() => {
+              // Simulating starts where the walker is.
+              if (source === 'gps' && position) setPin(position);
+              setSource(source === 'gps' ? 'pin' : 'gps');
+            }}
+          >
+            <Text style={{ color: fg, fontSize: 13 }}>{source === 'gps' ? 'GPS' : 'Pin (simulate)'}</Text>
+          </Pressable>
+        ) : null}
         <Text style={[styles.note, { color: fg }]}>
           Zones:{' '}
           {levels.length > 0
@@ -101,6 +117,14 @@ export default function App() {
         <Text style={[styles.note, { color: fg }]}>
           Points: {distances.map(({ point, meters }) => `${point.name} ${formatDistance(meters, units)}`).join(' · ') || 'none'}
         </Text>
+        {laps.length > 0 ? (
+          <Text style={[styles.note, { color: fg }]}>
+            Laps:{' '}
+            {laps
+              .map(({ point, laps: n, progress, counting }) => `${point.name} ${n} + ${Math.round(progress * 100)}%${counting ? '' : ' (off the loop)'}`)
+              .join(' · ')}
+          </Text>
+        ) : null}
         <Text style={[styles.note, { color: fg }]}>
           Weather: {weather.weather ? describeWeather(weather.weather, units) : (weather.error ?? 'loading…')}
         </Text>
@@ -118,6 +142,21 @@ export default function App() {
       </View>
     </View>
   );
+}
+
+function describePosition(
+  source: PositionSource,
+  position: LngLat | null,
+  fix: Fix | null,
+  error: string | null,
+  units: UnitSystem
+): string {
+  if (source === 'gps' && error) return `GPS: ${error}`;
+  if (!position) return 'GPS: waiting for a fix…';
+  const where = `${position[0].toFixed(5)}, ${position[1].toFixed(5)}`;
+  if (source === 'pin') return `Pin at ${where}`;
+  const accuracy = fix?.accuracyMeters == null ? '' : ` ±${formatDistance(fix.accuracyMeters, units)}`;
+  return `GPS at ${where}${accuracy}`;
 }
 
 // One line for the panel: "17.7°C 92% · wind 3.6 km/h from S · light rain (KPNE) · fog", or in US units

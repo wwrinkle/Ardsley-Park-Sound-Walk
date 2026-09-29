@@ -1,6 +1,6 @@
 import zoneDataFile from '../../../walk-data/zone-data.json';
 import { distanceToRingMeters, signedArea, type LngLat, type Ring } from './geo';
-import { parseZoneData, pointDistances, zoneLevel, zoneLevels } from './zones';
+import { parseZoneData, pointDistances, trackZoneLevels, zoneLevel, zoneLevels } from './zones';
 
 // A 0.002 x 0.002 degree square, counter-clockwise, near the walk.
 const SQUARE: Ring = [
@@ -171,5 +171,39 @@ describe('zoneLevels', () => {
     const { zones } = parseZoneData(collection(zone({ id: 'outer' }), zone({ id: 'inner' }, inner)));
     expect(zoneLevels(CENTER, zones).map(({ zone: z }) => z.id)).toEqual(['outer', 'inner']);
     expect(zoneLevels([-75.1515, 40.1265], zones).map(({ zone: z }) => z.id)).toEqual(['outer']);
+  });
+});
+
+describe('trackZoneLevels', () => {
+  const [hard] = parseOne({}).zones;
+  const [soft] = parseOne({ softEdge: 40 }).zones;
+  const metersPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
+  // On the center line, `meters` inside the west edge (negative: outside it).
+  const at = (meters: number): LngLat => [-75.152 + meters / metersPerDegreeLng, 40.126];
+
+  function walk(zone: typeof hard, path: number[], hysteresis = 4) {
+    let inside: ReadonlySet<string> = new Set();
+    return path.map((meters) => {
+      const result = trackZoneLevels(at(meters), [zone], inside, hysteresis);
+      inside = result.inside;
+      return result.levels.length > 0 ? Number(result.levels[0].level.toFixed(2)) : 0;
+    });
+  }
+
+  it('ignores jitter across a hard edge', () => {
+    // Wander 3 m either side of the edge, go 5 m in, wander again, go 5 m out.
+    expect(walk(hard, [-3, 2, -1, 3, 5, -3, 1, -2, 3, -5, 2])).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0]);
+  });
+
+  it('matches zoneLevels with no hysteresis', () => {
+    expect(walk(hard, [-1, 1, -1], 0)).toEqual([0, 1, 0]);
+  });
+
+  it('keeps a soft edge ramp', () => {
+    expect(walk(soft, [2, 10, 20, 2, -2, -10])).toEqual([0, 0.25, 0.5, 0.05, 0, 0]);
+  });
+
+  it('starts inside a zone the walker is already deep in', () => {
+    expect(trackZoneLevels(CENTER, [hard], new Set(), 4).inside).toEqual(new Set(['test']));
   });
 });

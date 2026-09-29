@@ -275,3 +275,34 @@ export function zoneLevels(point: LngLat, zones: Zone[]): { zone: Zone; level: n
 export function pointDistances(position: LngLat, points: DistancePoint[]): { point: DistancePoint; meters: number }[] {
   return points.map((point) => ({ point, meters: distanceMeters(position, point.position) }));
 }
+
+// Meters from a point to a zone's edge: positive inside, negative outside.
+export function signedEdgeDistanceMeters(point: LngLat, zone: Zone): number {
+  const meters = distanceToRingMeters(point, zone.ring);
+  return isInsidePolygon(point, zone.ring) ? meters : -meters;
+}
+
+// zoneLevels for a GPS position, which wanders a few meters even when the walker stands still. Standing on a hard edge
+// would switch the zone on and off with every fix, so each edge gets a dead band hysteresisMeters wide on either side:
+// a zone switches on once the position is that far inside it and off once it is that far outside, and in between it
+// keeps its last state. `inside` holds the ids of the zones that were on at the previous position (empty at the start);
+// pass the returned `inside` in with the next position. A zone that is on plays at its zoneLevel, except that a hard
+// edge stays at 1 out to the far side of the band. hysteresisMeters 0 gives exactly zoneLevels.
+export function trackZoneLevels(
+  point: LngLat,
+  zones: Zone[],
+  inside: ReadonlySet<string>,
+  hysteresisMeters: number
+): { levels: { zone: Zone; level: number }[]; inside: Set<string> } {
+  const nowInside = new Set<string>();
+  const levels: { zone: Zone; level: number }[] = [];
+  for (const zone of zones) {
+    const meters = signedEdgeDistanceMeters(point, zone);
+    const on = inside.has(zone.id) ? meters > -hysteresisMeters : meters > hysteresisMeters;
+    if (!on) continue;
+    nowInside.add(zone.id);
+    const level = zone.softEdge <= 0 ? 1 : Math.min(1, Math.max(0, meters / zone.softEdge));
+    if (level > 0) levels.push({ zone, level });
+  }
+  return { levels, inside: nowInside };
+}

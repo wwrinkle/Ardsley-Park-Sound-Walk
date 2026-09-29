@@ -53,6 +53,8 @@ its findings are condensed in those two FINDINGS docs.
 - The app stalls behind the lock screen during automated runs, so use `adb shell svc power stayon usb` while testing.
   Restore the setting afterward with `adb shell settings put global stay_on_while_plugged_in 0`.
 - The headless emulator has no vsync, so `setTimeout` may never fire there.
+- Fake a GPS fix on the emulator with `adb -s emulator-5554 emu geo fix <lng> <lat>` (longitude first). Grant the
+  permission without the dialog: `adb shell pm grant com.anonymous.Sound_Walk android.permission.ACCESS_FINE_LOCATION`.
 - `apps/walker/android/` is generated. After changing `apps/walker/app.json`, run
   `npx expo prebuild --platform android --no-install` in `apps/walker/`.
 

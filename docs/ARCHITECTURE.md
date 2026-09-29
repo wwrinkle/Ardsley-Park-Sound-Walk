@@ -145,9 +145,18 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
 - **Web and device sound close but not identical.** The web runs stock superdough, so it is the reference sound.
   Known device differences: supersaw is mono, `.room()` uses the FDN reverb instead of convolution (similar character,
   level matched), and shape/distort clamp very hot input. Tune themes on the web, then confirm them on a device.
-- **Position source:** one `usePosition()` interface. It's backed by GPS on native and by the pin on web; the same pin
-  mode also serves as a simulate mode in native dev builds. Everything after it (zone lookup, crossfades, pattern
-  changes) is shared code.
+- **Position source:** one `usePosition()` interface (`apps/walker/src/usePosition.ts`). It's backed by GPS on native and
+  by the pin on web; the same pin mode also serves as a simulate mode on native (for now a toggle in every build).
+  Everything after it (zone lookup, crossfades, pattern changes) is shared code.
+  - **GPS** (`apps/walker/src/gps.ts`) runs as an expo-location background task, so fixes keep coming with the screen
+    locked: the `location` background mode on iOS, a location foreground service on Android. "While using the app"
+    permission is enough on both, because updates start while the app is open. Android also needs
+    `RECEIVE_BOOT_COMPLETED` (expo-task-manager persists a job; without it the app crashes on the first fix).
+  - **Poor fixes** (worse than 25 m) are skipped while a good fix is under 15 s old (`shouldUseFix`,
+    `packages/core/src/position.ts`).
+  - **Edge jitter:** with GPS, zone levels come from `trackZoneLevels`, which puts a 4 m dead band on each side of every
+    edge. A zone switches on 4 m inside and off 4 m outside, so standing on a hard edge doesn't flicker it. The pin
+    gets no band.
 
 ### 5.2 Admin: web only
 
@@ -253,7 +262,7 @@ walk-data/
 
 ### 5.5 Repo layout
 
-npm workspaces, scaffolded 2026-09-28 (`core`, `map` and `admin` are empty stubs so far):
+npm workspaces, scaffolded 2026-09-28. `core` and `map` are built; `admin` is still a placeholder page:
 
 ```
 apps/walker/     Expo + Expo Router (iOS, Android, web)
@@ -291,5 +300,8 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
   later map work is verified on web only: the second sprite sheet (`walk:*` icons, which needs MapLibre Native's
   multi-sprite support), the creek, the sanctuary edge, and the field-sport and playground labels.
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
-- **Apps (section 5):** the MapLibre + PMTiles spike passed on Android (section 5.4); its web half and iOS are not yet
-  checked. Next: the monorepo restructure.
+- **Apps (section 5):** the monorepo, the map (Android and web; iOS not yet checked), zone data with levels,
+  point distances and lap counts, the current weather and the position source (GPS, or the pin; section 5.1) are
+  built. The walker is still a placeholder screen. GPS is checked on the Android emulator only: not yet on a phone,
+  walking, or with the screen locked.
+  Not built: playback (behaviors turning levels and distances into Strudel) and the admin.
