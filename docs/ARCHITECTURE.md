@@ -181,8 +181,12 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
       sources in `buildWalkStyle` (`packages/map/src/style.ts`), selected by a `view: 'walk' | 'rich'` option. Both
       SoundMap implementations draw that one style, so no rich map code is per platform. The dashed lines are a small
       GeoJSON source recomputed from the position.
-    - **Panel state:** a plain React hook, `useMetadata()`, in a shared package (planned `packages/walk`, section 5.5).
-      It returns the panel's rows (label, live value, override, input kind, `set`, `revert`) and holds all the logic:
+    - **Walk state:** `useWalk()` in `packages/walk` (built 2026-09-28) takes the position and returns the live values
+      patterns may act on (`values.ts`: each zone's level, each point's distance, lap counts, the weather), the
+      session's overrides, and the effective values (live with the overrides applied), which playback reads. Every
+      value has a key (`zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`, `weather:<field>`); an override
+      is set or reverted by key, and a present key is an edit, even with a null value.
+    - **Panel state:** a plain React hook, `useMetadata()`, planned in `packages/walk` on top of `useWalk()`. It returns the panel's rows (label, live value, override, input kind, `set`, `revert`) and holds all the logic:
       which values are editable, the session's overrides, the edited flag. Playback reads the same overridden values.
     - **Panel UI:** a React Native component in the walker and a DOM component in the admin. Each only maps rows to a
       label, an input and a revert control. What the panel shows changes in the hook, once.
@@ -303,14 +307,14 @@ walk-data/
 
 ### 5.5 Repo layout
 
-npm workspaces, scaffolded 2026-09-28. `core` and `map` are built; `admin` is still a placeholder page:
+npm workspaces, scaffolded 2026-09-28. `core`, `map` and `walk` are built; `admin` is still a placeholder page:
 
 ```
 apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web)
 packages/core/   walk schema, geometry, zone logic, behavior registry (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
-packages/walk/   planned: shared React hooks (walk state, metadata overrides, useMetadata) and playback, no RN imports
+packages/walk/   shared React state: useWalk (walk values, session overrides); planned: useMetadata, playback. No RN imports
 walk-data/       the walk's data (section 5.3)
 ```
 
@@ -343,7 +347,8 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
   multi-sprite support), the creek, the sanctuary edge, and the field-sport and playground labels.
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
 - **Apps (section 5):** the monorepo, the map (Android and web; iOS not yet checked), zone data with levels,
-  point distances and lap counts, the current weather and the position source (GPS, or the pin; section 5.1) are
-  built. The walker is still a placeholder screen. GPS is checked on the Android emulator only: not yet on a phone,
+  point distances and lap counts, the current weather, the position source (GPS, or the pin; section 5.1) and the
+  shared walk state with session overrides (`useWalk`, `packages/walk`) are built. The walker is still a placeholder screen. GPS is checked on the Android emulator only: not yet on a phone,
   walking, or with the screen locked.
-  Not built: playback (behaviors turning levels and distances into Strudel) and the admin.
+  Not built: playback (behaviors turning levels and distances into Strudel), the two map views, the metadata panel
+  and the admin.

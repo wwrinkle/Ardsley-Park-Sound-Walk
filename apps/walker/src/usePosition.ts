@@ -3,11 +3,10 @@
 // here and doesn't know which source it came from.
 import { useEffect, useRef, useState } from 'react';
 import { shouldUseFix, type Fix, type LngLat } from '@sound-walk/core';
+import type { PositionSource } from '@sound-walk/walk';
 import { HAS_GPS, startGps } from './gps';
 
 export { HAS_GPS };
-
-export type PositionSource = 'gps' | 'pin';
 
 export type PositionState = {
   // Null until GPS has its first fix.

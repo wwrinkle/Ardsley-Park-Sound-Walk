@@ -3,7 +3,7 @@
 // Also returns the ids of the zones the walker is in, with the same dead band (for lap counting).
 import { useState } from 'react';
 import { trackZoneLevels, type LngLat, type Zone } from '@sound-walk/core';
-import type { PositionSource } from './usePosition';
+import type { PositionSource } from './position';
 
 // About the wander of a phone's GPS standing still in the open.
 export const GPS_HYSTERESIS_M = 4;

@@ -11,7 +11,7 @@ Capacitor/WKWebView, now the sibling repo `Sound_Walk_capacitor` (GitHub `wwrink
 `wwrinkle/Sound_Walk` (private).
 
 **Layout:** an npm workspaces monorepo (ARCHITECTURE.md section 5.5): `apps/walker` (the Expo app), `apps/admin`
-(Vite), `packages/core`, `packages/map`, `walk-data/`. Run `npm install` at the root only; dependencies hoist to the
+(Vite), `packages/core`, `packages/map`, `packages/walk`, `walk-data/`. Run `npm install` at the root only; dependencies hoist to the
 root `node_modules`. The sideload scripts stay at the root.
 
 **Why React Native:** WKWebView throttles `setInterval` / `setTimeout` almost to zero once the screen locks, even with

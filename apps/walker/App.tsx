@@ -12,7 +12,6 @@ import {
   formatDistance,
   formatSpeed,
   formatTemperature,
-  pointDistances,
   unitSystemForLocale,
   type Fix,
   type LngLat,
@@ -20,17 +19,16 @@ import {
   type Weather,
 } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
-import { HAS_GPS, usePosition, type PositionSource } from './src/usePosition';
-import { useLaps } from './src/useLaps';
+import { useWalk, type PositionSource } from '@sound-walk/walk';
+import { HAS_GPS, usePosition } from './src/usePosition';
 import { useWalkTiles } from './src/useWalkTiles';
-import { useWeather } from './src/useWeather';
-import { useZoneLevels } from './src/useZoneLevels';
 import {
   DISTANCE_POINTS,
   PARK_LABELS,
   TILE_BOUNDS,
   WALK_BOUNDS,
   WALK_OVERLAY,
+  WEATHER_STATION,
   ZONE_GEOJSON,
   ZONES,
 } from './src/walkArea';
@@ -45,10 +43,15 @@ export default function App() {
   const [pin, setPin] = useState<LngLat>(() => boundsCenter(WALK_BOUNDS));
   const [source, setSource] = useState<PositionSource>(HAS_GPS ? 'gps' : 'pin');
   const { position, fix, error: positionError } = usePosition(source, pin);
-  const { levels, inside } = useZoneLevels(position, ZONES, source);
-  const laps = useLaps(position, DISTANCE_POINTS, inside);
-  const distances = position ? pointDistances(position, DISTANCE_POINTS) : [];
-  const weather = useWeather(position);
+  const { values, weatherError } = useWalk({
+    position,
+    source,
+    zones: ZONES,
+    points: DISTANCE_POINTS,
+    weatherStation: WEATHER_STATION,
+  });
+  const playing = ZONES.filter((zone) => values.zones[zone.id] > 0);
+  const lapPoints = DISTANCE_POINTS.filter((point) => values.laps[point.id]);
   const [units, setUnits] = useState<UnitSystem>(() => unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale));
 
   const toggle = async () => {
@@ -86,7 +89,7 @@ export default function App() {
             zones={ZONE_GEOJSON}
             parkLabels={PARK_LABELS}
             pin={position ?? pin}
-            pinColor={levels.length > 0 ? '#7c3aed' : undefined}
+            pinColor={playing.length > 0 ? '#7c3aed' : undefined}
             onPinChange={(p) => source === 'pin' && setPin(p)}
           />
         ) : (
@@ -110,23 +113,29 @@ export default function App() {
         ) : null}
         <Text style={[styles.note, { color: fg }]}>
           Zones:{' '}
-          {levels.length > 0
-            ? levels.map(({ zone, level }) => `${zone.name} ${Math.round(level * 100)}%`).join(' · ')
+          {playing.length > 0
+            ? playing.map((zone) => `${zone.name} ${Math.round(values.zones[zone.id] * 100)}%`).join(' · ')
             : 'none'}
         </Text>
         <Text style={[styles.note, { color: fg }]}>
-          Points: {distances.map(({ point, meters }) => `${point.name} ${formatDistance(meters, units)}`).join(' · ') || 'none'}
+          Points:{' '}
+          {DISTANCE_POINTS.filter((point) => values.distances[point.id] !== undefined)
+            .map((point) => `${point.name} ${formatDistance(values.distances[point.id], units)}`)
+            .join(' · ') || 'none'}
         </Text>
-        {laps.length > 0 ? (
+        {lapPoints.length > 0 ? (
           <Text style={[styles.note, { color: fg }]}>
             Laps:{' '}
-            {laps
-              .map(({ point, laps: n, progress, counting }) => `${point.name} ${n} + ${Math.round(progress * 100)}%${counting ? '' : ' (off the loop)'}`)
+            {lapPoints
+              .map((point) => {
+                const { laps: n, progress, counting } = values.laps[point.id];
+                return `${point.name} ${n} + ${Math.round(progress * 100)}%${counting ? '' : ' (off the loop)'}`;
+              })
               .join(' · ')}
           </Text>
         ) : null}
         <Text style={[styles.note, { color: fg }]}>
-          Weather: {weather.weather ? describeWeather(weather.weather, units) : (weather.error ?? 'loading…')}
+          Weather: {values.weather ? describeWeather(values.weather, units) : (weatherError ?? 'loading…')}
         </Text>
         <Pressable
           style={[styles.smallButton, { borderColor: fg }]}

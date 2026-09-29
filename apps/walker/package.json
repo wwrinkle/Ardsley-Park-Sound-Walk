@@ -7,6 +7,7 @@
     "@maplibre/maplibre-react-native": "^11.4.0",
     "@sound-walk/core": "*",
     "@sound-walk/map": "*",
+    "@sound-walk/walk": "*",
     "expo": "~57.0.25",
     "expo-asset": "~57.0.18",
     "expo-file-system": "~57.0.7",

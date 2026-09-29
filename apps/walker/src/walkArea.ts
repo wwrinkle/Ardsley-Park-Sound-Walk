@@ -34,5 +34,9 @@ export const ZONES = parsed.zones;
 export const DISTANCE_POINTS = parsed.points;
 export const ZONE_GEOJSON = parsed.geojson as FeatureCollection;
 
+// The National Weather Service station nearest Ardsley Park: Northeast Philadelphia Airport, about 13 km east.
+// Found with https://api.weather.gov/points/40.1266,-75.1503/stations.
+export const WEATHER_STATION = 'KPNE';
+
 // The sport on each field, and the playgrounds (scripts/fetch-park-labels.mjs).
 export const PARK_LABELS = parkLabels as FeatureCollection;
