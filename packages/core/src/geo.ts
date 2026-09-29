@@ -21,15 +21,15 @@ export function boundsCenter([west, south, east, north]: Bounds): LngLat {
   return [(west + east) / 2, (south + north) / 2];
 }
 
-// Metres per degree, for the short distances inside one walk. An equirectangular projection around the point is
-// accurate to well under a metre across a few kilometres.
-const METRES_PER_DEGREE_LAT = 110_574;
-const METRES_PER_DEGREE_LNG_AT_EQUATOR = 111_320;
+// Meters per degree, for the short distances inside one walk. An equirectangular projection around the point is
+// accurate to well under a meter across a few kilometers.
+const METERS_PER_DEGREE_LAT = 110_574;
+const METERS_PER_DEGREE_LNG_AT_EQUATOR = 111_320;
 
-// Shortest distance in metres from a point to a ring's edge (inside or outside).
-export function distanceToRingMetres([lng, lat]: LngLat, ring: Ring): number {
-  const kx = METRES_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((lat * Math.PI) / 180);
-  const ky = METRES_PER_DEGREE_LAT;
+// Shortest distance in meters from a point to a ring's edge (inside or outside).
+export function distanceToRingMeters([lng, lat]: LngLat, ring: Ring): number {
+  const kx = METERS_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((lat * Math.PI) / 180);
+  const ky = METERS_PER_DEGREE_LAT;
   let best = Infinity;
   for (let i = 0; i < ring.length - 1; i++) {
     const ax = (ring[i][0] - lng) * kx;
@@ -55,8 +55,8 @@ export function signedArea(ring: Ring): number {
   return area / 2;
 }
 
-// Distance in metres between two points in the walk (same projection as distanceToRingMetres).
-export function distanceMetres([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
-  const kx = METRES_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
-  return Math.hypot((lng2 - lng1) * kx, (lat2 - lat1) * METRES_PER_DEGREE_LAT);
+// Distance in meters between two points in the walk (same projection as distanceToRingMeters).
+export function distanceMeters([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
+  const kx = METERS_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
+  return Math.hypot((lng2 - lng1) * kx, (lat2 - lat1) * METERS_PER_DEGREE_LAT);
 }

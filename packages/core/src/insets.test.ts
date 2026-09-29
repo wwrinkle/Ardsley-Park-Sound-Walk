@@ -1,13 +1,13 @@
-import { distanceToRingMetres, isInsidePolygon, type LngLat, type Ring } from './geo';
+import { distanceToRingMeters, isInsidePolygon, type LngLat, type Ring } from './geo';
 import { insetRings } from './insets';
 
-const metresPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
-const metresPerDegreeLat = 110_574;
+const metersPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
+const metersPerDegreeLat = 110_574;
 
-// A rectangle w x h metres with its south-west corner at the origin, counter-clockwise.
+// A rectangle w x h meters with its south-west corner at the origin, counter-clockwise.
 function rect(w: number, h: number, [x0, y0]: LngLat = [-75.152, 40.125]): Ring {
-  const x1 = x0 + w / metresPerDegreeLng;
-  const y1 = y0 + h / metresPerDegreeLat;
+  const x1 = x0 + w / metersPerDegreeLng;
+  const y1 = y0 + h / metersPerDegreeLat;
   return [
     [x0, y0],
     [x1, y0],
@@ -24,14 +24,14 @@ describe('insetRings', () => {
     expect(rest).toEqual([]);
     for (const corner of inset.slice(0, -1)) {
       expect(isInsidePolygon(corner, zone)).toBe(true);
-      expect(distanceToRingMetres(corner, zone)).toBeGreaterThan(19.9);
-      expect(distanceToRingMetres(corner, zone)).toBeLessThan(20.1);
+      expect(distanceToRingMeters(corner, zone)).toBeGreaterThan(19.9);
+      expect(distanceToRingMeters(corner, zone)).toBeLessThan(20.1);
     }
   });
 
   it('splits where the zone narrows, and vanishes where it is too thin', () => {
     // Two 60 m squares joined by a 10 m wide, 40 m long neck.
-    const m = (x: number, y: number): LngLat => [-75.152 + x / metresPerDegreeLng, 40.125 + y / metresPerDegreeLat];
+    const m = (x: number, y: number): LngLat => [-75.152 + x / metersPerDegreeLng, 40.125 + y / metersPerDegreeLat];
     const dumbbell: Ring = [
       m(0, 0), m(60, 0), m(60, 25), m(100, 25), m(100, 0), m(160, 0),
       m(160, 60), m(100, 60), m(100, 35), m(60, 35), m(60, 60), m(0, 60), m(0, 0),

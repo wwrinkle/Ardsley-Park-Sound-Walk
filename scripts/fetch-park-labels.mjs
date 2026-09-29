@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes walk-data/park-labels.json: one labelled point per sports field (its sport) and playground (its name, or
+// Writes walk-data/park-labels.json: one labeled point per sports field (its sport) and playground (its name, or
 // "Playground") in the map area. The Protomaps tiles have the shapes but drop OpenStreetMap's sport tag and names on
 // them, so this asks OpenStreetMap directly (Overpass API). Re-run after re-cutting walk-data/map.pmtiles:
 // npm run walk-data:park-labels

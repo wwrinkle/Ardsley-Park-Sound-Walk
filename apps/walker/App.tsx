@@ -6,7 +6,19 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initStrudel, loadDefaultSamples } from 'rn-strudel';
-import { boundsCenter, compassPoint, pointDistances, zoneLevels, type LngLat, type Weather } from '@sound-walk/core';
+import {
+  boundsCenter,
+  compassPoint,
+  formatDistance,
+  formatSpeed,
+  formatTemperature,
+  pointDistances,
+  unitSystemForLocale,
+  zoneLevels,
+  type LngLat,
+  type UnitSystem,
+  type Weather,
+} from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
 import { useWalkTiles } from './src/useWalkTiles';
 import { useWeather } from './src/useWeather';
@@ -31,6 +43,7 @@ export default function App() {
   const levels = zoneLevels(pin, ZONES);
   const distances = pointDistances(pin, DISTANCE_POINTS);
   const weather = useWeather(pin);
+  const [units, setUnits] = useState<UnitSystem>(() => unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale));
 
   const toggle = async () => {
     setError(null);
@@ -86,11 +99,17 @@ export default function App() {
             : 'none'}
         </Text>
         <Text style={[styles.note, { color: fg }]}>
-          Points: {distances.map(({ point, metres }) => `${point.name} ${Math.round(metres)} m`).join(' · ') || 'none'}
+          Points: {distances.map(({ point, meters }) => `${point.name} ${formatDistance(meters, units)}`).join(' · ') || 'none'}
         </Text>
         <Text style={[styles.note, { color: fg }]}>
-          Weather: {weather.weather ? describeWeather(weather.weather) : (weather.error ?? 'loading…')}
+          Weather: {weather.weather ? describeWeather(weather.weather, units) : (weather.error ?? 'loading…')}
         </Text>
+        <Pressable
+          style={[styles.smallButton, { borderColor: fg }]}
+          onPress={() => setUnits(units === 'metric' ? 'us' : 'metric')}
+        >
+          <Text style={{ color: fg, fontSize: 13 }}>{units === 'metric' ? 'Metric' : 'US'} units</Text>
+        </Pressable>
         <Pressable style={[styles.button, { borderColor: fg }]} disabled={state === 'starting'} onPress={() => void toggle()}>
           <Text style={{ color: fg, fontSize: 17 }}>{state === 'playing' ? 'Stop' : state === 'starting' ? 'Starting…' : 'Play'}</Text>
         </Pressable>
@@ -101,18 +120,20 @@ export default function App() {
   );
 }
 
-// One line for the panel: "17.7°C 92% · wind 1.0 m/s from S · light rain (KPNE) · fog".
-function describeWeather(w: Weather): string {
-  const n = (v: number | null, digits: number, unit: string) => (v === null ? '?' : `${v.toFixed(digits)}${unit}`);
+// One line for the panel: "17.7°C 92% · wind 3.6 km/h from S · light rain (KPNE) · fog", or in US units
+// "63.9°F 92% · wind 2.2 mph from S · …".
+function describeWeather(w: Weather, units: UnitSystem): string {
+  const temperature = w.temperatureC === null ? '?' : formatTemperature(w.temperatureC, units);
+  const humidity = w.humidityPercent === null ? '?' : `${w.humidityPercent.toFixed(0)}%`;
   const wind =
     w.windSpeedMs === null
       ? 'wind ?'
-      : `wind ${n(w.windSpeedMs, 1, ' m/s')}${w.windDirectionDeg === null ? '' : ` from ${compassPoint(w.windDirectionDeg)}`}`;
+      : `wind ${formatSpeed(w.windSpeedMs, units)}${w.windDirectionDeg === null ? '' : ` from ${compassPoint(w.windDirectionDeg)}`}`;
   const p = w.precipitation;
   const sky = p ? `${p.intensity} ${p.type}${p.showers ? ' showers' : ''}` : 'dry';
   const source = w.precipitationSource === 'station' && w.station ? ` (${w.station.id})` : '';
   const extras = [w.fog ? 'fog' : '', w.thunder ? 'thunder' : ''].filter(Boolean);
-  return [`${n(w.temperatureC, 1, '°C')} ${n(w.humidityPercent, 0, '%')}`, wind, sky + source, ...extras].join(' · ');
+  return [`${temperature} ${humidity}`, wind, sky + source, ...extras].join(' · ');
 }
 
 const styles = StyleSheet.create({
@@ -122,5 +143,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '700' },
   note: { fontSize: 13, textAlign: 'center' },
   button: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 28, paddingVertical: 10 },
+  smallButton: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4 },
   error: { color: '#dc2626', fontSize: 13, textAlign: 'center' },
 });

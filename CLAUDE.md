@@ -51,7 +51,7 @@ its findings are condensed in those two FINDINGS docs.
 - Logs: `adb logcat -v threadtime ReactNativeJS:V AndroidRuntime:E DEBUG:V libc:F '*:S'`, `adb logcat -b crash`.
   For freezes (ANR): `adb bugreport` and read `FS/data/anr/*`.
 - The app stalls behind the lock screen during automated runs, so use `adb shell svc power stayon usb` while testing.
-  Restore the setting afterwards with `adb shell settings put global stay_on_while_plugged_in 0`.
+  Restore the setting afterward with `adb shell settings put global stay_on_while_plugged_in 0`.
 - The headless emulator has no vsync, so `setTimeout` may never fire there.
 - `apps/walker/android/` is generated. After changing `apps/walker/app.json`, run
   `npx expo prebuild --platform android --no-install` in `apps/walker/`.

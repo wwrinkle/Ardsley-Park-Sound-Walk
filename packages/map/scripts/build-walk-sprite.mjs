@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the walk's own sprite sheet (sprites/walk*), for icons Protomaps' light sheet doesn't have. The style loads it
 // next to the Protomaps sheet, and its icons are referenced as "walk:<name>" (src/style.ts). Each icon is a badge in
-// the same look as Protomaps' POI icons: a rounded square with a pale fill, a coloured border and a glyph.
+// the same look as Protomaps' POI icons: a rounded square with a pale fill, a colored border and a glyph.
 // Run after changing ICONS: node packages/map/scripts/build-walk-sprite.mjs
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +10,7 @@ import { Resvg } from '@resvg/resvg-js';
 
 const SPRITES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sprites');
 
-// Colours sampled from Protomaps' civic icons (toilets, library, post office).
+// Colors sampled from Protomaps' civic icons (toilets, library, post office).
 const CIVIC = { fill: '#dcebfa', ink: '#8780ab' };
 
 // Glyphs are drawn in a 19 x 19 box, the size of Protomaps' POI icons at 1x.

@@ -3,7 +3,7 @@
  "features": [
   {
    "type": "Feature",
-   "properties": {"id": "ardsley-park", "name": "Ardsley Park", "behaviour": "droneSwell", "params": {"root": "d", "octave": 2, "gain": 0.6}, "softEdge": 30},
+   "properties": {"id": "ardsley-park", "name": "Ardsley Park", "behavior": "droneSwell", "params": {"root": "d", "octave": 2, "gain": 0.6}, "softEdge": 30},
    "geometry": {"type": "Polygon", "coordinates": [[
      [-75.151688, 40.12615],
      [-75.150982, 40.12573],
@@ -40,7 +40,7 @@
   },
   {
    "type": "Feature",
-   "properties": {"id": "fields", "name": "Fields", "behaviour": "testBeat", "params": {"gain": 0.8}, "softEdge": 0},
+   "properties": {"id": "fields", "name": "Fields", "behavior": "testBeat", "params": {"gain": 0.8}, "softEdge": 0},
    "geometry": {"type": "Polygon", "coordinates": [[
      [-75.1514, 40.1263],
      [-75.1498, 40.1263],

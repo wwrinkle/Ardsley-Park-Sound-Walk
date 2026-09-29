@@ -53,7 +53,7 @@ describe('parseEstimate', () => {
     });
   });
 
-  it('raises the intensity when the modelled rate is heavier than the code says', () => {
+  it('raises the intensity when the modeled rate is heavier than the code says', () => {
     expect(parseEstimate(estimate({ weather_code: 80, precipitation: 3 })).precipitation).toMatchObject({
       intensity: 'heavy',
       showers: true,

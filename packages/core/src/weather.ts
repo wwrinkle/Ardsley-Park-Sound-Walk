@@ -2,7 +2,7 @@
 // allow browser requests:
 //
 // - A point estimate at the walker's position from Open-Meteo (https://open-meteo.com): a weather model (in the US,
-//   mostly NOAA's 3 km HRRR), updated every 15 minutes. Always complete, but its precipitation is modelled and can miss
+//   mostly NOAA's 3 km HRRR), updated every 15 minutes. Always complete, but its precipitation is modeled and can miss
 //   light rain.
 // - The latest observation from a nearby weather station, through the US National Weather Service API
 //   (https://www.weather.gov/documentation/services-web-api). What actually fell, with its type (freezing rain, hail,
@@ -244,7 +244,7 @@ export function parseEstimate(json: unknown): Reading {
     precipitation = {
       type,
       types: [type],
-      // The code's band, raised if the modelled rate is heavier.
+      // The code's band, raised if the modeled rate is heavier.
       intensity: heavier(intensityForRate(mmPerHour), band),
       showers: extra.showers ?? false,
       thunder: extra.thunder ?? false,

@@ -1,5 +1,5 @@
 import zoneDataFile from '../../../walk-data/zone-data.json';
-import { distanceToRingMetres, signedArea, type LngLat, type Ring } from './geo';
+import { distanceToRingMeters, signedArea, type LngLat, type Ring } from './geo';
 import { parseZoneData, pointDistances, zoneLevel, zoneLevels } from './zones';
 
 // A 0.002 x 0.002 degree square, counter-clockwise, near the walk.
@@ -10,7 +10,7 @@ const SQUARE: Ring = [
   [-75.152, 40.127],
   [-75.152, 40.125],
 ];
-const CENTRE: LngLat = [-75.151, 40.126];
+const CENTER: LngLat = [-75.151, 40.126];
 
 function collection(...features: object[]) {
   return { type: 'FeatureCollection', features };
@@ -19,7 +19,7 @@ function collection(...features: object[]) {
 function zone(properties: object, ring: unknown = SQUARE) {
   return {
     type: 'Feature',
-    properties: { id: 'test', name: 'Test', behaviour: 'testBeat', ...properties },
+    properties: { id: 'test', name: 'Test', behavior: 'testBeat', ...properties },
     geometry: { type: 'Polygon', coordinates: [ring] },
   };
 }
@@ -29,7 +29,7 @@ function parseOne(properties: object, ring?: unknown) {
 }
 
 describe('walk-data/zone-data.json', () => {
-  it('is valid against the schema and behaviour registry', () => {
+  it('is valid against the schema and behavior registry', () => {
     expect(parseZoneData(zoneDataFile).errors).toEqual([]);
   });
 });
@@ -49,13 +49,13 @@ describe('parseZoneData', () => {
   });
 
   it.each([
-    [{ behaviour: 'nope' }, 'unknown behaviour "nope"'],
+    [{ behavior: 'nope' }, 'unknown behavior "nope"'],
     [{ params: { gain: 2 } }, 'param "gain" must be a number from 0 to 1'],
     [{ params: { volume: 1 } }, 'unknown param "volume"'],
-    [{ behaviour: 'droneSwell', params: { root: 'h' } }, 'param "root" must be one of'],
+    [{ behavior: 'droneSwell', params: { root: 'h' } }, 'param "root" must be one of'],
     [{ id: 'Not An Id' }, 'id must be lowercase words joined by hyphens'],
     [{ name: '' }, 'name must be a non-empty string'],
-    [{ softEdge: -5 }, 'softEdge must be a number of metres'],
+    [{ softEdge: -5 }, 'softEdge must be a number of meters'],
   ])('rejects %j', (properties, message) => {
     const { zones, errors } = parseOne(properties);
     expect(zones).toEqual([]);
@@ -66,7 +66,7 @@ describe('parseZoneData', () => {
     expect(parseOne({}, SQUARE.slice(0, 4)).errors.join()).toContain('ring must be closed');
     const withHole = { ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, SQUARE] } };
     expect(parseZoneData(collection(withHole)).errors.join()).toContain('holes are not supported');
-    const line = { ...zone({}), geometry: { type: 'LineString', coordinates: [CENTRE, [-75.15, 40.126]] } };
+    const line = { ...zone({}), geometry: { type: 'LineString', coordinates: [CENTER, [-75.15, 40.126]] } };
     expect(parseZoneData(collection(line)).errors.join()).toContain('must be a Polygon (a zone) or a Point');
   });
 
@@ -77,25 +77,25 @@ describe('parseZoneData', () => {
   });
 
   it('names the zone in each error', () => {
-    expect(parseOne({ id: 'lake', behaviour: 'nope' }).errors[0]).toMatch(/^zone "lake" \(features\[0\]\): /);
+    expect(parseOne({ id: 'lake', behavior: 'nope' }).errors[0]).toMatch(/^zone "lake" \(features\[0\]\): /);
   });
 });
 
-describe('distanceToRingMetres', () => {
-  it('measures to the nearest edge in metres', () => {
-    // The centre is 0.001 degrees from every edge: about 110.6 m north and south, but only about 85 m east and west,
+describe('distanceToRingMeters', () => {
+  it('measures to the nearest edge in meters', () => {
+    // The center is 0.001 degrees from every edge: about 110.6 m north and south, but only about 85 m east and west,
     // since a degree of longitude is shorter at 40 degrees north. The nearest edge is east or west.
     const toEastWest = 0.001 * 111_320 * Math.cos((40.126 * Math.PI) / 180);
-    expect(distanceToRingMetres(CENTRE, SQUARE)).toBeCloseTo(toEastWest, 0);
+    expect(distanceToRingMeters(CENTER, SQUARE)).toBeCloseTo(toEastWest, 0);
   });
 });
 
 describe('zoneLevel', () => {
   const [hard] = parseOne({}).zones;
   const [soft] = parseOne({ softEdge: 40 }).zones;
-  // 20 m inside the west edge, on the centre line.
-  const metresPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
-  const twentyMetresIn: LngLat = [-75.152 + 20 / metresPerDegreeLng, 40.126];
+  // 20 m inside the west edge, on the center line.
+  const metersPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
+  const twentyMetersIn: LngLat = [-75.152 + 20 / metersPerDegreeLng, 40.126];
 
   it('is 0 outside a zone', () => {
     expect(zoneLevel([-75.16, 40.126], hard)).toBe(0);
@@ -103,18 +103,18 @@ describe('zoneLevel', () => {
   });
 
   it('is 1 anywhere inside a hard-edged zone', () => {
-    expect(zoneLevel(twentyMetresIn, hard)).toBe(1);
-    expect(zoneLevel(CENTRE, hard)).toBe(1);
+    expect(zoneLevel(twentyMetersIn, hard)).toBe(1);
+    expect(zoneLevel(CENTER, hard)).toBe(1);
   });
 
   it('ramps across a soft edge', () => {
-    expect(zoneLevel(twentyMetresIn, soft)).toBeCloseTo(0.5, 2);
-    expect(zoneLevel(CENTRE, soft)).toBe(1);
+    expect(zoneLevel(twentyMetersIn, soft)).toBeCloseTo(0.5, 2);
+    expect(zoneLevel(CENTER, soft)).toBe(1);
   });
 });
 
 describe('distance points', () => {
-  function point(properties: object, coordinates: unknown = CENTRE) {
+  function point(properties: object, coordinates: unknown = CENTER) {
     return {
       type: 'Feature',
       properties: { id: 'bench', name: 'Bench', ...properties },
@@ -144,14 +144,14 @@ describe('distance points', () => {
   });
 
   it('rejects a point whose zone has errors', () => {
-    const { errors } = parseZoneData(collection(zone({ behaviour: 'nope' }), point({ zone: 'test' })));
+    const { errors } = parseZoneData(collection(zone({ behavior: 'nope' }), point({ zone: 'test' })));
     expect(errors.join('\n')).toContain('zone "test" is not a zone in this file');
   });
 
-  it('measures the distance to every point, in metres', () => {
-    // 0.001 degrees of latitude north of the centre: about 110.6 m.
+  it('measures the distance to every point, in meters', () => {
+    // 0.001 degrees of latitude north of the center: about 110.6 m.
     const { points } = parseZoneData(collection(point({}, [-75.151, 40.127]), point({ id: 'here' })));
-    const distances = pointDistances(CENTRE, points).map(({ point: p, metres }) => [p.id, Math.round(metres)]);
+    const distances = pointDistances(CENTER, points).map(({ point: p, meters }) => [p.id, Math.round(meters)]);
     expect(distances).toEqual([
       ['bench', 111],
       ['here', 0],
@@ -169,7 +169,7 @@ describe('zoneLevels', () => {
       [-75.1512, 40.1258],
     ];
     const { zones } = parseZoneData(collection(zone({ id: 'outer' }), zone({ id: 'inner' }, inner)));
-    expect(zoneLevels(CENTRE, zones).map(({ zone: z }) => z.id)).toEqual(['outer', 'inner']);
+    expect(zoneLevels(CENTER, zones).map(({ zone: z }) => z.id)).toEqual(['outer', 'inner']);
     expect(zoneLevels([-75.1515, 40.1265], zones).map(({ zone: z }) => z.id)).toEqual(['outer']);
   });
 });

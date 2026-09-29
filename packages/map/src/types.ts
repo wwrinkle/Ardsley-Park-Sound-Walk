@@ -14,7 +14,7 @@ export type SoundMapProps = {
   // The walk's zones and distance points, normalized by parseZoneData (@sound-walk/core): zones filled, outlined and
   // their soft edges shaded; points marked and named.
   zones?: FeatureCollection;
-  // Points labelled with properties.label from zoom 16, coloured by properties.kind ('pitch' or 'playground'):
+  // Points labeled with properties.label from zoom 16, colored by properties.kind ('pitch' or 'playground'):
   // walk-data/park-labels.json, the sport on each field and the playgrounds.
   parkLabels?: FeatureCollection;
   pin: LngLat;

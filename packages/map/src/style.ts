@@ -52,7 +52,7 @@ const PARK_DETAIL_LAYERS: LayerSpecification[] = [
   },
 ];
 
-// Small channelled streams (OpenStreetMap waterway=drain, like Ardsley Creek) are drawn and labelled like streams.
+// Small channeled streams (OpenStreetMap waterway=drain, like Ardsley Creek) are drawn and labeled like streams.
 // Protomaps only draws rivers and streams.
 const STREAM_KINDS_ADDED = ['drain'];
 
@@ -92,7 +92,7 @@ function baseLayers(): LayerSpecification[] {
 }
 
 // The sport on each field and the playgrounds, which Protomaps' tiles don't label (walk-data/park-labels.json), in
-// colours matching their outlines. First among the labels, so on a collision the basemap's labels (the park's name)
+// colors matching their outlines. First among the labels, so on a collision the basemap's labels (the park's name)
 // win.
 const PARK_LABELS: LayerSpecification = {
   id: 'park-labels',
@@ -104,7 +104,7 @@ const PARK_LABELS: LayerSpecification = {
     'text-font': [FONTS.italic],
     'text-size': ['interpolate', ['linear'], ['zoom'], 16, 10, 19, 14],
     'text-max-width': 6,
-    // Move off the field's centre rather than disappear when another label is in the way.
+    // Move off the field's center rather than disappear when another label is in the way.
     'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
     'text-radial-offset': 0.6,
   },
@@ -132,7 +132,7 @@ export type WalkStyleOptions = {
   assets?: MapAssets | null;
 };
 
-const ZONE_COLOUR = '#7c3aed';
+const ZONE_COLOR = '#7c3aed';
 const ZONE_OPACITY = 0.22;
 // A soft-edged zone: a faint fill to its edge, plus nested insets that each add opacity, reaching ZONE_OPACITY where
 // its level reaches full.
@@ -169,7 +169,7 @@ function zoneLayers(): LayerSpecification[] {
       source: ZONES_SOURCE,
       filter: IS_ZONE,
       paint: {
-        'fill-color': ZONE_COLOUR,
+        'fill-color': ZONE_COLOR,
         'fill-opacity': ['case', soft, SOFT_EDGE_BASE_OPACITY, ZONE_OPACITY],
       },
     },
@@ -178,7 +178,7 @@ function zoneLayers(): LayerSpecification[] {
       type: 'fill',
       source: ZONE_SOFT_EDGES_SOURCE,
       paint: {
-        'fill-color': ZONE_COLOUR,
+        'fill-color': ZONE_COLOR,
         'fill-opacity': (ZONE_OPACITY - SOFT_EDGE_BASE_OPACITY) / SOFT_EDGE_STEPS,
       },
     },
@@ -187,7 +187,7 @@ function zoneLayers(): LayerSpecification[] {
       type: 'line',
       source: ZONES_SOURCE,
       filter: IS_ZONE,
-      paint: { 'line-color': ZONE_COLOUR, 'line-width': 1.5 },
+      paint: { 'line-color': ZONE_COLOR, 'line-width': 1.5 },
     },
     {
       id: 'distance-point',
@@ -196,7 +196,7 @@ function zoneLayers(): LayerSpecification[] {
       filter: IS_POINT,
       paint: {
         'circle-radius': 5,
-        'circle-color': POINT_COLOUR,
+        'circle-color': POINT_COLOR,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 2,
       },
@@ -204,10 +204,10 @@ function zoneLayers(): LayerSpecification[] {
   ];
 }
 
-// Distance points belonging to a zone take its colour; global ones are dark grey.
+// Distance points belonging to a zone take its color; global ones are dark gray.
 const IS_ZONE: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
 const IS_POINT: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
-const POINT_COLOUR: ExpressionSpecification = ['case', ['to-boolean', ['get', 'zone']], ZONE_COLOUR, '#374151'];
+const POINT_COLOR: ExpressionSpecification = ['case', ['to-boolean', ['get', 'zone']], ZONE_COLOR, '#374151'];
 
 // Distance point names, with the labels (they need the fonts).
 const DISTANCE_POINT_LABELS: LayerSpecification = {
@@ -222,7 +222,7 @@ const DISTANCE_POINT_LABELS: LayerSpecification = {
     'text-anchor': 'top',
     'text-offset': [0, 0.7],
   },
-  paint: { 'text-color': POINT_COLOUR, 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
+  paint: { 'text-color': POINT_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
 };
 
 // The Protomaps light basemap over the walk's bundled tiles, then the zones and the overlay, then English labels,

@@ -51,7 +51,7 @@ runs stock Strudel directly (section 3.4).
 | **rn-web-audio-compat** (MIT) | Generic Web Audio on React Native: `AudioWorkletNode` shim, `DynamicsCompressorNode`, channel merger/splitter, browser-style globals, `LiveAudioParam` automation, C++ kernel registry, FDN reverb, native scheduler clock, background playback, render-time meter, fixes to react-native-audio-api. | `~/Projects/rn-web-audio-compat` |
 | **react-native-audio-api** (RNAA) | Native audio graph (CoreAudio / Oboe), render thread, built-in nodes, worklet nodes. | npm, pinned `0.13.5` |
 
-**Licence boundary:** nothing derived from superdough (JS or C++) may go into rn-web-audio-compat. Anything ported
+**License boundary:** nothing derived from superdough (JS or C++) may go into rn-web-audio-compat. Anything ported
 from superdough lives in rn-strudel.
 
 Both libraries are public GitHub repos, installed from there (`github:wwrinkle/<lib>` in
@@ -138,7 +138,7 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
 - One Expo + Expo Router codebase.
 - **Native** is the real walk: GPS, background audio, screen lock.
 - **Web is a demo and a debugging tool, with full sound.** The user drops or drags a pin on the map and hears the
-  real music for that spot: the same behaviour code and the same Strudel patterns, playing through the browser's Web
+  real music for that spot: the same behavior code and the same Strudel patterns, playing through the browser's Web
   Audio. Its main job is **debugging zone musical themes**: moving the pin through zones and across their edges to hear
   each theme, the transitions and the crossfades without walking. It should show which zones are active and at what
   mix level. The only things it lacks are GPS and background playback (a browser tab can't survive screen lock).
@@ -160,28 +160,28 @@ libraries. The demo harness it replaced moved into the libraries' `example/` app
 
 ```
 walk-data/
-  zone-data.json zones (stable ids), geometry, parameters, behaviour references
+  zone-data.json zones (stable ids), geometry, parameters, behavior references
   map.pmtiles    Protomaps extract of the walk area (with a margin)
 ```
 
 - **One walk only.** The apps know about a single walk, read from `walk-data/`. Multi-walk support can come later.
 
 - **`zone-data.json` is GeoJSON** (built 2026-09-28; parser, schema and levels in `packages/core/src/zones.ts`):
-  - A **Polygon** feature is a **zone**: `id` (stable, `lower-case-hyphenated`), `name`, `behaviour`, `params`,
-    `softEdge` (metres, default 0). One ring, no holes; clockwise rings are turned counter-clockwise on load.
+  - A **Polygon** feature is a **zone**: `id` (stable, `lower-case-hyphenated`), `name`, `behavior`, `params`,
+    `softEdge` (meters, default 0). One ring, no holes; clockwise rings are turned counter-clockwise on load.
   - **Edges:** hard by default (full level inside, silent outside). A `softEdge` ramps the level linearly from 0 at the
     edge to full that far inside. The map shades the ramp: nested insets of the zone (`insetRings`, Clipper) stack
-    opacity from faint at the edge to the full zone colour, so the shading follows the zone's shape.
+    opacity from faint at the edge to the full zone color, so the shading follows the zone's shape.
   - **Zones overlap and layer:** every zone containing the walker plays at its own level (`zoneLevels`).
   - A **Point** feature is a **distance point**: `id`, `name`, optional `zone`. The walker's distance to every point is
     always calculated (`pointDistances`); a point with `zone` belongs to that zone's pattern, one without is global.
     How a level or distance shapes the sound is up to playback, which isn't built yet.
-  - The behaviour registry (`packages/core/src/behaviours.ts`) holds each behaviour's parameters (type, range,
-    default) for validation and the admin; what each behaviour plays comes with playback.
+  - The behavior registry (`packages/core/src/behaviors.ts`) holds each behavior's parameters (type, range,
+    default) for validation and the admin; what each behavior plays comes with playback.
 
-- **Behaviour is code only.** `zone-data.json` names behaviours (`"behaviour": "droneSwell"`) that resolve to a TypeScript
+- **Behavior is code only.** `zone-data.json` names behaviors (`"behavior": "droneSwell"`) that resolve to a TypeScript
   registry. There are no Strudel strings in JSON for now (Hermes supports `evaluate()`, so that can be revisited).
-- Behaviour functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
+- Behavior functions stay free of React Native imports, so the admin can import the registry for its dropdowns and
   previews.
 - A shared schema plus a Jest test (`packages/core/src/zones.test.ts`) validates `zone-data.json` against the
   registry, so a mistyped name fails in CI, not mid-walk.
@@ -206,7 +206,7 @@ walk-data/
     stays started, no scheduler skips), and the map redraws after unlock.
   - Pin: tap-to-move and dragging the `ViewAnnotation` both work (drag confirmed by hand; adb gestures pan the map
     instead, so it can't be automated that way).
-  - Outside the extract the map is blank grey; the real map should clamp the camera to the tile bounds.
+  - Outside the extract the map is blank gray; the real map should clamp the camera to the tile bounds.
   - Not yet verified: iOS, and the web half (maplibre-gl + pmtiles, and rn-strudel's web build through Expo web).
 - **packages/map (2026-09-28):** `SoundMap.native.tsx` and `SoundMap.tsx` (web; the default file, so Vite picks it
   without extra config). The walker loads the tiles with expo-asset on both platforms (`apps/walker/src/useWalkTiles.ts`).
@@ -228,7 +228,7 @@ walk-data/
     `pitch` and `playground`), but the Protomaps style skips pitches and fills playgrounds in the park green. `style.ts`
     adds a fill and outline for each above the park layers. The pitch shapes don't carry the sport.
   - **Other features Protomaps hides** (checked by running every feature near Ardsley Park through the style):
-    `waterway=drain` streams like Ardsley Creek (now drawn and labelled like streams), nature reserves in the park
+    `waterway=drain` streams like Ardsley Creek (now drawn and labeled like streams), nature reserves in the park
     green (now with a dashed edge), and POI kinds outside its list (the park's information board is now shown). Stop
     signs and pedestrian crossings stay hidden. Icons Protomaps' sheet lacks come from a second sheet, `walk*`
     (`packages/map/scripts/build-walk-sprite.mjs`), referenced as `walk:<name>`.
@@ -250,7 +250,7 @@ npm workspaces, scaffolded 2026-09-28 (`core`, `map` and `admin` are empty stubs
 ```
 apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web)
-packages/core/   walk schema, geometry, zone logic, behaviour registry (pure TS)
+packages/core/   walk schema, geometry, zone logic, behavior registry (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
 walk-data/       the walk's data (section 5.3)
 ```

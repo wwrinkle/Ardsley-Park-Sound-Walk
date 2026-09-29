@@ -3,25 +3,25 @@
 // A Polygon feature is a zone:
 //   properties.id        stable id, lowercase words joined by hyphens ("ardsley-park"); never reuse or rename
 //   properties.name      shown to people
-//   properties.behaviour a name from the behaviour registry (behaviours.ts)
-//   properties.params    that behaviour's parameters; missing ones take the registry's defaults
-//   properties.softEdge  metres (default 0). 0 is a hard edge: full level inside, silent outside. Above 0, the level
+//   properties.behavior a name from the behavior registry (behaviors.ts)
+//   properties.params    that behavior's parameters; missing ones take the registry's defaults
+//   properties.softEdge  meters (default 0). 0 is a hard edge: full level inside, silent outside. Above 0, the level
 //                        ramps from 0 at the edge to full that far inside it.
 // Zones may overlap: every zone containing the walker plays at its own level (zoneLevels).
 //
-// A Point feature is a distance point: the walker's distance to it, in metres, is always calculated (pointDistances)
+// A Point feature is a distance point: the walker's distance to it, in meters, is always calculated (pointDistances)
 // for patterns to use.
 //   properties.id, properties.name   as for zones (ids are shared: no point may reuse a zone's id)
 //   properties.zone      a zone id: the point belongs to that zone's pattern. Leave it out for a global point,
 //                        available to every pattern.
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
-import { BEHAVIOURS, type BehaviourDefinition, type ParamValue } from './behaviours';
-import { distanceMetres, distanceToRingMetres, isInsidePolygon, signedArea, type LngLat, type Ring } from './geo';
+import { BEHAVIORS, type BehaviorDefinition, type ParamValue } from './behaviors';
+import { distanceMeters, distanceToRingMeters, isInsidePolygon, signedArea, type LngLat, type Ring } from './geo';
 
 export type Zone = {
   id: string;
   name: string;
-  behaviour: string;
+  behavior: string;
   params: Record<string, ParamValue>;
   softEdge: number;
   // Closed and counter-clockwise, whatever order the file had.
@@ -56,7 +56,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 export function parseZoneData(
   json: unknown,
-  behaviours: Record<string, BehaviourDefinition> = BEHAVIOURS
+  behaviors: Record<string, BehaviorDefinition> = BEHAVIORS
 ): ParsedZoneData {
   const errors: string[] = [];
   const zones: Zone[] = [];
@@ -71,7 +71,7 @@ export function parseZoneData(
     const id = isObject(feature) && isObject(feature.properties) ? feature.properties.id : undefined;
     const where = typeof id === 'string' ? `${isPoint ? 'point' : 'zone'} "${id}" (features[${i}])` : `features[${i}]`;
     const problems: string[] = [];
-    const parsed = isPoint ? parsePoint(feature, problems) : parseZone(feature, behaviours, problems);
+    const parsed = isPoint ? parsePoint(feature, problems) : parseZone(feature, behaviors, problems);
     if (parsed && seen.has(parsed.id)) problems.push(`duplicate id "${parsed.id}"`);
     if (parsed) seen.add(parsed.id);
     if (problems.length > 0 || !parsed) {
@@ -124,7 +124,7 @@ function parsePoint(feature: Record<string, unknown>, problems: string[]): Dista
   return { id, name, zone: zone as string | null, position: [c[0], c[1]] as LngLat };
 }
 
-function parseZone(feature: unknown, behaviours: Record<string, BehaviourDefinition>, problems: string[]): Zone | null {
+function parseZone(feature: unknown, behaviors: Record<string, BehaviorDefinition>, problems: string[]): Zone | null {
   if (!isObject(feature) || feature.type !== 'Feature') {
     problems.push('not a GeoJSON Feature');
     return null;
@@ -137,25 +137,25 @@ function parseZone(feature: unknown, behaviours: Record<string, BehaviourDefinit
 
   const softEdge = p.softEdge ?? 0;
   if (typeof softEdge !== 'number' || !Number.isFinite(softEdge) || softEdge < 0) {
-    problems.push(`softEdge must be a number of metres, 0 or more, got ${JSON.stringify(p.softEdge)}`);
+    problems.push(`softEdge must be a number of meters, 0 or more, got ${JSON.stringify(p.softEdge)}`);
   }
 
-  const behaviourName = p.behaviour;
-  const behaviour = typeof behaviourName === 'string' ? behaviours[behaviourName] : undefined;
+  const behaviorName = p.behavior;
+  const behavior = typeof behaviorName === 'string' ? behaviors[behaviorName] : undefined;
   let params: Record<string, ParamValue> = {};
-  if (!behaviour) {
+  if (!behavior) {
     problems.push(
-      `unknown behaviour ${JSON.stringify(behaviourName)} (known: ${Object.keys(behaviours).join(', ')})`
+      `unknown behavior ${JSON.stringify(behaviorName)} (known: ${Object.keys(behaviors).join(', ')})`
     );
   } else {
-    params = parseParams(p.params ?? {}, behaviour, problems);
+    params = parseParams(p.params ?? {}, behavior, problems);
   }
 
   if (problems.length > 0 || !ring) return null;
   return {
     id,
     name,
-    behaviour: behaviourName as string,
+    behavior: behaviorName as string,
     params,
     softEdge: softEdge as number,
     ring,
@@ -201,18 +201,18 @@ function parseRing(geometry: unknown, problems: string[]): Ring | null {
   return area > 0 ? positions : positions.reverse();
 }
 
-function parseParams(raw: unknown, behaviour: BehaviourDefinition, problems: string[]): Record<string, ParamValue> {
+function parseParams(raw: unknown, behavior: BehaviorDefinition, problems: string[]): Record<string, ParamValue> {
   if (!isObject(raw)) {
     problems.push('params must be an object');
     return {};
   }
   for (const key of Object.keys(raw)) {
-    if (!(key in behaviour.params)) {
-      problems.push(`unknown param "${key}" (known: ${Object.keys(behaviour.params).join(', ') || 'none'})`);
+    if (!(key in behavior.params)) {
+      problems.push(`unknown param "${key}" (known: ${Object.keys(behavior.params).join(', ') || 'none'})`);
     }
   }
   const params: Record<string, ParamValue> = {};
-  for (const [key, spec] of Object.entries(behaviour.params)) {
+  for (const [key, spec] of Object.entries(behavior.params)) {
     const value = raw[key] ?? spec.default;
     const bad = (expected: string) => problems.push(`param "${key}" must be ${expected}, got ${JSON.stringify(value)}`);
     if (spec.type === 'number') {
@@ -250,11 +250,11 @@ function toGeoJSON(zones: Zone[], points: DistancePoint[]): ZoneDataGeoJSON {
 }
 
 // A zone's level at a point, 0 to 1: 0 outside; inside, 1 for a hard edge, or for a soft edge a linear ramp from 0 at
-// the edge to 1 at softEdge metres in. (How the level maps to loudness is up to playback.)
+// the edge to 1 at softEdge meters in. (How the level maps to loudness is up to playback.)
 export function zoneLevel(point: LngLat, zone: Zone): number {
   if (!isInsidePolygon(point, zone.ring)) return 0;
   if (zone.softEdge <= 0) return 1;
-  return Math.min(1, distanceToRingMetres(point, zone.ring) / zone.softEdge);
+  return Math.min(1, distanceToRingMeters(point, zone.ring) / zone.softEdge);
 }
 
 // Every zone playing at a point, in file order, with its level.
@@ -262,8 +262,8 @@ export function zoneLevels(point: LngLat, zones: Zone[]): { zone: Zone; level: n
   return zones.map((zone) => ({ zone, level: zoneLevel(point, zone) })).filter(({ level }) => level > 0);
 }
 
-// The walker's distance in metres to every distance point, in file order. All are always calculated, including points
+// The walker's distance in meters to every distance point, in file order. All are always calculated, including points
 // belonging to zones the walker isn't in; playback decides what to use.
-export function pointDistances(position: LngLat, points: DistancePoint[]): { point: DistancePoint; metres: number }[] {
-  return points.map((point) => ({ point, metres: distanceMetres(position, point.position) }));
+export function pointDistances(position: LngLat, points: DistancePoint[]): { point: DistancePoint; meters: number }[] {
+  return points.map((point) => ({ point, meters: distanceMeters(position, point.position) }));
 }

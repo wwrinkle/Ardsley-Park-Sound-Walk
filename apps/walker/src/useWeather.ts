@@ -3,7 +3,7 @@
 // stale, not on a timer: plain timers freeze on Android with the screen locked, but position updates keep coming. A
 // failed fetch (offline, say) keeps the last reading; the walk never waits on the weather.
 import { useEffect, useRef, useState } from 'react';
-import { distanceMetres, fetchWeather, type LngLat, type Weather } from '@sound-walk/core';
+import { distanceMeters, fetchWeather, type LngLat, type Weather } from '@sound-walk/core';
 
 // The National Weather Service station nearest Ardsley Park: Northeast Philadelphia Airport, about 13 km east.
 // Found with https://api.weather.gov/points/40.1266,-75.1503/stations.
@@ -34,7 +34,7 @@ export function useWeather(position: LngLat | null): { weather: Weather | null; 
     const stale =
       !prev ||
       Date.now() - prev.at > (prev.ok ? MAX_AGE_MS : RETRY_MS) ||
-      distanceMetres(prev.position, position) > MAX_MOVE_M;
+      distanceMeters(prev.position, position) > MAX_MOVE_M;
     if (!stale) return;
     inFlight.current = true;
     fetchWeather(position, WEATHER_STATION)
