@@ -221,6 +221,11 @@ walk-data/
     (`packages/map/scripts/build-walk-sprite.mjs`), referenced as `walk:<name>`.
   - **Field sports:** OpenStreetMap has a `sport` on every field in Ardsley Park (baseball, softball, soccer, basketball,
     hockey, two tennis courts; no names), but Protomaps' tiles drop it: pitch shapes carry only `kind`.
+    `npm run walk-data:field-sports` fetches them from the Overpass API into `walk-data/field-sports.json` (one point
+    per field with a sport, for the whole tile area; re-run after re-cutting the tiles), and SoundMap labels them from
+    zoom 16 (`fieldSports` prop).
+  - **Restrooms:** Protomaps' toilets icon is a toilet roll; the walk sprite's `toilets` (a man | woman restroom sign)
+    replaces it.
   - **Android works** (Pixel 10, release build): tiles, zone fill, dashed outlines and the pin all draw; tapping moves
     the pin. The headless emulator (software GL) draws the tiles and the fill but not the pin (`ViewAnnotation`) or the
     dashed line layers, and logs no errors, so use it for logic, not for judging how the map looks.

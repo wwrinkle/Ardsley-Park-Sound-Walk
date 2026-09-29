@@ -1,0 +1,215 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Baseball",
+    "sport": "baseball",
+    "osm": "way/590906002"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.150707,
+     40.127235
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Softball",
+    "sport": "softball",
+    "osm": "way/590906003"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.150551,
+     40.126609
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Skateboard",
+    "sport": "skateboard",
+    "osm": "way/607796954"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.144251,
+     40.129416
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Basketball",
+    "sport": "basketball",
+    "osm": "way/607796955"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.144497,
+     40.129478
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Soccer",
+    "sport": "soccer",
+    "osm": "way/607796958"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.144137,
+     40.128769
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Batting cage",
+    "sport": "batting_cage",
+    "osm": "way/607796963"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.146899,
+     40.129732
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Baseball",
+    "sport": "baseball",
+    "osm": "way/607796964"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.146136,
+     40.129764
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Softball",
+    "sport": "softball",
+    "osm": "way/607796966"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.145257,
+     40.129639
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Softball",
+    "sport": "softball",
+    "osm": "way/607796967"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.145879,
+     40.130321
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Basketball",
+    "sport": "basketball",
+    "osm": "way/659585539"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.150124,
+     40.12624
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Hockey",
+    "sport": "hockey",
+    "osm": "way/659585542"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.149973,
+     40.126597
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Tennis",
+    "sport": "tennis",
+    "osm": "way/659585543"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.150918,
+     40.126125
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Tennis",
+    "sport": "tennis",
+    "osm": "way/659585544"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.151125,
+     40.126237
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "label": "Soccer",
+    "sport": "soccer",
+    "osm": "way/1098412527"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.150609,
+     40.126861
+    ]
+   }
+  }
+ ]
+}

@@ -9,7 +9,7 @@ import { initStrudel, loadDefaultSamples } from 'rn-strudel';
 import { boundsCenter, isInsidePolygon, type LngLat } from '@sound-walk/core';
 import { SoundMap } from '@sound-walk/map';
 import { useWalkTiles } from './src/useWalkTiles';
-import { TEST_ZONE, TILE_BOUNDS, WALK_BOUNDS, WALK_OVERLAY } from './src/walkArea';
+import { FIELD_SPORTS, TEST_ZONE, TILE_BOUNDS, WALK_BOUNDS, WALK_OVERLAY } from './src/walkArea';
 
 const PATTERN = 'stack(s("bd sd [~ bd] sd"), note("c3 eb3 g3 bb3").s("sawtooth").cutoff(900).room(0.4))';
 
@@ -53,6 +53,7 @@ export default function App() {
             maxBounds={TILE_BOUNDS}
             minZoom={14}
             overlay={WALK_OVERLAY}
+            fieldSports={FIELD_SPORTS}
             pin={pin}
             pinColor={inside ? '#7c3aed' : undefined}
             onPinChange={setPin}

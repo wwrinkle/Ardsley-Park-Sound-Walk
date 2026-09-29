@@ -68,6 +68,10 @@ its findings are condensed in those two FINDINGS docs.
 - Logs: `pymobiledevice3 syslog live` (filter with `--process-name <App>`). The phone must be unlocked when the capture
   starts. Crashes: `pymobiledevice3 crash pull . -m "<App>.*"`.
 
+**Web** (the walker through Expo's dev server, checked in headless Chrome):
+- `cd apps/walker && npx expo start --web`. The running dev server can miss edits under `packages/*` and keep serving
+  the old bundle. If a change doesn't show, restart it with `--clear`.
+
 **On any platform:**
 - Start the log capture **before** launching the app. A crash during module loading is over in milliseconds, and a
   late capture looks like a hang.

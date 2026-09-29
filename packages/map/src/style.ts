@@ -3,6 +3,9 @@ import type { FilterSpecification, LayerSpecification, StyleSpecification } from
 import type { FeatureCollection } from 'geojson';
 
 export const OVERLAY_SOURCE = 'walk';
+export const FIELD_SPORTS_SOURCE = 'field-sports';
+
+const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 // The fonts in ../glyphs, bundled so labels work offline. Named without spaces so the file paths MapLibre builds
 // from {fontstack} need no escaping on native.
@@ -45,9 +48,9 @@ const PARK_DETAIL_LAYERS: LayerSpecification[] = [
 // Protomaps only draws rivers and streams.
 const STREAM_KINDS_ADDED = ['drain'];
 
-// Kinds of POI the Protomaps pois layer leaves out that the walk shows, with their icons (from the walk sprite,
-// scripts/build-walk-sprite.mjs).
-const POI_ICONS_ADDED: Record<string, string> = { information: 'walk:information' };
+// POI icons from the walk sprite (scripts/build-walk-sprite.mjs): kinds the Protomaps pois layer leaves out
+// (information), and replacements for its icons (toilets: a restroom sign instead of a toilet roll).
+const POI_ICONS_ADDED: Record<string, string> = { information: 'walk:information', toilets: 'walk:toilets' };
 
 // Adjusts Protomaps layers in place: extra stream kinds, extra POI kinds and icons.
 function adjust(layer: LayerSpecification): LayerSpecification {
@@ -60,7 +63,7 @@ function adjust(layer: LayerSpecification): LayerSpecification {
     // ["all", ["in", ["get", "kind"], ["literal", [...kinds]]], ...]; icon-image: ["match", ["get", "kind"], ...]
     const filter = structuredClone(l.filter) as unknown[];
     const kinds = ((filter[1] as unknown[])[2] as unknown[])[1] as string[];
-    kinds.push(...Object.keys(POI_ICONS_ADDED));
+    kinds.push(...Object.keys(POI_ICONS_ADDED).filter((kind) => !kinds.includes(kind)));
     const icon = [
       'match',
       ['get', 'kind'],
@@ -80,6 +83,25 @@ function baseLayers(): LayerSpecification[] {
   return at > 0 ? [...base.slice(0, at), ...PARK_DETAIL_LAYERS, ...base.slice(at)] : [...base, ...PARK_DETAIL_LAYERS];
 }
 
+// The sport on each field, which Protomaps' tiles drop (walk-data/field-sports.json). First among the labels, so on a
+// collision the basemap's labels (the park's name) win.
+const FIELD_SPORT_LABELS: LayerSpecification = {
+  id: 'field-sport-labels',
+  type: 'symbol',
+  source: FIELD_SPORTS_SOURCE,
+  minzoom: 16,
+  layout: {
+    'text-field': ['get', 'label'],
+    'text-font': [FONTS.italic],
+    'text-size': ['interpolate', ['linear'], ['zoom'], 16, 10, 19, 14],
+    'text-max-width': 6,
+    // Move off the field's centre rather than disappear when another label is in the way.
+    'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+    'text-radial-offset': 0.6,
+  },
+  paint: { 'text-color': '#3f7d59', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
+};
+
 // Where the bundled label fonts and icon sprites are served from (nativeAssets.ts, webAssets.ts).
 export type MapAssets = {
   glyphs: string; // template with {fontstack} and {range}
@@ -88,8 +110,15 @@ export type MapAssets = {
 
 // The Protomaps light basemap over the walk's bundled tiles, the overlay above it, then English labels, POIs and
 // road/place icons on top. Without assets the map has no labels or icons.
-export function buildWalkStyle(tilesUrl: string, overlay: FeatureCollection, assets?: MapAssets | null): StyleSpecification {
-  const labels = assets ? layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust) : [];
+export function buildWalkStyle(
+  tilesUrl: string,
+  overlay: FeatureCollection,
+  assets?: MapAssets | null,
+  fieldSports?: FeatureCollection
+): StyleSpecification {
+  const labels = assets
+    ? [FIELD_SPORT_LABELS, ...layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust)]
+    : [];
   return {
     version: 8,
     ...(assets
@@ -108,6 +137,7 @@ export function buildWalkStyle(tilesUrl: string, overlay: FeatureCollection, ass
         attribution: '© OpenStreetMap contributors, Protomaps',
       },
       [OVERLAY_SOURCE]: { type: 'geojson', data: overlay },
+      [FIELD_SPORTS_SOURCE]: { type: 'geojson', data: fieldSports ?? EMPTY },
     },
     layers: [
       ...baseLayers(),

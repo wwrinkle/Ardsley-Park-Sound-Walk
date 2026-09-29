@@ -11,6 +11,8 @@ export type SoundMapProps = {
   minZoom?: number;
   // Drawn over the basemap. Features with properties.kind === 'zone' are filled; every feature gets an outline.
   overlay: FeatureCollection;
+  // Points labelled with properties.label from zoom 16 (walk-data/field-sports.json: the sport on each field).
+  fieldSports?: FeatureCollection;
   pin: LngLat;
   pinColor?: string;
   // Called when the user taps the map or drags the pin.

@@ -6,7 +6,17 @@ import { buildWalkStyle, type MapAssets } from './style';
 import { prepareMapAssets } from './nativeAssets';
 import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
 
-export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, pinColor, onPinChange }: SoundMapProps) {
+export function SoundMap({
+  tilesUrl,
+  bounds,
+  maxBounds,
+  minZoom,
+  overlay,
+  fieldSports,
+  pin,
+  pinColor,
+  onPinChange,
+}: SoundMapProps) {
   // undefined while the fonts and sprites are being copied, null if that failed (the map then has no labels or icons).
   const [assets, setAssets] = useState<MapAssets | null | undefined>(undefined);
   useEffect(() => {
@@ -17,7 +27,10 @@ export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, p
         setAssets(null);
       });
   }, []);
-  const mapStyle = useMemo(() => buildWalkStyle(tilesUrl, overlay, assets), [tilesUrl, overlay, assets]);
+  const mapStyle = useMemo(
+    () => buildWalkStyle(tilesUrl, overlay, assets, fieldSports),
+    [tilesUrl, overlay, assets, fieldSports]
+  );
   if (assets === undefined) return <View style={styles.map} />;
   return (
     <Map style={styles.map} mapStyle={mapStyle} onPress={(e) => onPinChange(e.nativeEvent.lngLat)}>

@@ -21,6 +21,23 @@ const ICONS = {
       `<circle cx="9.5" cy="5.6" r="1.5" fill="${ink}"/>` +
       `<rect x="8.4" y="8.2" width="2.2" height="6.6" rx="1.1" fill="${ink}"/>`,
   },
+  // The standard restroom sign (man | woman), in place of Protomaps' toilet-roll icon.
+  toilets: {
+    ...CIVIC,
+    glyph: (ink) =>
+      // man: head, torso, legs
+      `<circle cx="5.6" cy="4.6" r="1.4" fill="${ink}"/>` +
+      `<rect x="3.9" y="6.6" width="3.4" height="5" rx="0.9" fill="${ink}"/>` +
+      `<rect x="4.2" y="10.6" width="1.25" height="4.6" rx="0.6" fill="${ink}"/>` +
+      `<rect x="5.75" y="10.6" width="1.25" height="4.6" rx="0.6" fill="${ink}"/>` +
+      // divider
+      `<rect x="9.1" y="3.2" width="0.8" height="12.6" rx="0.4" fill="${ink}"/>` +
+      // woman: head, dress, legs
+      `<circle cx="13.4" cy="4.6" r="1.4" fill="${ink}"/>` +
+      `<path d="M12.3 6.6 h2.2 q0.5 0 0.65 0.5 l1.45 5.2 h-6.4 l1.45 -5.2 q0.15 -0.5 0.65 -0.5 z" fill="${ink}"/>` +
+      `<rect x="12.25" y="11.8" width="1.1" height="3.4" rx="0.55" fill="${ink}"/>` +
+      `<rect x="13.45" y="11.8" width="1.1" height="3.4" rx="0.55" fill="${ink}"/>`,
+  },
 };
 
 const SIZE = 19;

@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { addProtocol, setWorkerUrl, Map as MapLibreMap, Marker, type GeoJSONSource, type LngLat as MapLngLat, type MapOptions } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { buildWalkStyle, OVERLAY_SOURCE } from './style';
+import { buildWalkStyle, FIELD_SPORTS_SOURCE, OVERLAY_SOURCE } from './style';
 import { DEFAULT_PIN_COLOR, type SoundMapProps } from './types';
 import { mapAssets } from './webAssets';
 
@@ -24,14 +24,24 @@ function setUpMaplibre() {
   maplibreSetUp = true;
 }
 
-export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, pinColor, onPinChange }: SoundMapProps) {
+export function SoundMap({
+  tilesUrl,
+  bounds,
+  maxBounds,
+  minZoom,
+  overlay,
+  fieldSports,
+  pin,
+  pinColor,
+  onPinChange,
+}: SoundMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
   // The map's event handlers are bound once, so they read the latest props through refs.
-  const latest = useRef({ onPinChange, overlay, pin });
+  const latest = useRef({ onPinChange, overlay, fieldSports, pin });
   useEffect(() => {
-    latest.current = { onPinChange, overlay, pin };
+    latest.current = { onPinChange, overlay, fieldSports, pin };
   });
 
   // One map per tile source. The view options only apply when it's created, as on native.
@@ -39,7 +49,7 @@ export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, p
     setUpMaplibre();
     const m = new MapLibreMap({
       container: container.current!,
-      style: buildWalkStyle(tilesUrl, latest.current.overlay, mapAssets()) as WebStyle,
+      style: buildWalkStyle(tilesUrl, latest.current.overlay, mapAssets(), latest.current.fieldSports) as WebStyle,
       bounds,
       maxBounds,
       minZoom,
@@ -80,6 +90,10 @@ export function SoundMap({ tilesUrl, bounds, maxBounds, minZoom, overlay, pin, p
   useEffect(() => {
     map.current?.getSource<GeoJSONSource>(OVERLAY_SOURCE)?.setData(overlay);
   }, [overlay]);
+
+  useEffect(() => {
+    if (fieldSports) map.current?.getSource<GeoJSONSource>(FIELD_SPORTS_SOURCE)?.setData(fieldSports);
+  }, [fieldSports]);
 
   return (
     <div style={{ position: 'relative', flex: 1, width: '100%', height: '100%', minHeight: 0 }}>
