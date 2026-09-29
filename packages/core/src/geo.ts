@@ -55,8 +55,13 @@ export function signedArea(ring: Ring): number {
   return area / 2;
 }
 
-// Distance in meters between two points in the walk (same projection as distanceToRingMeters).
-export function distanceMeters([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
+// Meters east and north from one point in the walk to another (same projection as distanceToRingMeters).
+export function offsetMeters([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): [east: number, north: number] {
   const kx = METERS_PER_DEGREE_LNG_AT_EQUATOR * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
-  return Math.hypot((lng2 - lng1) * kx, (lat2 - lat1) * METERS_PER_DEGREE_LAT);
+  return [(lng2 - lng1) * kx, (lat2 - lat1) * METERS_PER_DEGREE_LAT];
+}
+
+// Distance in meters between two points in the walk.
+export function distanceMeters(from: LngLat, to: LngLat): number {
+  return Math.hypot(...offsetMeters(from, to));
 }

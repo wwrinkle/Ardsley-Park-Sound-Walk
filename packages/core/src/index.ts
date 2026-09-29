@@ -3,6 +3,7 @@
 export * from './behaviors';
 export * from './geo';
 export * from './insets';
+export * from './laps';
 export * from './zones';
 export * from './units';
 export * from './weather';

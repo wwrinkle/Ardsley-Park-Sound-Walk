@@ -176,6 +176,14 @@ walk-data/
   - A **Point** feature is a **distance point**: `id`, `name`, optional `zone`. The walker's distance to every point is
     always calculated (`pointDistances`); a point with `zone` belongs to that zone's pattern, one without is global.
     How a level or distance shapes the sound is up to playback, which isn't built yet.
+  - **Lap points:** a distance point with a `laps` object also counts the walker's laps around it (`trackLaps`,
+    `packages/core/src/laps.ts`), for patterns that build up with each lap round a track or loop. A lap is one net
+    turn of the direction from the point to the walker, whatever the loop's shape, so walking back and forth or GPS
+    jitter adds nothing. Settings, all optional: `minRadius` (meters, default 15) and `maxRadius` (default none) bound
+    the loop, and leaving that ring drops the lap in progress; `direction` (`either`, `clockwise`,
+    `counterclockwise`); `reset` (`never`, or `zoneExit` to start again from 0 when the walker leaves the point's
+    zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level. Each
+    count gives completed `laps` plus `progress` (0 to 1) through the next.
   - The behavior registry (`packages/core/src/behaviors.ts`) holds each behavior's parameters (type, range,
     default) for validation and the admin; what each behavior plays comes with playback.
 

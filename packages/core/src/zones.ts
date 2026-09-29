@@ -14,9 +14,11 @@
 //   properties.id, properties.name   as for zones (ids are shared: no point may reuse a zone's id)
 //   properties.zone      a zone id: the point belongs to that zone's pattern. Leave it out for a global point,
 //                        available to every pattern.
+//   properties.laps      optional: count the walker's laps around the point (settings in laps.ts).
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
 import { BEHAVIORS, type BehaviorDefinition, type ParamValue } from './behaviors';
 import { distanceMeters, distanceToRingMeters, isInsidePolygon, signedArea, type LngLat, type Ring } from './geo';
+import { parseLapSettings, type LapSettings } from './laps';
 
 export type Zone = {
   id: string;
@@ -33,11 +35,14 @@ export type DistancePoint = {
   name: string;
   // The zone whose pattern it belongs to, or null for a global point.
   zone: string | null;
+  // Lap counting around the point (trackLaps), or null for none.
+  laps: LapSettings | null;
   position: LngLat;
 };
 
 export type ZoneProperties = Omit<Zone, 'ring'>;
-export type DistancePointProperties = Omit<DistancePoint, 'position'>;
+// `laps` is left out for a point that doesn't count laps.
+export type DistancePointProperties = Omit<DistancePoint, 'position' | 'laps'> & { laps?: LapSettings };
 
 export type ZoneDataGeoJSON = FeatureCollection<Polygon | Point, ZoneProperties | DistancePointProperties>;
 
@@ -118,10 +123,13 @@ function parsePoint(feature: Record<string, unknown>, problems: string[]): Dista
   const zone = p.zone ?? null;
   if (zone !== null && typeof zone !== 'string') problems.push(`zone must be a zone id, got ${JSON.stringify(zone)}`);
   for (const key of Object.keys(p)) {
-    if (!['id', 'name', 'zone'].includes(key)) problems.push(`unknown property "${key}" (points take id, name, zone)`);
+    if (!['id', 'name', 'zone', 'laps'].includes(key)) {
+      problems.push(`unknown property "${key}" (points take id, name, zone, laps)`);
+    }
   }
+  const laps = p.laps === undefined ? null : parseLapSettings(p.laps, zone as string | null, problems);
   if (problems.length > 0) return null;
-  return { id, name, zone: zone as string | null, position: [c[0], c[1]] as LngLat };
+  return { id, name, zone: zone as string | null, laps, position: [c[0], c[1]] as LngLat };
 }
 
 function parseZone(feature: unknown, behaviors: Record<string, BehaviorDefinition>, problems: string[]): Zone | null {
@@ -239,9 +247,9 @@ function toGeoJSON(zones: Zone[], points: DistancePoint[]): ZoneDataGeoJSON {
         })
       ),
       ...points.map(
-        ({ position, ...properties }): Feature<Point, DistancePointProperties> => ({
+        ({ position, laps, ...rest }): Feature<Point, DistancePointProperties> => ({
           type: 'Feature',
-          properties,
+          properties: laps ? { ...rest, laps } : rest,
           geometry: { type: 'Point', coordinates: position },
         })
       ),
