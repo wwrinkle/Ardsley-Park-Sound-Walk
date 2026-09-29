@@ -94,7 +94,9 @@ function Walker() {
   const moved = source === 'pin';
   // Global points, and the points of the zones playing.
   const activePoints = DISTANCE_POINTS.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
-  const playback = useWalkPlayback(ZONES, values);
+  // Silences the output only; the walk keeps playing underneath. For this session.
+  const [muted, setMuted] = useState(false);
+  const playback = useWalkPlayback(ZONES, values, muted);
 
   const fg = dark ? '#eee' : '#1a1a1a';
   const bg = dark ? '#111' : '#fff';
@@ -141,6 +143,14 @@ function Walker() {
             </Pressable>
           ))}
         </View>
+        <Pressable
+          style={[styles.mute, { backgroundColor: bg, borderColor: fg }]}
+          onPress={() => setMuted((m) => !m)}
+          accessibilityRole="button"
+          accessibilityLabel={muted ? 'Unmute' : 'Mute'}
+        >
+          <Text style={{ fontSize: 20 }}>{muted ? '🔇' : '🔊'}</Text>
+        </Pressable>
         {moved && live.position ? (
           <Pressable
             style={[styles.backToGps, { backgroundColor: bg, borderColor: fg }]}
@@ -176,6 +186,18 @@ const styles = StyleSheet.create({
   mapArea: { flex: 1, alignItems: 'stretch', justifyContent: 'center' },
   viewToggle: { position: 'absolute', top: 12, right: 12, flexDirection: 'row' },
   segment: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
+  // Above the map's attribution button.
+  mute: {
+    position: 'absolute',
+    bottom: 40,
+    right: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   backToGps: {
     position: 'absolute',
     bottom: 16,

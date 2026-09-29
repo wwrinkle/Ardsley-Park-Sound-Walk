@@ -58,6 +58,22 @@ button {
   flex: 1;
   display: flex;
   min-height: 0;
+  position: relative;
+}
+/* The walker's mute button: bottom right, above the map's attribution button. */
+.mute {
+  position: absolute;
+  right: 12px;
+  bottom: 40px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid var(--fg);
+  background: var(--bg);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 1;
 }
 .bar {
   display: flex;

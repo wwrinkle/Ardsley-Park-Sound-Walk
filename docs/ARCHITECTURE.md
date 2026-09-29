@@ -168,6 +168,10 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     gesture, so on web a Start screen (one big ▶ Start button) comes first, and the map loads after it
     (`audioGate.web.ts`; Firefox's `navigator.getAutoplayPolicy` can skip it). Native has no Start screen. The cost:
     the Android playback notification shows, and the audio thread runs, for as long as the walker is open.
+  - **Mute** (added 2026-09-29): a 🔊 / 🔇 button at the bottom right of the map, in every view and in the admin.
+    It sets superdough's master gain to 0 and nothing else: the scheduler keeps playing, so the audio session and the
+    Android playback service stay up and the music is where it should be when unmuted. For the session only.
+    Checked on web (the output peak drops to 0 muted, the audio clock keeps running); not yet on a device.
   - **Walk view** (the default): the map and the walker's dot. Nothing about how the sound is
     made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid blue with an
     accuracy circle. Once dragged it is hollow, without the circle, and a "Back to GPS" button appears, so it's clear

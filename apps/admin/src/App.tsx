@@ -71,7 +71,9 @@ function Admin() {
   const rows = useMetadata(walk, LOCALE_UNITS);
   const { values, live } = walk;
   const activePoints = points.filter((p) => p.zone === null || (values.zones[p.zone] ?? 0) > 0).map((p) => p.id);
-  const playback = useWalkPlayback(zones, values);
+  // Silences the output only; the walk keeps playing underneath. For this session.
+  const [muted, setMuted] = useState(false);
+  const playback = useWalkPlayback(zones, values, muted);
 
   const [tab, setTab] = useState<Tab>('metadata');
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -151,6 +153,9 @@ function Admin() {
           onMap={setMap}
           tapMovesPin={mode.kind === 'idle'}
         />
+        <button className="mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+          {muted ? '🔇' : '🔊'}
+        </button>
       </div>
       {status || playback.error ? (
         <div className="bar">
