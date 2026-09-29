@@ -5,9 +5,9 @@ const woods: Behavior = {
   id: 'woods',
   name: 'Woods',
   description:
-    "From the park's edge on Meyer Avenue to the walking path. Meyer east edge marks the park's easternmost point on " +
+    "From the park's edge on Meyer Avenue to the walking path." +
     'Meyer Avenue. Silent for now.',
-  points: [{ id: 'meyer-east-edge', name: 'Meyer east edge', kind: 'distance' }],
+  points: [{ id: 'darkest-point', name: 'Darkest Point', kind: 'distance' }],
   sound: () => silence,
 };
 
