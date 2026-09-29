@@ -266,6 +266,9 @@ an iPhone 13 and Chrome (109/109 Web Audio self-tests, 26/26 Strudel feature row
 **Open**
 
 - **High audio load on the plain synth demo:** about 30% on the Pixel, not yet investigated.
+- **Map on native, deferred:** the labels, POI icons and sports fields were checked on the Pixel (2026-09-28), but the
+  later map work is verified on web only: the second sprite sheet (`walk:*` icons, which needs MapLibre Native's
+  multi-sprite support), the creek, the sanctuary edge, and the field-sport and playground labels.
 - **Not covered:** wavetables, bytebeat, Kabelsalat, `dough()`. Supersaw is mono.
 - **Apps (section 5):** the MapLibre + PMTiles spike passed on Android (section 5.4); its web half and iOS are not yet
   checked. Next: the monorepo restructure.
