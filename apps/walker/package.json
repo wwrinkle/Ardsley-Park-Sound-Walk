@@ -21,7 +21,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-web": "^0.21.2",
     "react-native-worklets": "0.10.1",
-    "rn-strudel": "file:../../../rn-strudel/rn-strudel-0.1.0.tgz",
+    "rn-strudel": "github:wwrinkle/rn-strudel",
     "rn-web-audio-compat": "github:wwrinkle/rn-web-audio-compat"
   },
   "devDependencies": {
