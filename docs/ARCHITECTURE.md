@@ -321,7 +321,8 @@ walk-data/
     hole), `walking-track` (a band 8 m either side of the path round the baseball, softball and soccer fields, the
     fields inside as a hole; lap point `track-center`), `baseball-field`, `softball-field`, `soccer-field`,
     `basketball-court`, `hockey-rink`, `tennis-courts` (both courts) and `playground`, each its OpenStreetMap
-    outline, and `library` (a rectangle in the south corner at Maple and Jefferson, from the playground's side to the
+    outline, `around-playground` (all the open ground around the playground, between the benches, the walking track,
+    the basketball court, `shade` and the library, touching none of them), and `library` (a rectangle in the south corner at Maple and Jefferson, from the playground's side to the
     midline of the gap between the playground and the basketball court, clipped to the park; distance point
     `library-box` at the center of the path circle). Zones overlap: the fields lie under the track's band, and everything is inside the park.
   - **Playback** (built 2026-09-29, `packages/walk/src/playback.ts`): `walkPattern(zones, values)` calls each

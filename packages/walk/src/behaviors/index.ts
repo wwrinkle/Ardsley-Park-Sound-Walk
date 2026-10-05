@@ -3,6 +3,7 @@
 // polygon and its points, which it saves in walk-data/zone-data.json. A registered zone with no polygon there doesn't
 // play yet. In drawing order: the park first, the zones inside it after.
 import ardsleyPark from './ardsley-park';
+import aroundPlayground from './around-playground';
 import baseballField from './baseball-field';
 import basketballCourt from './basketball-court';
 import benches from './benches';
@@ -32,5 +33,6 @@ export const BEHAVIORS: readonly Behavior[] = [
   hockeyRink,
   tennisCourts,
   playground,
+  aroundPlayground,
   library,
 ];
