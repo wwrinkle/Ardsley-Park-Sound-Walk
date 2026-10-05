@@ -317,7 +317,8 @@ walk-data/
     Meyer Avenue edge across the walking track to its hole; distance point `darkest-point`, the darkest spot in the
     woods), `shade` (a rectangle from the library's northeast side along the park's southeast edge to its east
     corner, out to the basketball court and hockey rink, and past the rink a part up to the woods that crosses the
-    walking track to its hole, as the woods do), `benches` (from the western edge along Jefferson past Central, round the tennis courts, which are cut out as a
+    walking track to its hole, as the woods do; its west corner is cut back to keep 5 m clear of the footpath from
+    the library's circle, which crosses from the library straight into `around-playground`), `benches` (from the western edge along Jefferson past Central, round the tennis courts, which are cut out as a
     hole), `walking-track` (a band 8 m either side of the path round the baseball, softball and soccer fields, the
     fields inside as a hole; lap point `track-center`), `baseball-field`, `softball-field`, `soccer-field`,
     `basketball-court`, `hockey-rink`, `tennis-courts` (both courts) and `playground`, each its OpenStreetMap
