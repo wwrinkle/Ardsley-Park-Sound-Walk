@@ -9,6 +9,7 @@ import benches from './benches';
 import hockeyRink from './hockey-rink';
 import library from './library';
 import playground from './playground';
+import shade from './shade';
 import soccerField from './soccer-field';
 import softballField from './softball-field';
 import tennisCourts from './tennis-courts';
@@ -21,6 +22,7 @@ export type { Behavior, BehaviorContext, BehaviorSound, Pattern, PointDefinition
 export const BEHAVIORS: readonly Behavior[] = [
   ardsleyPark,
   woods,
+  shade,
   benches,
   walkingTrack,
   baseballField,
