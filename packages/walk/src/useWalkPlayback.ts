@@ -6,11 +6,15 @@
 //
 // With zoneDebug (the walker's EXPO_PUBLIC_ZONE_DEBUG=1), the zones speak their names over the music (zoneDebug.ts).
 //
+// Nothing here goes online: the walk has to play with no data connection. So no loadDefaultSamples() (it downloads
+// strudel.cc's sample manifests, and offline it fails and takes playback with it). Samples the music uses get bundled
+// in the app and registered with bundledSamples(), like the zone-debug clips; synths and noise need no files.
+//
 // Muting silences the output and nothing else: the scheduler keeps playing (so the audio session and Android's
 // playback service stay up, and the music is where it should be when unmuted).
 import { useEffect, useRef, useState } from 'react';
 import { stack } from '@strudel/core';
-import { bundledSamples, initStrudel, loadDefaultSamples } from 'rn-strudel';
+import { bundledSamples, initStrudel } from 'rn-strudel';
 import { getSuperdoughAudioController } from 'superdough';
 import type { Zone } from '@sound-walk/core';
 import { walkPattern } from './playback';
@@ -44,7 +48,6 @@ export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false
     let unmounted = false;
     void (async () => {
       const engine = await initStrudel();
-      await loadDefaultSamples();
       if (zoneDebug) await bundledSamples(zoneDebug.clips);
       if (unmounted) return;
       engine.scheduler.setPattern(pattern(latest.current.zones, latest.current.values, zoneDebug));
@@ -52,6 +55,7 @@ export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false
       setOutputMuted(latest.current.muted);
       setState('playing');
     })().catch((err: unknown) => {
+      console.warn('[walk] playback failed', err);
       if (unmounted) return;
       setError(String((err as Error)?.message ?? err));
       setState('failed');

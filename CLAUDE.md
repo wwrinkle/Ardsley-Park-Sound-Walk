@@ -46,8 +46,8 @@ its findings are condensed in those two FINDINGS docs.
   `npm install rn-strudel@file:../rn-strudel/rn-strudel-0.1.0.tgz -w apps/walker -w apps/admin` here (a plain
   `npm install` fails with EINTEGRITY: the lockfile pins the old tarball's hash). Once rn-strudel is pushed, put the
   `github:wwrinkle/rn-strudel` URLs back in `apps/walker/package.json` and `apps/admin/package.json`.
-- **Stale JS on Android:** Gradle doesn't notice changes inside `node_modules`. After updating a library,
-  `rm -rf apps/walker/android/app/build/generated/assets/react` before building.
+- **Stale JS on Android:** Gradle doesn't notice changes inside `node_modules` or `packages/*`. After updating a
+  library or changing a package, `rm -rf apps/walker/android/app/build/generated/assets/react` before building.
 
 ## Devices
 
