@@ -10,6 +10,8 @@ interface StrudelPattern {
 declare module '@strudel/core' {
   export function isPattern(value: unknown): value is StrudelPattern;
   export function stack(...patterns: (StrudelPattern | string | number)[]): StrudelPattern;
+  // One pattern per cycle, in turn.
+  export function cat(...patterns: (StrudelPattern | string | number)[]): StrudelPattern;
   export function s(...args: unknown[]): StrudelPattern;
   export function sound(...args: unknown[]): StrudelPattern;
   export function note(...args: unknown[]): StrudelPattern;

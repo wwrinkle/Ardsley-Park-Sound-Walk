@@ -40,6 +40,12 @@ its findings are condensed in those two FINDINGS docs.
 - **Updating the libraries:** `npm update rn-web-audio-compat rn-strudel`. The `postinstall` (`rn-strudel-apply`) patches
   react-native-audio-api. If the patch itself changed, it refuses to apply to the old patched copy:
   `rm -rf node_modules/react-native-audio-api && npm install`, then rebuild the native app.
+- **Local rn-strudel (for now):** both apps install rn-strudel from a packed tarball of the sibling checkout
+  (`file:../../../rn-strudel/rn-strudel-0.1.0.tgz`), to use `bundledSamples()` before it's pushed. It's a copy, not a
+  link, so Metro and Vite see one superdough as before. After changing rn-strudel: `npm pack` there, then
+  `npm install rn-strudel@file:../rn-strudel/rn-strudel-0.1.0.tgz -w apps/walker -w apps/admin` here (a plain
+  `npm install` fails with EINTEGRITY: the lockfile pins the old tarball's hash). Once rn-strudel is pushed, put the
+  `github:wwrinkle/rn-strudel` URLs back in `apps/walker/package.json` and `apps/admin/package.json`.
 - **Stale JS on Android:** Gradle doesn't notice changes inside `node_modules`. After updating a library,
   `rm -rf apps/walker/android/app/build/generated/assets/react` before building.
 

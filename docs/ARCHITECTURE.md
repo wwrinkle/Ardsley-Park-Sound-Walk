@@ -172,6 +172,17 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     It sets superdough's master gain to 0 and nothing else: the scheduler keeps playing, so the audio session and the
     Android playback service stay up and the music is where it should be when unmuted. For the session only.
     Checked on web (the output peak drops to 0 muted, the audio clock keeps running); not yet on a device.
+  - **Zone debug** (added 2026-10-05): a walker built with `EXPO_PUBLIC_ZONE_DEBUG=1` speaks what the walk hears,
+    through Strudel like the music, so the zones can be checked on a walk with the screen locked
+    (`packages/walk/src/zoneDebug.ts`). Every playing zone says its name every 4 s at its level, zones a second apart
+    by their place in the behavior list. A zone's lap point says "Lap n" (completed laps, from 0) between the names. A
+    zone's distance point plays pink noise, silent at the zone's corner farthest from the point and loudest on it.
+    Each plays only while its zone plays. The clips (`apps/walker/assets/zone-debug/`) are spoken offline by
+    `scripts/zone-debug-clips.py` (Piper), which also writes `apps/walker/src/zoneDebugClips.ts`; re-run it after
+    adding or renaming a zone. They load through rn-strudel's `bundledSamples()`. `[zone-debug]` log lines give the
+    playing zones and lap counts whenever they change, to read against what was heard. Checked on web and in an
+    Android release build on the emulator (two laps fed as GPS fixes: "Lap 0", "Lap 1", "Lap 2"); the noise's level
+    is unit-tested, not measured on a device.
   - **Walk view** (the default): the map and the walker's dot. Nothing about how the sound is
     made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid blue with an
     accuracy circle. Once dragged it is hollow, without the circle, and a "Back to GPS" button appears, so it's clear
@@ -424,7 +435,7 @@ The audio libraries stay separate repos, consumed as dependencies.
 
 Checks live in the libraries: `npm test` (rn-strudel: JS processor parity against superdough's real classes),
 `npm run parity` (C++ vs JS kernels), the example apps' device suites (`EXPO_PUBLIC_AUTORUN=1`: 109 Web Audio self-tests,
-26 Strudel feature rows), rn-strudel's Benchmarks panel and its audio-load meter (native render time as a share of real
+27 Strudel feature rows), rn-strudel's Benchmarks panel and its audio-load meter (native render time as a share of real
 time, 2.67 ms budget per 128-frame block).
 
 ## 7. Status and open items

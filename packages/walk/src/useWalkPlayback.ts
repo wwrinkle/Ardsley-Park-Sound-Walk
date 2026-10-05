@@ -4,14 +4,18 @@
 // Web does the same, after its Start screen. The pattern is rebuilt when the values change, and in the admin when a
 // zone or point is edited.
 //
+// With zoneDebug (the walker's EXPO_PUBLIC_ZONE_DEBUG=1), the zones speak their names over the music (zoneDebug.ts).
+//
 // Muting silences the output and nothing else: the scheduler keeps playing (so the audio session and Android's
 // playback service stay up, and the music is where it should be when unmuted).
 import { useEffect, useRef, useState } from 'react';
-import { initStrudel, loadDefaultSamples } from 'rn-strudel';
+import { stack } from '@strudel/core';
+import { bundledSamples, initStrudel, loadDefaultSamples } from 'rn-strudel';
 import { getSuperdoughAudioController } from 'superdough';
 import type { Zone } from '@sound-walk/core';
 import { walkPattern } from './playback';
 import type { WalkValues } from './values';
+import { zoneDebugPattern, zoneDebugSummary, type ZoneDebug } from './zoneDebug';
 
 export type PlaybackState = 'starting' | 'playing' | 'failed';
 
@@ -22,7 +26,12 @@ function setOutputMuted(muted: boolean) {
   if (gain) gain.gain.value = muted ? 0 : 1;
 }
 
-export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false) {
+function pattern(zones: Zone[], values: WalkValues, zoneDebug: ZoneDebug | undefined) {
+  const walk = walkPattern(zones, values);
+  return zoneDebug ? stack(walk, zoneDebugPattern(zones, values, zoneDebug)) : walk;
+}
+
+export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false, zoneDebug?: ZoneDebug) {
   const inWalk = zones.some((zone) => (values.zones[zone.id] ?? 0) > 0);
   const [state, setState] = useState<PlaybackState>('starting');
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +45,9 @@ export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false
     void (async () => {
       const engine = await initStrudel();
       await loadDefaultSamples();
+      if (zoneDebug) await bundledSamples(zoneDebug.clips);
       if (unmounted) return;
-      engine.scheduler.setPattern(walkPattern(latest.current.zones, latest.current.values));
+      engine.scheduler.setPattern(pattern(latest.current.zones, latest.current.values, zoneDebug));
       engine.scheduler.start();
       setOutputMuted(latest.current.muted);
       setState('playing');
@@ -55,8 +65,13 @@ export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false
   // Zones starting, stopping and changing level.
   useEffect(() => {
     if (state !== 'playing') return;
-    void initStrudel().then((engine) => engine.scheduler.setPattern(walkPattern(zones, values)));
-  }, [state, zones, values]);
+    void initStrudel().then((engine) => engine.scheduler.setPattern(pattern(zones, values, zoneDebug)));
+  }, [state, zones, values, zoneDebug]);
+
+  const debugSummary = zoneDebug ? zoneDebugSummary(zones, values, zoneDebug) : null;
+  useEffect(() => {
+    if (debugSummary !== null) console.log(`[zone-debug] ${debugSummary}`);
+  }, [debugSummary]);
 
   useEffect(() => {
     if (state === 'playing') setOutputMuted(muted);

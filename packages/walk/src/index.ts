@@ -13,3 +13,4 @@ export * from './playback';
 export * from './pointLabels';
 export * from './useWalkPlayback';
 export * from './walkArea';
+export * from './zoneDebug';

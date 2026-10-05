@@ -25,6 +25,7 @@ import {
   WALK_OVERLAY,
   WEATHER_STATION,
   type Overrides,
+  type ZoneDebug,
 } from '@sound-walk/walk';
 import type { FeatureCollection } from 'geojson';
 import zoneData from '../../walk-data/zone-data.json';
@@ -32,10 +33,16 @@ import { audioNeedsGesture } from './src/audioGate';
 import { HAS_GPS, useGps } from './src/useGps';
 import { MetadataPanel } from './src/MetadataPanel';
 import { useWalkTiles } from './src/useWalkTiles';
+import { ZONE_DEBUG_CLIPS } from './src/zoneDebugClips';
 
 // The zones and distance points, bundled: the admin edits walk-data/zone-data.json, and a rebuild publishes it.
 const { zones: ZONES, points: DISTANCE_POINTS, geojson } = parseWalkData(zoneData);
 const ZONE_GEOJSON = geojson as FeatureCollection;
+
+// EXPO_PUBLIC_ZONE_DEBUG=1 at build time: the zones speak their names, lap counts and distances over the music, for
+// checking them on a walk with the screen locked (packages/walk/src/zoneDebug.ts).
+const ZONE_DEBUG: ZoneDebug | undefined =
+  process.env.EXPO_PUBLIC_ZONE_DEBUG === '1' ? { clips: ZONE_DEBUG_CLIPS, points: DISTANCE_POINTS } : undefined;
 
 // Web has no GPS: the session starts with the pin in the middle of the walk.
 const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WALK_BOUNDS) };
@@ -100,7 +107,7 @@ function Walker() {
   const labels = useMemo(() => pointLabels(DISTANCE_POINTS, values, distanceUnits), [values, distanceUnits]);
   // Silences the output only; the walk keeps playing underneath. For this session.
   const [muted, setMuted] = useState(false);
-  const playback = useWalkPlayback(ZONES, values, muted);
+  const playback = useWalkPlayback(ZONES, values, muted, ZONE_DEBUG);
 
   const fg = dark ? '#eee' : '#1a1a1a';
   const bg = dark ? '#111' : '#fff';
