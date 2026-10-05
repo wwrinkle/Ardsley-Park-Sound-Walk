@@ -56,6 +56,11 @@ its findings are condensed in those two FINDINGS docs.
   `cd apps/walker/android && ./gradlew :app:assembleRelease` then `adb install -r`.
 - Logs: `adb logcat -v threadtime ReactNativeJS:V AndroidRuntime:E DEBUG:V libc:F '*:S'`, `adb logcat -b crash`.
   For freezes (ANR): `adb bugreport` and read `FS/data/anr/*`.
+- **The emulator:** only through `scripts/emulator.sh start` / `stop`, never `emulator` directly. Unchecked, it plus
+  idle Gradle daemons ran this 15 GB machine out of memory and the kernel killed the desktop session (2026-10-05).
+  The script runs it as a capped systemd user service (4 GB, 4 of 12 CPU threads, low priority, the host GPU for
+  rendering), stops idle Gradle daemons first, and won't start during a build. `~/.gradle/gradle.properties` makes
+  idle Gradle daemons exit after 15 minutes. Prefer the Pixel when it's connected.
 - The app stalls behind the lock screen during automated runs, so use `adb shell svc power stayon usb` while testing.
   Restore the setting afterward with `adb shell settings put global stay_on_while_plugged_in 0`.
 - The headless emulator has no vsync, so `setTimeout` may never fire there.
