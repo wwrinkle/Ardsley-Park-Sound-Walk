@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { initStrudel } from 'rn-strudel';
 import { boundsCenter, unitSystemForLocale, type UnitSystem } from '@sound-walk/core';
 import { SoundMap, type MapView } from '@sound-walk/map';
@@ -51,7 +52,11 @@ const LOCALE_UNITS = unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions()
 
 export default function App() {
   const [started, setStarted] = useState(() => !audioNeedsGesture());
-  return started ? <Walker /> : <StartScreen onStarted={() => setStarted(true)} />;
+  return (
+    <SafeAreaProvider>
+      {started ? <Walker /> : <StartScreen onStarted={() => setStarted(true)} />}
+    </SafeAreaProvider>
+  );
 }
 
 // One big Start button. Creating the audio engine inside the click lets the browser start its AudioContext.
@@ -88,6 +93,10 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
 
 function Walker() {
   const dark = useColorScheme() === 'dark';
+  // Android draws the app edge to edge, under the status and navigation bars (iOS under the status bar and home
+  // indicator), so the walker keeps clear of them: the view toggle then sits 12 px below the status bar on every
+  // platform (the insets are 0 on web), and the map's buttons above the navigation bar.
+  const insets = useSafeAreaInsets();
   const [view, setView] = useState<MapView>('walk');
   const tiles = useWalkTiles();
   const gps = useGps();
@@ -121,7 +130,7 @@ function Walker() {
           ? 'Starting the music…'
           : null;
   return (
-    <View style={[styles.container, { backgroundColor: bg }]}>
+    <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={styles.mapArea}>
         {tiles.url ? (
