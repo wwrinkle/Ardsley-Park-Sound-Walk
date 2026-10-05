@@ -8,6 +8,8 @@ import baseballField from './baseball-field';
 import basketballCourt from './basketball-court';
 import benches from './benches';
 import hockeyRink from './hockey-rink';
+import interFieldEast from './inter-field-east';
+import interFieldWest from './inter-field-west';
 import library from './library';
 import playground from './playground';
 import shade from './shade';
@@ -29,6 +31,8 @@ export const BEHAVIORS: readonly Behavior[] = [
   baseballField,
   softballField,
   soccerField,
+  interFieldEast,
+  interFieldWest,
   basketballCourt,
   hockeyRink,
   tennisCourts,
