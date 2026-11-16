@@ -47,21 +47,18 @@ function harness(live: WalkValues = LIVE, start: Overrides = {}) {
         toggle: (id) => {
           units[id] = (units[id] ?? 'metric') === 'metric' ? 'us' : 'metric';
         },
-      }
+      },
     );
   const row = <T extends MetadataRow>(id: string) => rows().find((r) => r.id === id) as T;
   return { rows, row, overrides: () => overrides };
 }
 
 test('the panel has the position, speed, temperature, wind and precipitation', () => {
-  expect(harness().rows().map((r) => r.id)).toEqual([
-    'position',
-    'speed',
-    'temperature',
-    'windSpeed',
-    'windDirection',
-    'precipitation',
-  ]);
+  expect(
+    harness()
+      .rows()
+      .map((r) => r.id),
+  ).toEqual(['position', 'speed', 'temperature', 'windSpeed', 'windDirection', 'precipitation']);
 });
 
 test('an edited value is marked, set in metric, and reverts to live', () => {

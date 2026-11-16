@@ -67,19 +67,19 @@ export function useWalk({ fix, zones, points, weatherStation, initialOverrides }
         laps,
         weather,
       }),
-    [fix, zones, levels, position, points, laps, weather]
+    [fix, zones, levels, position, points, laps, weather],
   );
   const values = useMemo(() => applyOverrides(live, overrides), [live, overrides]);
 
   const setOverride = useCallback(
     (key: ValueKey, value: Value | undefined) => setOverrides((current) => withOverride(current, key, value)),
-    []
+    [],
   );
   // Without GPS the pin stays: there is no live position to go back to.
   const hasFix = fix !== null;
   const revertAll = useCallback(
     () => setOverrides((current) => (hasFix || !isEdited(current, 'position') ? {} : { position: current.position })),
-    [hasFix]
+    [hasFix],
   );
   const edited = useCallback((key: ValueKey) => isEdited(overrides, key), [overrides]);
 

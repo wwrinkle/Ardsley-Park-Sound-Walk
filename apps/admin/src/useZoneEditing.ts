@@ -128,9 +128,17 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
     });
     if (mode.kind === 'draw' && drawing.length > 0) {
       const line = cursor ? [...drawing, cursor] : drawing;
-      features.push({ type: 'Feature', properties: { kind: 'drawing' }, geometry: { type: 'LineString', coordinates: line } });
+      features.push({
+        type: 'Feature',
+        properties: { kind: 'drawing' },
+        geometry: { type: 'LineString', coordinates: line },
+      });
       if (line.length >= 3) {
-        features.push({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...line, line[0]]] } });
+        features.push({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'Polygon', coordinates: [[...line, line[0]]] },
+        });
       }
     }
     map?.getSource<GeoJSONSource>(SOURCE)?.setData({ type: 'FeatureCollection', features });
@@ -154,31 +162,45 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
       Array.from({ length: count }, (_, i) => {
         const el = handle(
           { width: '12px', height: '12px', background: '#fff', border: `2px solid ${EDIT_COLOR}`, cursor: 'move' },
-          'Drag to move. Right-click to delete.'
+          'Drag to move. Right-click to delete.',
         );
         const m = new Marker({ element: el, draggable: true }).setLngLat(current(r)[i]).addTo(map);
         m.on('dragstart', () => latest.current.zoneDraft.checkpoint());
         m.on('drag', () =>
-          latest.current.zoneDraft.preview((d) => setRing(d, zoneId, r, (c) => c.map((p, j) => (j === i ? toLngLat(m) : p))))
+          latest.current.zoneDraft.preview((d) =>
+            setRing(d, zoneId, r, (c) => c.map((p, j) => (j === i ? toLngLat(m) : p))),
+          ),
         );
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (current(r).length > 3) latest.current.zoneDraft.edit((d) => setRing(d, zoneId, r, (c) => c.filter((_, j) => j !== i)));
+          if (current(r).length > 3)
+            latest.current.zoneDraft.edit((d) => setRing(d, zoneId, r, (c) => c.filter((_, j) => j !== i)));
         });
         return m;
-      })
+      }),
     );
     const midHandles = counts.map((count, r) =>
       Array.from({ length: count }, (_, i) => {
         const el = handle(
-          { width: '10px', height: '10px', borderRadius: '50%', background: EDIT_COLOR, opacity: '0.55', border: '1px solid #fff' },
-          'Click or drag to add a corner'
+          {
+            width: '10px',
+            height: '10px',
+            borderRadius: '50%',
+            background: EDIT_COLOR,
+            opacity: '0.55',
+            border: '1px solid #fff',
+          },
+          'Click or drag to add a corner',
         );
         const c = current(r);
-        const m = new Marker({ element: el, draggable: true }).setLngLat(midpoint(c[i], c[(i + 1) % c.length])).addTo(map);
+        const m = new Marker({ element: el, draggable: true })
+          .setLngLat(midpoint(c[i], c[(i + 1) % c.length]))
+          .addTo(map);
         const insert = (at: LngLat) =>
-          latest.current.zoneDraft.edit((d) => setRing(d, zoneId, r, (cs) => [...cs.slice(0, i + 1), at, ...cs.slice(i + 1)]));
+          latest.current.zoneDraft.edit((d) =>
+            setRing(d, zoneId, r, (cs) => [...cs.slice(0, i + 1), at, ...cs.slice(i + 1)]),
+          );
         // A drag ends with a click on the handle too: that one mustn't add a second corner.
         let dragged = false;
         m.on('dragstart', () => (dragged = true));
@@ -189,7 +211,7 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
           else insert(toLngLat(m));
         });
         return m;
-      })
+      }),
     );
     cornerMarkers.current = cornerHandles;
     midMarkers.current = midHandles;
@@ -205,7 +227,9 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
     const ringsNow = handleRings;
     const next = (r: number, i: number) => ringsNow[r][(i + 1) % ringsNow[r].length];
     cornerMarkers.current.forEach((ms, r) => ms.forEach((m, i) => ringsNow[r]?.[i] && m.setLngLat(ringsNow[r][i])));
-    midMarkers.current.forEach((ms, r) => ms.forEach((m, i) => ringsNow[r]?.[i] && m.setLngLat(midpoint(ringsNow[r][i], next(r, i)))));
+    midMarkers.current.forEach((ms, r) =>
+      ms.forEach((m, i) => ringsNow[r]?.[i] && m.setLngLat(midpoint(ringsNow[r][i], next(r, i)))),
+    );
     // A midpoint between corners close together on screen would sit on top of them: hidden until zoomed in.
     const spaceMidpoints = () =>
       midMarkers.current.forEach((ms, r) =>
@@ -213,7 +237,7 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
           if (!ringsNow[r]?.[i]) return;
           const gap = map.project(ringsNow[r][i]).dist(map.project(next(r, i)));
           m.getElement().style.visibility = gap < MIN_MIDPOINT_GAP_PX ? 'hidden' : '';
-        })
+        }),
       );
     spaceMidpoints();
     map.on('zoom', spaceMidpoints);
@@ -242,7 +266,7 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
           background: 'rgba(255,255,255,0.35)',
           cursor: 'move',
         },
-        `${registered.name} (${registered.kind} point): drag to move`
+        `${registered.name} (${registered.kind} point): drag to move`,
       );
       el.addEventListener('click', (e) => e.stopPropagation());
       const m = new Marker({ element: el, draggable: true }).setLngLat(position).addTo(map);
@@ -251,7 +275,7 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
         latest.current.zoneDraft.preview((d) => ({
           ...d,
           points: d.points.map((p) => (p.id === id ? { ...p, position: toLngLat(m) } : p)),
-        }))
+        })),
       );
       markers.set(id, m);
     }
@@ -326,7 +350,7 @@ export function useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn
           border: `2px solid ${EDIT_COLOR}`,
           borderRadius: '50%',
         },
-        first ? 'Click to finish' : ''
+        first ? 'Click to finish' : '',
       );
       el.addEventListener('click', (e) => {
         e.stopPropagation();

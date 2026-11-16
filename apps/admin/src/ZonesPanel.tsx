@@ -33,13 +33,21 @@ export function ZonesPanel({ zoneDraft, values, selection, onSelect, mode, onMod
       {loadErrors.length > 0 ? (
         <div className="card problem">
           <span className="label">zone-data.json has problems. Saving leaves these features out:</span>
-          <ul>{loadErrors.map((e) => <li key={e}>{e}</li>)}</ul>
+          <ul>
+            {loadErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
         </div>
       ) : null}
       {errors.length > 0 ? (
         <div className="card problem">
           <span className="label">Fix these to save:</span>
-          <ul>{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+          <ul>
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
         </div>
       ) : null}
       {draft.zones.map((zone) => (
@@ -56,7 +64,16 @@ export function ZonesPanel({ zoneDraft, values, selection, onSelect, mode, onMod
 
 type CardProps = Omit<Props, 'selection'> & { draft: Draft; selected: boolean };
 
-function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, onMode }: CardProps & { zone: DraftZone }) {
+function ZoneCard({
+  zone,
+  selected,
+  zoneDraft,
+  draft,
+  values,
+  onSelect,
+  mode,
+  onMode,
+}: CardProps & { zone: DraftZone }) {
   const behavior = BEHAVIORS.find((b) => b.id === zone.id)!;
   const placed = zone.corners !== null && zone.corners.length >= 3;
   const level = values.zones[zone.id] ?? 0;
@@ -74,7 +91,9 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
         <code className="muted small">{zone.id}</code>
         <span className="spacer" />
         {placed ? (
-          <span className={`small ${level > 0 ? 'playing' : 'muted'}`}>{level > 0 ? `playing · level ${level.toFixed(2)}` : 'silent'}</span>
+          <span className={`small ${level > 0 ? 'playing' : 'muted'}`}>
+            {level > 0 ? `playing · level ${level.toFixed(2)}` : 'silent'}
+          </span>
         ) : (
           <span className="small accent">not placed</span>
         )}
@@ -92,11 +111,13 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
                     : mode.ring > zone.holes.length
                       ? 'Drawing a new hole, inside the outline.'
                       : `Redrawing hole ${mode.ring}.`}{' '}
-                  Click the map to add corners. Click the first corner or press Enter to finish, Backspace takes the last
-                  one back, Escape cancels.
+                  Click the map to add corners. Click the first corner or press Enter to finish, Backspace takes the
+                  last one back, Escape cancels.
                 </p>
                 <div className="input-line">
-                  <button className="button" onClick={() => onMode({ kind: 'idle' })}>Cancel</button>
+                  <button className="button" onClick={() => onMode({ kind: 'idle' })}>
+                    Cancel
+                  </button>
                 </div>
               </>
             ) : (
@@ -111,7 +132,9 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
                     {placed ? 'Redraw' : 'Draw polygon'}
                   </button>
                   {placed ? (
-                    <button className="button" onClick={() => setZone({ corners: null, holes: [] })}>Remove polygon</button>
+                    <button className="button" onClick={() => setZone({ corners: null, holes: [] })}>
+                      Remove polygon
+                    </button>
                   ) : null}
                 </div>
               </>
@@ -121,15 +144,19 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
             <div className="section">
               <span className="section-title">Holes</span>
               <p className="small muted">
-                Areas cut out of the zone, such as the fields inside a track: silent, and a soft edge ramps in from their
-                edges too.
+                Areas cut out of the zone, such as the fields inside a track: silent, and a soft edge ramps in from
+                their edges too.
               </p>
               {zone.holes.map((hole, k) => (
                 <div key={k} className="input-line">
                   <span className="small">
                     Hole {k + 1} · {hole.length} corners
                   </span>
-                  <button className="button" disabled={mode.kind !== 'idle'} onClick={() => onMode({ kind: 'draw', ring: k + 1 })}>
+                  <button
+                    className="button"
+                    disabled={mode.kind !== 'idle'}
+                    onClick={() => onMode({ kind: 'draw', ring: k + 1 })}
+                  >
                     Redraw
                   </button>
                   <button
@@ -159,7 +186,9 @@ function ZoneCard({ zone, selected, zoneDraft, draft, values, onSelect, mode, on
             <div className="input-line">
               <input {...softEdge} className="input" inputMode="decimal" />
               <span>m</span>
-              <span className="small muted">0 is a hard edge; above 0 the level ramps up over that many meters inside.</span>
+              <span className="small muted">
+                0 is a hard edge; above 0 the level ramps up over that many meters inside.
+              </span>
             </div>
           </div>
           <PointsSection registered={behavior.points ?? []} {...{ zoneDraft, draft, values, mode, onMode }} />
@@ -217,7 +246,9 @@ function PointCard({
         {position ? (
           <span className="small muted">
             {distance !== undefined ? `${Math.round(distance)} m away` : ''}
-            {laps ? ` · ${laps.laps} ${laps.laps === 1 ? 'lap' : 'laps'} + ${Math.round(laps.progress * 100)}%${laps.counting ? '' : ' (not counting here)'}` : ''}
+            {laps
+              ? ` · ${laps.laps} ${laps.laps === 1 ? 'lap' : 'laps'} + ${Math.round(laps.progress * 100)}%${laps.counting ? '' : ' (not counting here)'}`
+              : ''}
           </span>
         ) : (
           <span className="small accent">not placed</span>
@@ -226,17 +257,24 @@ function PointCard({
       {settings ? (
         <p className="small muted">
           Counts laps {DIRECTION_LABELS[settings.direction].toLowerCase()} between {settings.minRadius} m and{' '}
-          {settings.maxRadius === null ? 'any distance' : `${settings.maxRadius} m`}; resets {RESET_LABELS[settings.reset]}.
+          {settings.maxRadius === null ? 'any distance' : `${settings.maxRadius} m`}; resets{' '}
+          {RESET_LABELS[settings.reset]}.
         </p>
       ) : null}
       {placing ? (
         <div className="input-line">
           <span className="small">Click the map where {point.name} goes (Escape cancels).</span>
-          <button className="button" onClick={() => onMode({ kind: 'idle' })}>Cancel</button>
+          <button className="button" onClick={() => onMode({ kind: 'idle' })}>
+            Cancel
+          </button>
         </div>
       ) : (
         <div className="input-line">
-          <button className="button" disabled={mode.kind !== 'idle'} onClick={() => onMode({ kind: 'place', point: point.id })}>
+          <button
+            className="button"
+            disabled={mode.kind !== 'idle'}
+            onClick={() => onMode({ kind: 'place', point: point.id })}
+          >
             {position ? 'Move by clicking' : 'Place'}
           </button>
           {position ? (

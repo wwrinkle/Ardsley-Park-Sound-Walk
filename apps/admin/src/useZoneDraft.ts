@@ -39,7 +39,11 @@ function draftFrom(parsed: ParsedZoneData): Draft {
       };
     }),
     points: BEHAVIORS.flatMap((zone) =>
-      (zone.points ?? []).map(({ id }) => ({ id, zone: zone.id, position: parsed.points.find((p) => p.id === id)?.position ?? null }))
+      (zone.points ?? []).map(({ id }) => ({
+        id,
+        zone: zone.id,
+        position: parsed.points.find((p) => p.id === id)?.position ?? null,
+      })),
     ),
   };
 }
@@ -54,8 +58,15 @@ function closed(corners: LngLat[], counterClockwise: boolean): LngLat[] {
 function fileJson(draft: Draft) {
   const zones = draft.zones.flatMap(({ id, corners, holes, softEdge }) =>
     corners && corners.length >= 3
-      ? [{ id, softEdge, ring: closed(corners, true), holes: holes.filter((h) => h.length >= 3).map((h) => closed(h, false)) }]
-      : []
+      ? [
+          {
+            id,
+            softEdge,
+            ring: closed(corners, true),
+            holes: holes.filter((h) => h.length >= 3).map((h) => closed(h, false)),
+          },
+        ]
+      : [],
   );
   const points = draft.points.flatMap(({ id, position }) => (position ? [{ id, position }] : []));
   return zoneDataFile(zones, points);
@@ -117,14 +128,14 @@ export function useZoneDraft() {
     (change: (draft: Draft) => Draft) => {
       if (current.current) setDraft(change(current.current));
     },
-    [setDraft]
+    [setDraft],
   );
   const edit = useCallback(
     (change: (draft: Draft) => Draft) => {
       checkpoint();
       preview(change);
     },
-    [checkpoint, preview]
+    [checkpoint, preview],
   );
   const undo = useCallback(() => {
     const previous = undoStack.current.pop();

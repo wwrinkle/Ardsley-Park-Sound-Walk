@@ -33,7 +33,8 @@ function zoneDataEndpoint(): Plugin {
         req.on('end', () => {
           try {
             const json = JSON.parse(body);
-            if (json?.type !== 'FeatureCollection' || !Array.isArray(json.features)) throw new Error('not a FeatureCollection');
+            if (json?.type !== 'FeatureCollection' || !Array.isArray(json.features))
+              throw new Error('not a FeatureCollection');
             // Written next to the file and renamed over it, so a failed write can't leave half a file.
             const temp = `${ZONE_DATA}.tmp`;
             fs.writeFileSync(temp, body);

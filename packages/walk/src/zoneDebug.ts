@@ -48,7 +48,7 @@ export function zoneDebugPattern(
   zones: Zone[],
   values: WalkValues,
   debug: ZoneDebug,
-  behaviors: readonly Behavior[] = BEHAVIORS
+  behaviors: readonly Behavior[] = BEHAVIORS,
 ): Pattern {
   const patterns: Pattern[] = [];
   for (const zone of zones) {
@@ -62,10 +62,15 @@ export function zoneDebugPattern(
     const lapPoint = own.find((p) => p.laps !== null);
     const laps = lapPoint ? (values.laps[lapPoint.id]?.laps ?? 0) : null;
     const lap = laps === null ? silence : s('lap').n(Math.min(laps, debug.clips.lap.length - 1));
-    patterns.push(cat(s(zoneClipName(zone.id)), lap).gain(level).late((Math.max(0, index) % 4) / 2));
+    patterns.push(
+      cat(s(zoneClipName(zone.id)), lap)
+        .gain(level)
+        .late((Math.max(0, index) % 4) / 2),
+    );
 
     for (const point of own.filter((p) => p.laps === null)) {
-      const gain = NOISE_GAIN * level * closeness(values.distances[point.id] ?? null, farthestCornerMeters(zone, point));
+      const gain =
+        NOISE_GAIN * level * closeness(values.distances[point.id] ?? null, farthestCornerMeters(zone, point));
       if (gain > 0) patterns.push(s('pink').fast(4).gain(gain));
     }
   }

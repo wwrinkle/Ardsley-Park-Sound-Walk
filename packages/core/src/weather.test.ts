@@ -71,7 +71,10 @@ describe('parseEstimate', () => {
   });
 
   it('goes by the rate when the code shows no precipitation', () => {
-    expect(parseEstimate(estimate({ precipitation: 0.2 })).precipitation).toMatchObject({ type: 'rain', intensity: 'light' });
+    expect(parseEstimate(estimate({ precipitation: 0.2 })).precipitation).toMatchObject({
+      type: 'rain',
+      intensity: 'light',
+    });
     expect(parseEstimate(estimate({ precipitation: 0.2, snowfall: 0.1 })).precipitation?.type).toBe('snow');
   });
 
@@ -95,7 +98,14 @@ describe('parseStation', () => {
       fog: true,
       thunder: false,
       description: 'Light Rain and Fog/Mist',
-      precipitation: { type: 'rain', types: ['rain'], intensity: 'light', showers: false, thunder: false, mmPerHour: 0.5 },
+      precipitation: {
+        type: 'rain',
+        types: ['rain'],
+        intensity: 'light',
+        showers: false,
+        thunder: false,
+        mmPerHour: 0.5,
+      },
     });
     expect(r.windSpeedMs).toBeCloseTo(3.1);
     expect(r.humidityPercent).toBeCloseTo(93.25);
@@ -109,7 +119,7 @@ describe('parseStation', () => {
           { intensity: null, modifier: 'showers', weather: 'small_hail' },
           { intensity: 'light', modifier: 'freezing', weather: 'drizzle' },
         ],
-      })
+      }),
     );
     expect(r.thunder).toBe(true);
     expect(r.fog).toBe(false);

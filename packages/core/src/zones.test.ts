@@ -86,7 +86,10 @@ describe('parseZoneData', () => {
 
   it('rejects open rings, holes outside the outline and non-polygons', () => {
     expect(parseOne({}, SQUARE.slice(0, 4)).errors.join()).toContain('outline must be closed');
-    const outside = { ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, [...HOLE.map(([x, y]) => [x + 0.0015, y])]] } };
+    const outside = {
+      ...zone({}),
+      geometry: { type: 'Polygon', coordinates: [SQUARE, [...HOLE.map(([x, y]) => [x + 0.0015, y])]] },
+    };
     expect(parseZoneData(collection(outside)).errors.join()).toContain('hole 1 must be inside the outline');
     const open = { ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE.slice(0, 3)] } };
     expect(parseZoneData(collection(open)).errors.join()).toContain('hole 1 must be closed');
@@ -107,12 +110,13 @@ describe('parseZoneData', () => {
 
 describe('holes', () => {
   const donut = (properties: object = {}) =>
-    parseZoneData(collection({ ...zone(properties), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } })).zones[0];
+    parseZoneData(collection({ ...zone(properties), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } }))
+      .zones[0];
   const metersPerDegreeLng = 111_320 * Math.cos((40.126 * Math.PI) / 180);
 
   it('turns holes clockwise, and keeps them in the normalized GeoJSON', () => {
     const { zones, geojson } = parseZoneData(
-      collection({ ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } })
+      collection({ ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } }),
     );
     expect(zones[0].holes).toHaveLength(1);
     expect(signedArea(zones[0].holes[0])).toBeLessThan(0);
@@ -146,7 +150,9 @@ describe('holes', () => {
 
 describe('formatZoneData', () => {
   it('writes holes after the outline, keeping one corner per line', () => {
-    const { zones } = parseZoneData(collection({ ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } }));
+    const { zones } = parseZoneData(
+      collection({ ...zone({}), geometry: { type: 'Polygon', coordinates: [SQUARE, HOLE] } }),
+    );
     const text = formatZoneData(zoneDataFile(zones, []));
     expect(text).toContain('     [-75.152, 40.125]\n   ], [\n     [-75.1515, 40.1255],\n');
     expect(parseZoneData(JSON.parse(text)).zones).toEqual(zones);
@@ -157,8 +163,12 @@ describe('formatZoneData', () => {
       collection(
         zone({ softEdge: 12 }),
         { type: 'Feature', properties: { id: 'track' }, geometry: { type: 'Point', coordinates: CENTER } },
-        { type: 'Feature', properties: { id: 'bench' }, geometry: { type: 'Point', coordinates: [-75.1500001, 40.1260004] } }
-      )
+        {
+          type: 'Feature',
+          properties: { id: 'bench' },
+          geometry: { type: 'Point', coordinates: [-75.1500001, 40.1260004] },
+        },
+      ),
     );
     const text = formatZoneData(zoneDataFile(zones, points));
     const again = parseZoneData(JSON.parse(text));
@@ -261,7 +271,14 @@ describe('checkRegistered', () => {
 
   it('finds bad and shared ids, and invalid lap settings', () => {
     const problems = checkRegistered([
-      { id: 'a', name: 'A', points: [{ id: 'Gate', name: 'Gate', kind: 'distance' }, { id: 'b', name: 'B', kind: 'distance' }] },
+      {
+        id: 'a',
+        name: 'A',
+        points: [
+          { id: 'Gate', name: 'Gate', kind: 'distance' },
+          { id: 'b', name: 'B', kind: 'distance' },
+        ],
+      },
       { id: 'b', name: 'B', points: [{ id: 'loop', name: 'Loop', kind: 'lap', laps: { minRadius: -1 } }] },
     ]);
     expect(problems).toEqual([

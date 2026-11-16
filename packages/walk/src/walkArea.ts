@@ -21,7 +21,18 @@ export const WALK_OVERLAY: FeatureCollection = {
     {
       type: 'Feature',
       properties: { kind: 'bounds' },
-      geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [w, s],
+            [e, s],
+            [e, n],
+            [w, n],
+            [w, s],
+          ],
+        ],
+      },
     },
   ],
 };

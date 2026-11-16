@@ -85,12 +85,19 @@ describe('walkPattern', () => {
     ];
     const values = valuesWith(
       { a: 1, b: 0.5, c: 0 },
-      { distances: { near: 12, track: 40, far: 7 }, laps: { track: { laps: 2, progress: 0.5, counting: true } } }
+      { distances: { near: 12, track: 40, far: 7 }, laps: { track: { laps: 2, progress: 0.5, counting: true } } },
     );
     walkPattern(zones, values, withPoints);
     const expected = {
       near: { id: 'near', name: 'Near', zone: 'a', kind: 'distance', distance: 12, laps: null },
-      track: { id: 'track', name: 'Track', zone: 'a', kind: 'lap', distance: 40, laps: { laps: 2, progress: 0.5, counting: true } },
+      track: {
+        id: 'track',
+        name: 'Track',
+        zone: 'a',
+        kind: 'lap',
+        distance: 40,
+        laps: { laps: 2, progress: 0.5, counting: true },
+      },
       // Not placed: no distance yet. Zone c isn't playing, so its point is left out.
       gate: { id: 'gate', name: 'Gate', zone: 'b', kind: 'distance', distance: null, laps: null },
     };

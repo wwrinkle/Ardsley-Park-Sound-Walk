@@ -64,7 +64,9 @@ describe('zoneDebugPattern', () => {
   });
 
   it('starts zones at different times, by their place in the behavior list', () => {
-    const said = events(valuesWith({ zones: { woods: 1, 'inter-field-east': 1 } }), 0, 2).filter((e) => e.value.s !== 'pink');
+    const said = events(valuesWith({ zones: { woods: 1, 'inter-field-east': 1 } }), 0, 2).filter(
+      (e) => e.value.s !== 'pink',
+    );
     expect(said.map((e) => [e.begin, e.value.s])).toEqual([
       [0, 'zone_woods'],
       [1, 'zone_inter_field_east'],
@@ -73,8 +75,11 @@ describe('zoneDebugPattern', () => {
 
   it("says the lap point's completed laps between the names, from lap 0", () => {
     const lapsAfter = (laps: number) =>
-      events(valuesWith({ zones: { 'walking-track': 1 }, laps: { 'track-center': { laps, progress: 0, counting: true } } }), 0, 4)
-        .map((e) => [e.begin, e.value.s, e.value.n]);
+      events(
+        valuesWith({ zones: { 'walking-track': 1 }, laps: { 'track-center': { laps, progress: 0, counting: true } } }),
+        0,
+        4,
+      ).map((e) => [e.begin, e.value.s, e.value.n]);
     expect(events(valuesWith({ zones: { 'walking-track': 1 } }), 0, 2).map((e) => [e.value.s, e.value.n])).toEqual([
       ['zone_walking_track', undefined],
       ['lap', 0],
@@ -87,7 +92,11 @@ describe('zoneDebugPattern', () => {
       [3.5, 'lap', 1],
     ]);
     // Past the last clip it keeps saying the last one rather than wrapping round to "Lap 0".
-    expect(lapsAfter(9).filter((e) => e[1] === 'lap').map((e) => e[2])).toEqual([2, 2]);
+    expect(
+      lapsAfter(9)
+        .filter((e) => e[1] === 'lap')
+        .map((e) => e[2]),
+    ).toEqual([2, 2]);
   });
 
   it("plays its distance point's noise, louder nearer the point, only while its zone plays", () => {
@@ -106,7 +115,9 @@ describe('zoneDebugPattern', () => {
 
 describe('farthestCornerMeters / closeness', () => {
   it("measures to the zone's farthest corner", () => {
-    expect(farthestCornerMeters(zones[0], debug.points[0])).toBeCloseTo(distanceMeters([x, y], [x + 0.001, y + 0.00077]));
+    expect(farthestCornerMeters(zones[0], debug.points[0])).toBeCloseTo(
+      distanceMeters([x, y], [x + 0.001, y + 0.00077]),
+    );
   });
 
   it('is 1 on the point and 0 at the farthest corner and beyond', () => {

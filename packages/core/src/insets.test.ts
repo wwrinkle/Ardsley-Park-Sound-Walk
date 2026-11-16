@@ -33,8 +33,19 @@ describe('insetRings', () => {
     // Two 60 m squares joined by a 10 m wide, 40 m long neck.
     const m = (x: number, y: number): LngLat => [-75.152 + x / metersPerDegreeLng, 40.125 + y / metersPerDegreeLat];
     const dumbbell: Ring = [
-      m(0, 0), m(60, 0), m(60, 25), m(100, 25), m(100, 0), m(160, 0),
-      m(160, 60), m(100, 60), m(100, 35), m(60, 35), m(60, 60), m(0, 60), m(0, 0),
+      m(0, 0),
+      m(60, 0),
+      m(60, 25),
+      m(100, 25),
+      m(100, 0),
+      m(160, 0),
+      m(160, 60),
+      m(100, 60),
+      m(100, 35),
+      m(60, 35),
+      m(60, 60),
+      m(0, 60),
+      m(0, 0),
     ];
     expect(insetRings(dumbbell, 3)).toHaveLength(1);
     expect(insetRings(dumbbell, 10)).toHaveLength(2);

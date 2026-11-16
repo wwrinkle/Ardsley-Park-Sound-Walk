@@ -72,12 +72,7 @@ function adjust(layer: LayerSpecification): LayerSpecification {
     const filter = structuredClone(l.filter) as unknown[];
     const kinds = ((filter[1] as unknown[])[2] as unknown[])[1] as string[];
     kinds.push(...Object.keys(POI_ICONS_ADDED).filter((kind) => !kinds.includes(kind)));
-    const icon = [
-      'match',
-      ['get', 'kind'],
-      ...Object.entries(POI_ICONS_ADDED).flat(),
-      l.layout?.['icon-image'],
-    ];
+    const icon = ['match', ['get', 'kind'], ...Object.entries(POI_ICONS_ADDED).flat(), l.layout?.['icon-image']];
     return { ...l, filter, layout: { ...l.layout, 'icon-image': icon } } as LayerSpecification;
   }
   return layer;
@@ -288,7 +283,10 @@ export function accuracyFeatures(center: LngLat | null, meters: number | null): 
     const a = (i / 48) * 2 * Math.PI;
     ring.push([lng + (meters * Math.cos(a)) / perLng, lat + (meters * Math.sin(a)) / METERS_PER_DEGREE_LAT]);
   }
-  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] };
+  return {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }],
+  };
 }
 
 // A line from the walker to each active distance point in the zone data, carrying the point's zone and laps so the
@@ -298,7 +296,7 @@ export function linkFeatures(
   from: LngLat | null,
   zones: FeatureCollection | undefined,
   activePoints: readonly string[],
-  labels: Readonly<Record<string, string>> = {}
+  labels: Readonly<Record<string, string>> = {},
 ): FeatureCollection {
   const features: Feature[] = [];
   for (const feature of zones?.features ?? []) {
@@ -316,10 +314,18 @@ export function linkFeatures(
     const label = labels[id];
     if (label === undefined) continue;
     if (laps) {
-      features.push({ type: 'Feature', properties: { id, zone, kind: 'laps', label }, geometry: { type: 'Point', coordinates: at } });
+      features.push({
+        type: 'Feature',
+        properties: { id, zone, kind: 'laps', label },
+        geometry: { type: 'Point', coordinates: at },
+      });
     } else if (active) {
       const middle: LngLat = [(from[0] + at[0]) / 2, (from[1] + at[1]) / 2];
-      features.push({ type: 'Feature', properties: { id, zone, kind: 'distance', label }, geometry: { type: 'Point', coordinates: middle } });
+      features.push({
+        type: 'Feature',
+        properties: { id, zone, kind: 'distance', label },
+        geometry: { type: 'Point', coordinates: middle },
+      });
     }
   }
   return features.length > 0 ? { type: 'FeatureCollection', features } : EMPTY;
@@ -350,18 +356,9 @@ export const LINK_LABEL_LAYERS: LayerSpecification[] = [
 // The Protomaps light basemap over the walk's bundled tiles, then English labels, POIs and road/place icons on top.
 // The position and rich layers are added by SoundMap, below the labels (labelsBegin): they change while the map is
 // open (the view, the walker's position), and on native changing the style reloads the whole map.
-export function buildWalkStyle({
-  tilesUrl,
-  overlay,
-  zones,
-  parkLabels,
-  assets,
-}: WalkStyleOptions): StyleSpecification {
+export function buildWalkStyle({ tilesUrl, overlay, zones, parkLabels, assets }: WalkStyleOptions): StyleSpecification {
   const labels = assets
-    ? [
-        PARK_LABELS,
-        ...layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust),
-      ]
+    ? [PARK_LABELS, ...layers('protomaps', FLAVOR, { labelsOnly: true, lang: 'en' }).map(adjust)]
     : [];
   return {
     version: 8,

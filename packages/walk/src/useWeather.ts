@@ -12,7 +12,10 @@ const RETRY_MS = 60 * 1000;
 // The estimate is on a ~3 km grid.
 const MAX_MOVE_M = 1500;
 
-export function useWeather(position: LngLat | null, station: string): { weather: Weather | null; error: string | null } {
+export function useWeather(
+  position: LngLat | null,
+  station: string,
+): { weather: Weather | null; error: string | null } {
   const [weather, setWeather] = useState<Weather | null>(null);
   const [error, setError] = useState<string | null>(null);
   const last = useRef<{ at: number; position: LngLat; ok: boolean } | null>(null);
@@ -22,7 +25,7 @@ export function useWeather(position: LngLat | null, station: string): { weather:
     () => () => {
       mounted.current = false;
     },
-    []
+    [],
   );
 
   useEffect(() => {

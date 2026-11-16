@@ -53,9 +53,7 @@ const LOCALE_UNITS = unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions()
 export default function App() {
   const [started, setStarted] = useState(() => !audioNeedsGesture());
   return (
-    <SafeAreaProvider>
-      {started ? <Walker /> : <StartScreen onStarted={() => setStarted(true)} />}
-    </SafeAreaProvider>
+    <SafeAreaProvider>{started ? <Walker /> : <StartScreen onStarted={() => setStarted(true)} />}</SafeAreaProvider>
   );
 }
 
@@ -169,10 +167,14 @@ function Walker() {
             style={[styles.units, { backgroundColor: bg, borderColor: fg }]}
             onPress={() => setDistanceUnits((u) => (u === 'metric' ? 'us' : 'metric'))}
             accessibilityRole="button"
-            accessibilityLabel={distanceUnits === 'metric' ? 'Distances in meters; show feet' : 'Distances in feet; show meters'}
+            accessibilityLabel={
+              distanceUnits === 'metric' ? 'Distances in meters; show feet' : 'Distances in feet; show meters'
+            }
           >
             <Text style={{ fontSize: 14 }}>
-              <Text style={distanceUnits === 'metric' ? { color: fg, fontWeight: '700' } : { color: '#9ca3af' }}>m</Text>
+              <Text style={distanceUnits === 'metric' ? { color: fg, fontWeight: '700' } : { color: '#9ca3af' }}>
+                m
+              </Text>
               <Text style={{ color: '#9ca3af' }}> / </Text>
               <Text style={distanceUnits === 'us' ? { color: fg, fontWeight: '700' } : { color: '#9ca3af' }}>ft</Text>
             </Text>

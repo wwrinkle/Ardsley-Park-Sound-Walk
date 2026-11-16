@@ -8,8 +8,22 @@ import type { ChoiceRow, MetadataRow, NumberRow, PositionRow, UnitToggle } from 
 
 type Colors = { fg: string; muted: string; border: string; editedBg: string; accent: string; inputBg: string };
 
-const LIGHT: Colors = { fg: '#1a1a1a', muted: '#6b7280', border: '#d1d5db', editedBg: '#fef3c7', accent: '#d97706', inputBg: '#fff' };
-const DARK: Colors = { fg: '#eee', muted: '#9ca3af', border: '#4b5563', editedBg: '#3b2f0b', accent: '#f59e0b', inputBg: '#1f2937' };
+const LIGHT: Colors = {
+  fg: '#1a1a1a',
+  muted: '#6b7280',
+  border: '#d1d5db',
+  editedBg: '#fef3c7',
+  accent: '#d97706',
+  inputBg: '#fff',
+};
+const DARK: Colors = {
+  fg: '#eee',
+  muted: '#9ca3af',
+  border: '#4b5563',
+  editedBg: '#3b2f0b',
+  accent: '#f59e0b',
+  inputBg: '#1f2937',
+};
 
 export function MetadataPanel({
   rows,
@@ -127,10 +141,7 @@ function UnitButton({ units, c }: { units: UnitToggle; c: Colors }) {
     <Pressable style={[styles.button, { borderColor: c.border }]} onPress={units.toggle}>
       <Text style={{ fontSize: 13 }}>
         {units.options.map((option, i) => (
-          <Text
-            key={option}
-            style={i === units.active ? { color: c.fg, fontWeight: '700' } : { color: c.muted }}
-          >
+          <Text key={option} style={i === units.active ? { color: c.fg, fontWeight: '700' } : { color: c.muted }}>
             {i > 0 ? ' / ' : ''}
             {option}
           </Text>
@@ -155,9 +166,21 @@ function PositionInput({ row, c }: { row: PositionRow; c: Colors }) {
   return (
     <View style={[styles.inputLine, styles.noWrap]}>
       <Text style={{ color: c.muted }}>lat</Text>
-      <TextInput {...latDraft} style={input} placeholder="—" placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" />
+      <TextInput
+        {...latDraft}
+        style={input}
+        placeholder="—"
+        placeholderTextColor={c.muted}
+        keyboardType="numbers-and-punctuation"
+      />
       <Text style={{ color: c.muted }}>lng</Text>
-      <TextInput {...lngDraft} style={input} placeholder="—" placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" />
+      <TextInput
+        {...lngDraft}
+        style={input}
+        placeholder="—"
+        placeholderTextColor={c.muted}
+        keyboardType="numbers-and-punctuation"
+      />
     </View>
   );
 }

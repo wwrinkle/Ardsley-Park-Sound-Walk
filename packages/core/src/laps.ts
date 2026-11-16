@@ -46,12 +46,15 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 // The `laps` property of a point, with defaults filled in. `zone` is the point's zone (null for a global point).
 export function parseLapSettings(raw: unknown, zone: string | null, problems: string[]): LapSettings | null {
   if (!isObject(raw)) {
-    problems.push(`laps must be an object (${Object.keys(LAP_DEFAULTS).join(', ')}, all optional), got ${JSON.stringify(raw)}`);
+    problems.push(
+      `laps must be an object (${Object.keys(LAP_DEFAULTS).join(', ')}, all optional), got ${JSON.stringify(raw)}`,
+    );
     return null;
   }
   const count = problems.length;
   for (const key of Object.keys(raw)) {
-    if (!(key in LAP_DEFAULTS)) problems.push(`unknown laps setting "${key}" (known: ${Object.keys(LAP_DEFAULTS).join(', ')})`);
+    if (!(key in LAP_DEFAULTS))
+      problems.push(`unknown laps setting "${key}" (known: ${Object.keys(LAP_DEFAULTS).join(', ')})`);
   }
   const settings = { ...LAP_DEFAULTS, ...raw } as LapSettings;
   const { minRadius, maxRadius, direction, reset } = settings;
@@ -59,7 +62,9 @@ export function parseLapSettings(raw: unknown, zone: string | null, problems: st
     problems.push(`laps.minRadius must be a number of meters, 0 or more, got ${JSON.stringify(minRadius)}`);
   }
   if (maxRadius !== null && (typeof maxRadius !== 'number' || !Number.isFinite(maxRadius) || maxRadius <= minRadius)) {
-    problems.push(`laps.maxRadius must be null or a number of meters above minRadius, got ${JSON.stringify(maxRadius)}`);
+    problems.push(
+      `laps.maxRadius must be null or a number of meters above minRadius, got ${JSON.stringify(maxRadius)}`,
+    );
   }
   if (!LAP_DIRECTIONS.includes(direction)) {
     problems.push(`laps.direction must be one of ${LAP_DIRECTIONS.join(', ')}, got ${JSON.stringify(direction)}`);
@@ -103,7 +108,7 @@ export function trackLaps(
   position: LngLat,
   points: DistancePoint[],
   insideZones: ReadonlySet<string>,
-  state: ReadonlyMap<string, LapState>
+  state: ReadonlyMap<string, LapState>,
 ): { counts: LapCount[]; state: Map<string, LapState> } {
   const next = new Map<string, LapState>();
   const counts: LapCount[] = [];
@@ -127,7 +132,7 @@ function stepLaps(
   point: DistancePoint,
   { minRadius, maxRadius, direction, reset }: LapSettings,
   insideZones: ReadonlySet<string>,
-  prev: LapState
+  prev: LapState,
 ): LapState {
   // Out of the zone: paused, keeping the lap in progress (or everything, with reset "zoneExit", starts again).
   if (point.zone !== null && !insideZones.has(point.zone)) {
@@ -135,7 +140,8 @@ function stepLaps(
   }
   const [east, north] = offsetMeters(point.position, position);
   const radius = Math.hypot(east, north);
-  if (radius < minRadius || (maxRadius !== null && radius > maxRadius)) return { laps: prev.laps, turns: 0, bearing: null };
+  if (radius < minRadius || (maxRadius !== null && radius > maxRadius))
+    return { laps: prev.laps, turns: 0, bearing: null };
 
   const bearing = Math.atan2(north, east);
   let { laps, turns } = prev;

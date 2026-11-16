@@ -94,7 +94,16 @@ export type LiveInputs = {
   weather: Weather | null;
 };
 
-export function liveValues({ position, speedMs, zones, levels, distances, points, laps, weather }: LiveInputs): WalkValues {
+export function liveValues({
+  position,
+  speedMs,
+  zones,
+  levels,
+  distances,
+  points,
+  laps,
+  weather,
+}: LiveInputs): WalkValues {
   const values: WalkValues = { position, speedMs, zones: {}, distances: {}, laps: {}, weather };
   for (const zone of zones) values.zones[zone.id] = 0;
   for (const { zone, level } of levels) values.zones[zone.id] = level;

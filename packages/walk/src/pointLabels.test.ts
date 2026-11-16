@@ -22,7 +22,11 @@ const values = (zones: Record<string, number>): WalkValues => ({
 describe('pointLabels', () => {
   it("labels the active distance points' distances and every lap point's laps", () => {
     expect(activePointIds(POINTS, values({ park: 1 }))).toEqual(['bench', 'far']);
-    expect(pointLabels(POINTS, values({ park: 1 }), 'metric')).toEqual({ bench: '45 m', track: '3 laps', far: '400 m' });
+    expect(pointLabels(POINTS, values({ park: 1 }), 'metric')).toEqual({
+      bench: '45 m',
+      track: '3 laps',
+      far: '400 m',
+    });
   });
 
   it('uses the units given', () => {

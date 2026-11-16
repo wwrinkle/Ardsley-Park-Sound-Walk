@@ -32,7 +32,14 @@ const WEATHER: Weather = {
   station: { id: 'KPNE', name: 'Northeast Philadelphia Airport', observedAt: '2026-09-29T00:54:00+00:00' },
 };
 
-const RAIN: Precipitation = { type: 'rain', types: ['rain'], intensity: 'light', showers: false, thunder: false, mmPerHour: 1 };
+const RAIN: Precipitation = {
+  type: 'rain',
+  types: ['rain'],
+  intensity: 'light',
+  showers: false,
+  thunder: false,
+  mmPerHour: 1,
+};
 
 const live = liveValues({
   position: [-75.15, 40.126],

@@ -113,7 +113,7 @@ export async function fetchWeather(
   position: LngLat,
   stationId: string,
   fetchFn: typeof fetch = fetch,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): Promise<Weather> {
   const [estimate, station] = await Promise.allSettled([
     getJson(estimateUrl(position), fetchFn).then(parseEstimate),
@@ -125,7 +125,7 @@ export async function fetchWeather(
   return combineWeather(
     estimate.status === 'fulfilled' ? estimate.value : null,
     station.status === 'fulfilled' ? station.value : null,
-    now
+    now,
   );
 }
 
@@ -212,12 +212,19 @@ const CODES: Record<number, CodeInfo> = {
   85: { description: 'Light snow showers', precipitation: ['snow', 'light', { showers: true }] },
   86: { description: 'Heavy snow showers', precipitation: ['snow', 'heavy', { showers: true }] },
   95: { description: 'Thunderstorm', precipitation: ['rain', 'moderate', { showers: true, thunder: true }] },
-  96: { description: 'Thunderstorm with light hail', precipitation: ['hail', 'moderate', { showers: true, thunder: true }] },
-  99: { description: 'Thunderstorm with heavy hail', precipitation: ['hail', 'heavy', { showers: true, thunder: true }] },
+  96: {
+    description: 'Thunderstorm with light hail',
+    precipitation: ['hail', 'moderate', { showers: true, thunder: true }],
+  },
+  99: {
+    description: 'Thunderstorm with heavy hail',
+    precipitation: ['hail', 'heavy', { showers: true, thunder: true }],
+  },
 };
 
 const ORDER: PrecipitationIntensity[] = ['light', 'moderate', 'heavy'];
-const heavier = (a: PrecipitationIntensity, b: PrecipitationIntensity) => (ORDER.indexOf(a) >= ORDER.indexOf(b) ? a : b);
+const heavier = (a: PrecipitationIntensity, b: PrecipitationIntensity) =>
+  ORDER.indexOf(a) >= ORDER.indexOf(b) ? a : b;
 
 // Rain-rate bands (American Meteorological Society): light below 2.5 mm/h, heavy above 7.6 mm/h.
 function intensityForRate(mmPerHour: number): PrecipitationIntensity {
@@ -253,7 +260,14 @@ export function parseEstimate(json: unknown): Reading {
   } else if (mmPerHour > 0) {
     // Precipitation without a matching weather code: go by the rate, and snowfall for the type.
     const type = num('snowfall') > 0 ? 'snow' : 'rain';
-    precipitation = { type, types: [type], intensity: intensityForRate(mmPerHour), showers: false, thunder: false, mmPerHour };
+    precipitation = {
+      type,
+      types: [type],
+      intensity: intensityForRate(mmPerHour),
+      showers: false,
+      thunder: false,
+      mmPerHour,
+    };
   }
 
   return {

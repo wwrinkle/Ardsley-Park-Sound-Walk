@@ -46,13 +46,20 @@ const registered = (laps?: unknown) => [
   {
     id: 'park',
     name: 'Park',
-    points: [laps === undefined ? { id: 'track', name: 'Track', kind: 'distance' as const } : { id: 'track', name: 'Track', kind: 'lap' as const, laps: laps as object }],
+    points: [
+      laps === undefined
+        ? { id: 'track', name: 'Track', kind: 'distance' as const }
+        : { id: 'track', name: 'Track', kind: 'lap' as const, laps: laps as object },
+    ],
   },
 ];
 
 function parsePoint({ laps }: { laps?: unknown } = {}) {
   const TRACK = { type: 'Feature', properties: { id: 'track' }, geometry: { type: 'Point', coordinates: CENTER } };
-  const { points, errors, geojson } = parseZoneData({ type: 'FeatureCollection', features: [ZONE, TRACK] }, registered(laps));
+  const { points, errors, geojson } = parseZoneData(
+    { type: 'FeatureCollection', features: [ZONE, TRACK] },
+    registered(laps),
+  );
   return { point: points[0] as DistancePoint | undefined, errors, geojson };
 }
 

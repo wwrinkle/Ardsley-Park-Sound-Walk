@@ -13,15 +13,15 @@ export function useMetadata(walk: Walk, defaultUnits: UnitSystem): MetadataRow[]
         ...current,
         [rowId]: (current[rowId] ?? defaultUnits) === 'metric' ? 'us' : 'metric',
       })),
-    [defaultUnits]
+    [defaultUnits],
   );
   const { values, live, isEdited, setOverride } = walk;
   return useMemo(
     () =>
       metadataRows(
         { values, live, isEdited, setOverride },
-        { systemFor: (rowId) => chosen[rowId] ?? defaultUnits, toggle }
+        { systemFor: (rowId) => chosen[rowId] ?? defaultUnits, toggle },
       ),
-    [values, live, isEdited, setOverride, chosen, defaultUnits, toggle]
+    [values, live, isEdited, setOverride, chosen, defaultUnits, toggle],
   );
 }

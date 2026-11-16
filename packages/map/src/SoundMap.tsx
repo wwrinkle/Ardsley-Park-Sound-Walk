@@ -2,7 +2,15 @@
 // well as the walker's web build. Metro picks SoundMap.native.tsx on iOS and Android.
 /// <reference path="./css.d.ts" />
 import { useEffect, useRef, useState } from 'react';
-import { addProtocol, setWorkerUrl, Map as MapLibreMap, Marker, type GeoJSONSource, type LngLat as MapLngLat, type MapOptions } from 'maplibre-gl';
+import {
+  addProtocol,
+  setWorkerUrl,
+  Map as MapLibreMap,
+  Marker,
+  type GeoJSONSource,
+  type LngLat as MapLngLat,
+  type MapOptions,
+} from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -52,9 +60,12 @@ export type WebSoundMapProps = SoundMapProps & {
 
 // The dot: solid while it follows GPS, hollow once dragged away.
 function stylePin(el: HTMLElement, moved: boolean) {
-  Object.assign(el.style, moved
-    ? { backgroundColor: '#ffffff', border: `5px solid ${PIN_COLOR}` }
-    : { backgroundColor: PIN_COLOR, border: '3px solid #ffffff' });
+  Object.assign(
+    el.style,
+    moved
+      ? { backgroundColor: '#ffffff', border: `5px solid ${PIN_COLOR}` }
+      : { backgroundColor: PIN_COLOR, border: '3px solid #ffffff' },
+  );
 }
 
 export function SoundMap({
@@ -108,13 +119,20 @@ export function SoundMap({
       m.addSource(POSITION_SOURCE, { type: 'geojson', data: accuracyFeatures(null, null) });
       m.addSource(LINKS_SOURCE, { type: 'geojson', data: linkFeatures(null, undefined, []) });
       const before = labelsBegin(assets);
-      for (const layer of [...POSITION_LAYERS, ...RICH_LAYERS]) m.addLayer(layer as Parameters<MapLibreMap['addLayer']>[0], before);
+      for (const layer of [...POSITION_LAYERS, ...RICH_LAYERS])
+        m.addLayer(layer as Parameters<MapLibreMap['addLayer']>[0], before);
       // The point labels go on top of everything (they need the fonts, which web always has).
       for (const layer of LINK_LABEL_LAYERS) m.addLayer(layer as Parameters<MapLibreMap['addLayer']>[0]);
       setReady(true);
     });
     const el = document.createElement('div');
-    Object.assign(el.style, { width: '22px', height: '22px', borderRadius: '50%', boxSizing: 'border-box', cursor: 'grab' });
+    Object.assign(el.style, {
+      width: '22px',
+      height: '22px',
+      borderRadius: '50%',
+      boxSizing: 'border-box',
+      cursor: 'grab',
+    });
     const mk = new Marker({ element: el, draggable: true }).setLngLat([bounds[0], bounds[1]]).addTo(m);
     const emit = (lngLat: MapLngLat) => latest.current.onPinChange([lngLat.lng, lngLat.lat]);
     mk.on('drag', () => emit(mk.getLngLat()));
@@ -159,7 +177,9 @@ export function SoundMap({
 
   useEffect(() => {
     if (!ready) return;
-    map.current?.getSource<GeoJSONSource>(POSITION_SOURCE)?.setData(accuracyFeatures(pinMoved ? null : pin, accuracyMeters));
+    map.current
+      ?.getSource<GeoJSONSource>(POSITION_SOURCE)
+      ?.setData(accuracyFeatures(pinMoved ? null : pin, accuracyMeters));
   }, [pin, pinMoved, accuracyMeters, ready]);
 
   const activeKey = activePoints.join(',');

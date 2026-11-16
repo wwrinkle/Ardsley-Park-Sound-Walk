@@ -52,18 +52,18 @@ export function SoundMap({
   }, []);
   const mapStyle = useMemo(
     () => buildWalkStyle({ tilesUrl, overlay, zones, parkLabels, assets }),
-    [tilesUrl, overlay, zones, parkLabels, assets]
+    [tilesUrl, overlay, zones, parkLabels, assets],
   );
   const accuracy = useMemo(
     () => accuracyFeatures(pinMoved ? null : pin, accuracyMeters),
-    [pin, pinMoved, accuracyMeters]
+    [pin, pinMoved, accuracyMeters],
   );
   const activeKey = activePoints.join(',');
   const labelsKey = JSON.stringify(pointLabels ?? {});
   const links = useMemo(
     () => linkFeatures(pin, zones, activePoints, pointLabels),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- activeKey and labelsKey stand for activePoints and pointLabels
-    [pin, zones, activeKey, labelsKey]
+    [pin, zones, activeKey, labelsKey],
   );
   if (assets === undefined) return <View style={styles.map} />;
   const beforeId = labelsBegin(assets);
@@ -86,9 +86,7 @@ export function SoundMap({
       <GeoJSONSource id={LINKS_SOURCE} data={links}>
         {rich ? RICH_LINK_LAYERS.map(layer) : null}
         {/* The point labels, on top of everything; they need the fonts. */}
-        {rich && assets
-          ? LINK_LABEL_LAYERS.map((spec) => <Layer key={spec.id} {...(spec as LayerProps)} />)
-          : null}
+        {rich && assets ? LINK_LABEL_LAYERS.map((spec) => <Layer key={spec.id} {...(spec as LayerProps)} />) : null}
       </GeoJSONSource>
       {pin ? (
         <ViewAnnotation

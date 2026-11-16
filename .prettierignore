@@ -1,0 +1,5 @@
+apps/walker/android/
+apps/walker/ios/
+build/
+walk-data/
+package-lock.json

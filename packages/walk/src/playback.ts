@@ -33,7 +33,7 @@ export function walkPattern(zones: Zone[], values: WalkValues, behaviors: readon
 export function activePoints(
   playing: Zone[],
   values: WalkValues,
-  behaviors: readonly Behavior[] = BEHAVIORS
+  behaviors: readonly Behavior[] = BEHAVIORS,
 ): Record<string, PointValue> {
   const points: Record<string, PointValue> = {};
   for (const zone of playing) {

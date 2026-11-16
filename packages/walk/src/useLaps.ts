@@ -14,7 +14,9 @@ export function useLaps(position: LngLat | null, points: DistancePoint[], inside
   const [tracked, setTracked] = useState<Tracked>({ position: null, points, state: new Map(), counts: [] });
   if (tracked.position === position && tracked.points === points) return tracked.counts;
   // A new position: step the counts on from the last one (React's pattern for state that follows a changing input).
-  const next = position ? trackLaps(position, points, insideZones, tracked.state) : { counts: tracked.counts, state: tracked.state };
+  const next = position
+    ? trackLaps(position, points, insideZones, tracked.state)
+    : { counts: tracked.counts, state: tracked.state };
   setTracked({ position, points, ...next });
   return next.counts;
 }

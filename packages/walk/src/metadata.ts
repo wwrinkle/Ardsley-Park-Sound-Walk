@@ -108,7 +108,7 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
     quantity: Quantity,
     value: number | null | undefined,
     liveValue: number | null | undefined,
-    noLive: string
+    noLive: string,
   ): NumberRow => {
     const system = units.systemFor(id);
     const unit = unitLabel(quantity, system);
@@ -153,9 +153,17 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
       'temperature',
       weather?.temperatureC,
       liveWeather?.temperatureC,
-      'no reading'
+      'no reading',
     ),
-    quantityRow('windSpeed', 'Wind speed', 'weather:windSpeedMs', 'speed', weather?.windSpeedMs, liveWeather?.windSpeedMs, 'no reading'),
+    quantityRow(
+      'windSpeed',
+      'Wind speed',
+      'weather:windSpeedMs',
+      'speed',
+      weather?.windSpeedMs,
+      liveWeather?.windSpeedMs,
+      'no reading',
+    ),
     {
       id: 'windDirection',
       label: 'Wind from',
@@ -197,7 +205,7 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
                 showers: precipitation?.showers ?? false,
                 thunder: precipitation?.thunder ?? false,
                 mmPerHour: null,
-              }
+              },
         ),
     },
   ];
@@ -213,8 +221,7 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
       live: liveWeather ? precipitationLabel(liveWeather.precipitation) : 'no reading',
       canRevert: true,
       revert: () => setOverride('weather:precipitation', undefined),
-      set: (v) =>
-        setOverride('weather:precipitation', { ...precipitation, intensity: v as PrecipitationIntensity }),
+      set: (v) => setOverride('weather:precipitation', { ...precipitation, intensity: v as PrecipitationIntensity }),
     });
   }
   return rows;

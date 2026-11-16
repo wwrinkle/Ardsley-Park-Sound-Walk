@@ -69,7 +69,13 @@ function Admin() {
   const points = useMemo(() => parsed?.points ?? [], [parsed]);
   const zoneGeoJSON = (parsed?.geojson as FeatureCollection | undefined) ?? NO_FEATURES;
 
-  const walk = useWalk({ fix: null, zones, points, weatherStation: WEATHER_STATION, initialOverrides: INITIAL_OVERRIDES });
+  const walk = useWalk({
+    fix: null,
+    zones,
+    points,
+    weatherStation: WEATHER_STATION,
+    initialOverrides: INITIAL_OVERRIDES,
+  });
   const rows = useMetadata(walk, LOCALE_UNITS);
   const { values, live } = walk;
   const activePoints = activePointIds(points, values);
@@ -112,7 +118,7 @@ function Admin() {
       }
       setMode({ kind: 'idle' });
     },
-    [selection, mode, edit]
+    [selection, mode, edit],
   );
   const onPlaced = useCallback(
     (position: LngLat | null) => {
@@ -122,7 +128,7 @@ function Admin() {
       }
       setMode({ kind: 'idle' });
     },
-    [mode, edit]
+    [mode, edit],
   );
   useZoneEditing({ map, draft, selection, mode, zoneDraft, onDrawn, onPlaced });
 
@@ -181,7 +187,12 @@ function Admin() {
           <span className="muted"> / </span>
           <span className={distanceUnits === 'us' ? 'unit-on' : 'muted'}>ft</span>
         </button>
-        <button className="mute" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+        <button
+          className="mute"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+          title={muted ? 'Unmute' : 'Mute'}
+        >
           {muted ? '🔇' : '🔊'}
         </button>
       </div>
@@ -194,19 +205,33 @@ function Admin() {
       <div className="panel">
         <div className="panel-head">
           <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'metadata'} className={`tab${tab === 'metadata' ? ' on' : ''}`} onClick={() => showTab('metadata')}>
+            <button
+              role="tab"
+              aria-selected={tab === 'metadata'}
+              className={`tab${tab === 'metadata' ? ' on' : ''}`}
+              onClick={() => showTab('metadata')}
+            >
               Metadata
             </button>
-            <button role="tab" aria-selected={tab === 'zones'} className={`tab${tab === 'zones' ? ' on' : ''}`} onClick={() => showTab('zones')}>
+            <button
+              role="tab"
+              aria-selected={tab === 'zones'}
+              className={`tab${tab === 'zones' ? ' on' : ''}`}
+              onClick={() => showTab('zones')}
+            >
               Zones{dirty ? ' •' : ''}
             </button>
           </div>
           {tab === 'metadata' && anyEdited ? (
-            <button className="button accent" onClick={walk.revertAll}>Revert all</button>
+            <button className="button accent" onClick={walk.revertAll}>
+              Revert all
+            </button>
           ) : null}
           {tab === 'zones' ? (
             <div className="actions">
-              {save.message && !dirty ? <span className={`small ${save.status === 'failed' ? 'error' : 'muted'}`}>{save.message}</span> : null}
+              {save.message && !dirty ? (
+                <span className={`small ${save.status === 'failed' ? 'error' : 'muted'}`}>{save.message}</span>
+              ) : null}
               {save.status === 'failed' && dirty ? <span className="small error">{save.message}</span> : null}
               <button className="button" disabled={!canUndo || mode.kind !== 'idle'} onClick={undo} title="Ctrl+Z">
                 Undo
@@ -228,7 +253,14 @@ function Admin() {
         {tab === 'metadata' ? (
           <MetadataPanel rows={rows} note={walk.weatherError ? `Weather: ${walk.weatherError}` : null} />
         ) : (
-          <ZonesPanel zoneDraft={zoneDraft} values={values} selection={selection} onSelect={select} mode={mode} onMode={setMode} />
+          <ZonesPanel
+            zoneDraft={zoneDraft}
+            values={values}
+            selection={selection}
+            onSelect={select}
+            mode={mode}
+            onMode={setMode}
+          />
         )}
       </div>
     </div>
