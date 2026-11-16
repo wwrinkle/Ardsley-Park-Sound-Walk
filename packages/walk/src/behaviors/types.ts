@@ -30,8 +30,9 @@ export type BehaviorContext = {
   // The points of every zone playing now, this one's and the others', by id: `points.playground?.distance`. A
   // point is here exactly while its zone plays; its distance is null until it's placed in the admin.
   points: Record<string, PointValue>;
-  // Everything a pattern may act on: other zones' levels, all distances, laps, weather (values.ts).
-  values: WalkValues;
+  // Everything the walk knows now, which a pattern may act on: position, speed, every zone's level, all distances,
+  // laps, weather (WalkValues, values.ts): `walk.weather?.windSpeedMs`.
+  walk: WalkValues;
 };
 
 // What a behavior plays: any calculation, then one pattern. Called again whenever the walk's values change, so it

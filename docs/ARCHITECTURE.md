@@ -317,8 +317,8 @@ walk-data/
     zone and its points: the admin lists them, and `zone-data.json` places them by id. Zone and point ids share one
     namespace and must be unique (`checkRegistered`); renaming an id leaves its position behind.
     Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
-  - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and all the walk's
-    `values`. `points` holds the points of **every zone playing now**, its own and the others', by id
+  - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and **`walk`**, all
+    the walk's values (position, speed, zone levels, distances, laps, weather). `points` holds the points of **every zone playing now**, its own and the others', by id
     (`points['track-center']?.laps`), each with `name`, `zone`, `kind`, live `distance` in meters (null until placed)
     and `laps`, a lap point's `{ laps, progress, counting }` or null. A point is there exactly while its zone plays, so
     another zone's point needs `?.`.

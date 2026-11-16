@@ -125,7 +125,7 @@ describe('walkPattern', () => {
         };
       }
       for (const pts of [{}, points]) {
-        const pattern = b.sound({ level: 0.5, zone: zone(b.id), points: pts, values: valuesWith({ [b.id]: 0.5 }) });
+        const pattern = b.sound({ level: 0.5, zone: zone(b.id), points: pts, walk: valuesWith({ [b.id]: 0.5 }) });
         expect(isPattern(pattern)).toBe(true);
         expect(() => firstCycle(pattern)).not.toThrow();
       }

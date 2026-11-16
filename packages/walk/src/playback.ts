@@ -18,7 +18,7 @@ export function walkPattern(zones: Zone[], values: WalkValues, behaviors: readon
     }
     // One broken behavior shouldn't silence the rest of the walk.
     try {
-      const pattern = behavior.sound({ level: values.zones[zone.id], zone, points, values });
+      const pattern = behavior.sound({ level: values.zones[zone.id], zone, points, walk: values });
       if (isPattern(pattern)) patterns.push(pattern);
       else console.warn(`[walk] zone ${zone.id} returned ${String(pattern)}, not a pattern`);
     } catch (err) {
