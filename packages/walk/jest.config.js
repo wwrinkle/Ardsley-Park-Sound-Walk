@@ -1,4 +1,5 @@
-// Plain TypeScript tests of the pure modules (values.ts, metadata.ts, playback.ts); the hooks are left to the apps.
+// Plain TypeScript tests of the pure modules (values.ts, metadata.ts, playback.ts, weatherService.ts, ...); the hooks
+// are left to the apps.
 // Strudel and its dependencies are ES modules (.mjs), so they are transformed too. Strudel's bundle reads
 // import.meta.url for its clock worker, which the tests never start: importMetaStub.js makes it parse as CommonJS.
 module.exports = {

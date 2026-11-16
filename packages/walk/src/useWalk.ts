@@ -8,6 +8,7 @@ import { pointDistances, type DistancePoint, type Fix, type LngLat, type Zone } 
 import type { PositionSource } from './position';
 import { useLaps } from './useLaps';
 import { useWeather } from './useWeather';
+import { createWeatherService } from './weatherService';
 import { useZoneLevels } from './useZoneLevels';
 import {
   applyOverrides,
@@ -53,7 +54,9 @@ export function useWalk({ fix, zones, points, weatherStation, initialOverrides }
 
   const { levels, inside } = useZoneLevels(position, zones, source);
   const laps = useLaps(position, points, inside);
-  const { weather, error: weatherError } = useWeather(position, weatherStation);
+  // One weather service per station; it keeps its reading across renders and remounts (weatherService.ts).
+  const weatherService = useMemo(() => createWeatherService(weatherStation), [weatherStation]);
+  const { weather, error: weatherError } = useWeather(weatherService, position);
 
   const live = useMemo(
     () =>

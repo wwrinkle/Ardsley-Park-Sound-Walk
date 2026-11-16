@@ -318,10 +318,10 @@ walk-data/
     namespace and must be unique (`checkRegistered`); renaming an id leaves its position behind.
     Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
   - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and **`walk`**, all
-    the walk's values (position, speed, zone levels, distances, laps, weather). `points` holds the points of **every zone playing now**, its own and the others', by id
-    (`points['track-center']?.laps`), each with `name`, `zone`, `kind`, live `distance` in meters (null until placed)
-    and `laps`, a lap point's `{ laps, progress, counting }` or null. A point is there exactly while its zone plays, so
-    another zone's point needs `?.`.
+    the walk's values (position, speed, zone levels, distances, laps, weather). `points` holds the points of **every
+    zone playing now**, its own and the others', by id (`points['track-center']?.laps`), each with `name`, `zone`,
+    `kind`, live `distance` in meters (null until placed) and `laps`, a lap point's `{ laps, progress, counting }` or
+    null. A point is there exactly while its zone plays, so another zone's point needs `?.`.
   - **The walk's zones** (provisioned 2026-09-29 from OpenStreetMap; every behavior plays `silence` for now):
     `ardsley-park` (the park, soft edge 30 m, less the parking loop and restroom at the Tennis and Jefferson
     corner: its western edge is one straight line, set 6 m outside the walking path), `woods` (from the park's
