@@ -20,13 +20,15 @@ export function useWeather(
   const [error, setError] = useState<string | null>(null);
   const last = useRef<{ at: number; position: LngLat; ok: boolean } | null>(null);
   const inFlight = useRef(false);
+  // Set on every mount, not just initialized: StrictMode (the admin) mounts, unmounts and mounts again, and a flag left
+  // false by that first cleanup dropped every reading.
   const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (!position || inFlight.current) return;
