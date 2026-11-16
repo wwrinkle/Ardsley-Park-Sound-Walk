@@ -6,7 +6,10 @@ module.exports = {
   transform: {
     '\\.(ts|m?js)$': [
       'babel-jest',
-      { presets: ['@babel/preset-typescript'], plugins: [require.resolve('./importMetaStub'), '@babel/plugin-transform-modules-commonjs'] },
+      {
+        presets: ['@babel/preset-typescript'],
+        plugins: [require.resolve('./importMetaStub'), '@babel/plugin-transform-modules-commonjs'],
+      },
     ],
   },
   moduleFileExtensions: ['ts', 'js', 'mjs', 'json'],

@@ -44,12 +44,12 @@ runs stock Strudel directly (section 3.4).
 
 ### 3.1 Layers
 
-| Layer | Role | Where |
-|---|---|---|
-| `@strudel/core`, `@strudel/mini`, `@strudel/webaudio`, `superdough` | Pattern language, scheduler, sound engine. Used **unmodified**. | npm |
-| **rn-strudel** (AGPL-3.0) | Makes superdough run on React Native: its 11 worklet processors ported (JS reference + C++ kernels), native wave-shaper versions of shape/distort/crush, working delay/reverb, crackle pool, the `@kabelsalat/web` packaging fix, and `initStrudel()`. | `~/Projects/rn-strudel` |
-| **rn-web-audio-compat** (MIT) | Generic Web Audio on React Native: `AudioWorkletNode` shim, `DynamicsCompressorNode`, channel merger/splitter, browser-style globals, `LiveAudioParam` automation, C++ kernel registry, FDN reverb, native scheduler clock, background playback, render-time meter, fixes to react-native-audio-api. | `~/Projects/rn-web-audio-compat` |
-| **react-native-audio-api** (RNAA) | Native audio graph (CoreAudio / Oboe), render thread, built-in nodes, worklet nodes. | npm, pinned `0.13.5` |
+| Layer                                                               | Role                                                                                                                                                                                                                                                                                                 | Where                            |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `@strudel/core`, `@strudel/mini`, `@strudel/webaudio`, `superdough` | Pattern language, scheduler, sound engine. Used **unmodified**.                                                                                                                                                                                                                                      | npm                              |
+| **rn-strudel** (AGPL-3.0)                                           | Makes superdough run on React Native: its 11 worklet processors ported (JS reference + C++ kernels), native wave-shaper versions of shape/distort/crush, working delay/reverb, crackle pool, the `@kabelsalat/web` packaging fix, and `initStrudel()`.                                               | `~/Projects/rn-strudel`          |
+| **rn-web-audio-compat** (MIT)                                       | Generic Web Audio on React Native: `AudioWorkletNode` shim, `DynamicsCompressorNode`, channel merger/splitter, browser-style globals, `LiveAudioParam` automation, C++ kernel registry, FDN reverb, native scheduler clock, background playback, render-time meter, fixes to react-native-audio-api. | `~/Projects/rn-web-audio-compat` |
+| **react-native-audio-api** (RNAA)                                   | Native audio graph (CoreAudio / Oboe), render thread, built-in nodes, worklet nodes.                                                                                                                                                                                                                 | npm, pinned `0.13.5`             |
 
 **License boundary:** nothing derived from superdough (JS or C++) may go into rn-web-audio-compat. Anything ported
 from superdough lives in rn-strudel.
@@ -60,9 +60,9 @@ Both libraries are public GitHub repos, installed from there (`github:wwrinkle/<
 ### 3.2 Startup order
 
 ```ts
-import 'rn-strudel/environment';            // must be the FIRST import: browser-style globals
-import { initStrudel } from 'rn-strudel';   // before any @strudel/* or superdough module evaluates
-const { scheduler } = await initStrudel();  // from a user gesture
+import 'rn-strudel/environment'; // must be the FIRST import: browser-style globals
+import { initStrudel } from 'rn-strudel'; // before any @strudel/* or superdough module evaluates
+const { scheduler } = await initStrudel(); // from a user gesture
 ```
 
 The globals have to exist before superdough's modules evaluate, because those modules probe for browser globals at
@@ -85,11 +85,11 @@ exactly `0.13.5` until the patch is ported to a newer version.
 
 Each worklet processor exists in up to three forms, chosen at runtime:
 
-| Form | Used for | Audio-thread cost |
-|---|---|---|
-| C++ kernel inside RNAA's worklet node | coarse, transient, djf, ladder, lfo, envelope, pulse, supersaw, compressor, feedback delay, FDN reverb | Native, no JS |
-| Built-in nodes (`WaveShaperNode` + gains) | shape, distort, crush | Native, no JS |
-| JS worklet (`process()` in the worklet runtime) | Reference implementation and A/B fallback | High: roughly 10–20% of the block budget per voice on a Pixel 10 |
+| Form                                            | Used for                                                                                               | Audio-thread cost                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| C++ kernel inside RNAA's worklet node           | coarse, transient, djf, ladder, lfo, envelope, pulse, supersaw, compressor, feedback delay, FDN reverb | Native, no JS                                                    |
+| Built-in nodes (`WaveShaperNode` + gains)       | shape, distort, crush                                                                                  | Native, no JS                                                    |
+| JS worklet (`process()` in the worklet runtime) | Reference implementation and A/B fallback                                                              | High: roughly 10–20% of the block budget per voice on a Pixel 10 |
 
 The JS versions are the spec. C++ kernels are checked against them for bit-close output by the parity harness
 (`npm run parity` in each library). The fallbacks are selected with `setNativeProcessorsEnabled(false)`.
@@ -114,18 +114,18 @@ audio from a user gesture.
 These are platform limits the code must respect. Each one produced a silent failure or a crash before it was found.
 Details are in the libraries' `docs/FINDINGS.md`.
 
-| Rule | What happens otherwise |
-|---|---|
+| Rule                                                                                                                                                                                            | What happens otherwise                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | A JS worklet's `process()` references only its arguments, its own locals and true globals. Helpers go **inside** it; any separate helper function it calls needs its own `'worklet'` directive. | Silent failure, or the whole app aborts on the audio thread. Jest parity tests cannot catch this. |
-| Wrap the whole body of every worklet callback in `try/catch`. | Uncaught exception becomes `std::terminate`, and the app dies with no log. |
-| No graph cycles. Build feedback inside one worklet or kernel. | RNAA silently refuses the edge, so there are no repeats. |
-| Keep an upstream source running for any tail (delay, reverb, release). | The downstream graph stops rendering when the sources stop. |
-| Never use a Reanimated `SharedValue` from an audio callback. Use `createSynchronizable`. | UI/audio deadlock on Android. |
-| No plain `setInterval`/`setTimeout` for anything that must run in the background on Android. Use the audio clock. | Timers freeze on screen lock. |
-| Node fan-out relies on explicit stereo channel mode (already forced by the compat layer). Don't undo it. | The second consumer gets silence or corrupted audio. |
-| Polyfilled globals must load before superdough evaluates. When adding one, grep for every probe shape: `new X(`, `X.prototype.`, `typeof X`, `instanceof X`. | White screen at launch, crash before React mounts. |
-| Call `resetGlobalEffects()` when a pattern or zone change should start with clean effects (`initStrudel` does this on start by default). | Orbit effects such as the DJ filter persist across patterns. |
-| Start the device log tail (`pymobiledevice3 syslog live`, `adb logcat`) **before** relaunching. | Startup crashes are too fast to catch. |
+| Wrap the whole body of every worklet callback in `try/catch`.                                                                                                                                   | Uncaught exception becomes `std::terminate`, and the app dies with no log.                        |
+| No graph cycles. Build feedback inside one worklet or kernel.                                                                                                                                   | RNAA silently refuses the edge, so there are no repeats.                                          |
+| Keep an upstream source running for any tail (delay, reverb, release).                                                                                                                          | The downstream graph stops rendering when the sources stop.                                       |
+| Never use a Reanimated `SharedValue` from an audio callback. Use `createSynchronizable`.                                                                                                        | UI/audio deadlock on Android.                                                                     |
+| No plain `setInterval`/`setTimeout` for anything that must run in the background on Android. Use the audio clock.                                                                               | Timers freeze on screen lock.                                                                     |
+| Node fan-out relies on explicit stereo channel mode (already forced by the compat layer). Don't undo it.                                                                                        | The second consumer gets silence or corrupted audio.                                              |
+| Polyfilled globals must load before superdough evaluates. When adding one, grep for every probe shape: `new X(`, `X.prototype.`, `typeof X`, `instanceof X`.                                    | White screen at launch, crash before React mounts.                                                |
+| Call `resetGlobalEffects()` when a pattern or zone change should start with clean effects (`initStrudel` does this on start by default).                                                        | Orbit effects such as the DJ filter persist across patterns.                                      |
+| Start the device log tail (`pymobiledevice3 syslog live`, `adb logcat`) **before** relaunching.                                                                                                 | Startup crashes are too fast to catch.                                                            |
 
 ## 5. Apps
 
@@ -427,11 +427,11 @@ The audio libraries stay separate repos, consumed as dependencies.
 
 ## 6. Build, test, diagnostics
 
-| Platform | Build | Diagnostics |
-|---|---|---|
-| Android | `npx expo run:android --variant release --no-bundler` in `apps/walker/`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only) | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs |
-| iOS | GitHub Actions unsigned build, then Sideloader over USB (`npm run ios:fetch-ipa && npm run sideload:install`). This repo is private, so its builds cost money: ask first. The libraries' `iOS example build` workflows are free (public repos). | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
-| Web reference | each library's `web-demo/` (Vite): the same rows on stock browser Web Audio / Strudel | browser devtools |
+| Platform      | Build                                                                                                                                                                                                                                           | Diagnostics                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Android       | `npx expo run:android --variant release --no-bundler` in `apps/walker/`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only)                                                                                    | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs                        |
+| iOS           | GitHub Actions unsigned build, then Sideloader over USB (`npm run ios:fetch-ipa && npm run sideload:install`). This repo is private, so its builds cost money: ask first. The libraries' `iOS example build` workflows are free (public repos). | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
+| Web reference | each library's `web-demo/` (Vite): the same rows on stock browser Web Audio / Strudel                                                                                                                                                           | browser devtools                                                                     |
 
 Checks live in the libraries: `npm test` (rn-strudel: JS processor parity against superdough's real classes),
 `npm run parity` (C++ vs JS kernels), the example apps' device suites (`EXPO_PUBLIC_AUTORUN=1`: 109 Web Audio self-tests,

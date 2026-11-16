@@ -58,7 +58,7 @@ for (const scale of [1, 2]) {
     names.map((name, i) => [
       name,
       { x: i * SIZE * scale, y: 0, width: SIZE * scale, height: SIZE * scale, pixelRatio: scale },
-    ])
+    ]),
   );
   // Stored names: see sprites/README.md.
   const suffix = scale === 1 ? '' : '-2x';

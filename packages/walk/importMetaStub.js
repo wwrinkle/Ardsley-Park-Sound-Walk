@@ -4,7 +4,8 @@ module.exports = function importMetaStub({ types: t }) {
   return {
     visitor: {
       MetaProperty(path) {
-        if (path.node.meta.name === 'import') path.replaceWith(t.objectExpression([t.objectProperty(t.identifier('url'), t.stringLiteral('file:///'))]));
+        if (path.node.meta.name === 'import')
+          path.replaceWith(t.objectExpression([t.objectProperty(t.identifier('url'), t.stringLiteral('file:///'))]));
       },
     },
   };

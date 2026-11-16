@@ -3,3 +3,4 @@ apps/walker/ios/
 build/
 walk-data/
 package-lock.json
+packages/map/sprites/*.json

@@ -23,10 +23,10 @@ the audio thread. Patterns now keep playing with the screen locked on both iPhon
 
 ## Audio code lives in two libraries, not here
 
-| Library | License | What |
-| --- | --- | --- |
-| [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat) | MIT | The Web Audio API on React Native: AudioWorkletNode, missing nodes, browser globals, native C++ kernels, the react-native-audio-api patch |
-| [rn-strudel](https://github.com/wwrinkle/rn-strudel) | AGPL-3.0 | Strudel on React Native: `initStrudel()`, superdough processor ports and kernels, working delay/reverb, screen-lock-safe scheduling |
+| Library                                                                | License  | What                                                                                                                                      |
+| ---------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat) | MIT      | The Web Audio API on React Native: AudioWorkletNode, missing nodes, browser globals, native C++ kernels, the react-native-audio-api patch |
+| [rn-strudel](https://github.com/wwrinkle/rn-strudel)                   | AGPL-3.0 | Strudel on React Native: `initStrudel()`, superdough processor ports and kernels, working delay/reverb, screen-lock-safe scheduling       |
 
 Both are public, installed from GitHub (`github:wwrinkle/...` in apps/walker/package.json), and not on npm. Each has an example app,
 a web demo, a generated COVERAGE.md and a **docs/FINDINGS.md**: everything that behaves differently from a browser and
@@ -51,6 +51,7 @@ its findings are condensed in those two FINDINGS docs.
 ## Devices
 
 **Android** (Pixel 10 over USB, or the headless emulator for correctness only):
+
 - Build (from `apps/walker/`): `npx expo run:android --variant release --no-bundler`, or
   `cd apps/walker/android && ./gradlew :app:assembleRelease` then `adb install -r`.
 - Logs: `adb logcat -v threadtime ReactNativeJS:V AndroidRuntime:E DEBUG:V libc:F '*:S'`, `adb logcat -b crash`.
@@ -69,6 +70,7 @@ its findings are condensed in those two FINDINGS docs.
   `npx expo prebuild --platform android --no-install` in `apps/walker/`.
 
 **iOS** (iPhone over USB; this machine is Linux, no Xcode):
+
 - **This repo's** iOS build (`.github/workflows/ios-sideload-build.yml`, manual) uses paid macOS minutes, because the
   repo is private: $10/month budget. Ask before triggering it. The libraries' own `iOS example build` workflows are
   free (public repos), but still ask before starting one.
@@ -81,15 +83,18 @@ its findings are condensed in those two FINDINGS docs.
   starts. Crashes: `pymobiledevice3 crash pull . -m "<App>.*"`.
 
 **Web** (the walker through Expo's dev server, checked in headless Chrome):
+
 - `cd apps/walker && npx expo start --web`. The running dev server can miss edits under `packages/*` and keep serving
   the old bundle. If a change doesn't show, restart it with `--clear`.
 
 **Admin** (web only, a local tool; ARCHITECTURE.md section 5.2):
+
 - `npm run admin` at the root (Vite, http://localhost:5173). Its Save writes `walk-data/zone-data.json` straight into
   the repo; commit it and rebuild the walker to publish. A new zone is a new behavior file in
   `packages/walk/src/behaviors/`, registered in its `index.ts`; a new point is an entry in its zone's `points`.
 
 **On any platform:**
+
 - Start the log capture **before** launching the app. A crash during module loading is over in milliseconds, and a
   late capture looks like a hang.
 - Decide by unambiguous signals (crash vs no crash, counters in the log), not by how something sounds: a working

@@ -16,7 +16,9 @@ const OUT = path.join(WALK_DATA, 'park-labels.json');
 const buf = fs.readFileSync(path.join(WALK_DATA, 'map.pmtiles'));
 const source = {
   getKey: () => 'map.pmtiles',
-  getBytes: async (offset, length) => ({ data: buf.buffer.slice(buf.byteOffset + offset, buf.byteOffset + offset + length) }),
+  getBytes: async (offset, length) => ({
+    data: buf.buffer.slice(buf.byteOffset + offset, buf.byteOffset + offset + length),
+  }),
 };
 const { minLon, minLat, maxLon, maxLat } = await new PMTiles(source).getHeader();
 
@@ -80,4 +82,6 @@ const features = elements
 
 fs.writeFileSync(OUT, JSON.stringify({ type: 'FeatureCollection', features }, null, 1) + '\n');
 const count = (kind) => features.filter((f) => f.properties.kind === kind).length;
-console.log(`${count('pitch')} fields and ${count('playground')} playgrounds written to ${path.relative(process.cwd(), OUT)}`);
+console.log(
+  `${count('pitch')} fields and ${count('playground')} playgrounds written to ${path.relative(process.cwd(), OUT)}`,
+);
