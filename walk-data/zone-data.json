@@ -305,7 +305,7 @@
   {
    "type": "Feature",
    "properties": {"id": "darkest-point"},
-   "geometry": {"type": "Point", "coordinates": [-75.149574, 40.127572]}
+   "geometry": {"type": "Point", "coordinates": [-75.149423, 40.12769]}
   },
   {
    "type": "Feature",

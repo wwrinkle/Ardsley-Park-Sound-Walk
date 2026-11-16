@@ -1,0 +1,26 @@
+around-playground: noise (playground noise)
+baseball-field: organ theme with noise (field noise) underneath (organ theme 1)
+basketball-court
+benches: weather driven scale, slow wind-chime-esque sounds, not in time, noise (tennis court noise)
+hockey-rink: organ?, noise (shade noise)
+inter-field-east: field noise
+inter-field-west: field noise
+library: noise, within a distance of the box play a theme
+playground: theme over noise (playground noise)
+shade: weather driven scale, similar to benches, noise (shade noise)
+soccer-field: no theme?, weather driven scales?, field noise
+softball-field: theme related to baseball-field, field noise (organ theme 2)
+tennis-courts: simple bounce evoking theme with noise (tennis court noise), when the user achieves a certain speed a jaunty waltz is played over the noise, possibly over the tennis theme too
+walking-track: 3 themes depending on lap
+    lap 1 Kid Tune pt 1
+    lap 2 Kid Tune pt 1.5
+    lap 3 Kid Tune pt 2
+woods: weather based scale, noise, within a certain radius of darkest-point, play a theme
+
+
+
+Noise:
+playground
+field
+tennis court
+shade
