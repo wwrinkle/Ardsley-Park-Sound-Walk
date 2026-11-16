@@ -4,6 +4,20 @@
 and the planned apps. This file has what that one doesn't: where the audio code lives, device workflows, and the
 open clean-up.
 
+## Anti-patterns: surface them
+
+Whenever part of the app starts to look like an anti-pattern (above all in React: state or side effects held outside
+React's model, mount tracking, effects that don't clean up what they start, code that only works with or without
+StrictMode), tell the user, even when it isn't the task at hand. Say what the pattern is and why it's a problem, then:
+
+- propose a plan to fix it, or, if the right fix isn't clear yet, a plan to investigate a better implementation;
+- if the user chooses to put it off, record it in [docs/TECH_DEBT.md](docs/TECH_DEBT.md) (what, where, why it matters,
+  the proposed fix), and remove the entry once it's fixed.
+
+Components and hooks must work the same with and without StrictMode. Work that lives outside React's lifecycle (a
+fetch that spans renders, a long-lived connection, an engine) belongs in a plain service React subscribes to
+(`useSyncExternalStore`), like `packages/walk/src/weatherService.ts`.
+
 ## What this is
 
 The React Native (Expo) rewrite of Soundwalk, a location-reactive generative music walk. The first prototype was
