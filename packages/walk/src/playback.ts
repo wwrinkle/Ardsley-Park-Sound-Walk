@@ -1,7 +1,6 @@
 // The walk's pattern: every playing zone's behavior, stacked. Rebuilt whenever the values change (the scheduler swaps
 // it in on its next query, without a restart). Build it only after initStrudel(), which makes plain strings parse as
 // mini-notation.
-/// <reference path="./strudel.d.ts" />
 import { isPattern, silence, stack } from '@strudel/core';
 import type { Zone } from '@sound-walk/core';
 import { BEHAVIORS, type Behavior, type Pattern, type PointValue } from './behaviors';

@@ -1,9 +1,9 @@
-/// <reference path="../strudel.d.ts" />
+import type { Pattern } from '@strudel/core';
 import type { RegisteredPoint, Zone } from '@sound-walk/core';
 import type { LapValue, WalkValues } from '../values';
 
-// A Strudel pattern (strudel.d.ts).
-export type Pattern = StrudelPattern;
+// A Strudel pattern. rn-strudel declares Strudel's types (its src/strudel.d.ts).
+export type { Pattern };
 
 // A point a zone registers: a distance point, or a lap point with its lap settings (all optional, LAP_DEFAULTS in
 // packages/core/src/laps.ts). The admin places it.

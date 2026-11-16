@@ -1,4 +1,3 @@
-/// <reference path="./strudel.d.ts" />
 import { miniAllStrings } from '@strudel/mini';
 import { distanceMeters, type DistancePoint, type LngLat, type Zone } from '@sound-walk/core';
 import type { Behavior } from './behaviors';

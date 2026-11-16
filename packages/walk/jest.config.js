@@ -13,5 +13,7 @@ module.exports = {
     ],
   },
   moduleFileExtensions: ['ts', 'js', 'mjs', 'json'],
-  transformIgnorePatterns: ['/node_modules/(?!(@strudel|@kabelsalat|fraction\\.js)/)'],
+  transformIgnorePatterns: [
+    '/node_modules/(?!(@strudel|@kabelsalat|@tonaljs|chord-voicings|fraction\\.js|rn-strudel)/)',
+  ],
 };

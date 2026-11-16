@@ -5,7 +5,6 @@
 //
 // The clips are bundled with the walker (scripts/zone-debug-clips.py, apps/walker/src/zoneDebugClips.ts) and loaded by
 // useWalkPlayback; the walker turns this on with EXPO_PUBLIC_ZONE_DEBUG=1.
-/// <reference path="./strudel.d.ts" />
 import { cat, s, silence, stack } from '@strudel/core';
 import type { BundledSample } from 'rn-strudel';
 import { distanceMeters, type DistancePoint, type Zone } from '@sound-walk/core';

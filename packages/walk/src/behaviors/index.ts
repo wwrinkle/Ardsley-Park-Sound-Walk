@@ -2,6 +2,11 @@
 // and each of its points, exists because its file does; the admin can't add or remove them, only place the zone's
 // polygon and its points, which it saves in walk-data/zone-data.json. A registered zone with no polygon there doesn't
 // play yet. In drawing order: the park first, the zones inside it after.
+//
+// rn-strudel/language comes first: tonal's methods (.scale) and strings as mini-notation (s('brown*16') is sixteen
+// events). A behavior may build its patterns as its module loads, which can be before initStrudel() runs (and is, in
+// the tests), and a pattern takes its strings as it's built.
+import 'rn-strudel/language';
 import ardsleyPark from './ardsley-park';
 import aroundPlayground from './around-playground';
 import baseballField from './baseball-field';

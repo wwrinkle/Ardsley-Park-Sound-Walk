@@ -1,8 +1,14 @@
-/// <reference path="./strudel.d.ts" />
 import { isPattern, s } from '@strudel/core';
 import { miniAllStrings } from '@strudel/mini';
 import type { Zone } from '@sound-walk/core';
-import { BEHAVIORS, type Behavior, type BehaviorSound, type PointDefinition, type PointValue } from './behaviors';
+import {
+  BEHAVIORS,
+  type Behavior,
+  type BehaviorSound,
+  type Pattern,
+  type PointDefinition,
+  type PointValue,
+} from './behaviors';
 import { walkPattern } from './playback';
 import type { WalkValues } from './values';
 
@@ -34,7 +40,7 @@ const valuesWith = (zones: Record<string, number>, more: Partial<WalkValues> = {
 });
 
 // The events of the first cycle, as their values.
-const firstCycle = (pattern: StrudelPattern): Record<string, unknown>[] =>
+const firstCycle = (pattern: Pattern): Record<string, unknown>[] =>
   pattern.queryArc(0, 1).map((hap: { value: Record<string, unknown> }) => hap.value);
 
 describe('walkPattern', () => {
