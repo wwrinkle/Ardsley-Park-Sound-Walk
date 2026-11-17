@@ -41,7 +41,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --passWithNoTests",
-    "postinstall": "rn-strudel-apply && node ../../packages/map/scripts/copy-web-assets.js public"
+    "postinstall": "rn-strudel-apply && node ../../packages/map/scripts/copy-web-assets.js public && node ../../packages/walk/scripts/copy-web-assets.js public"
   },
   "private": true
 }

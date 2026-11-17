@@ -48,3 +48,4 @@ yarn-error.*
 /apps/*/public/maplibre/
 /apps/*/public/glyphs/
 /apps/*/public/sprites/
+/apps/*/public/samples/
