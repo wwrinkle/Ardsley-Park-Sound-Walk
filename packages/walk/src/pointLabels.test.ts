@@ -13,6 +13,7 @@ const POINTS = [point('bench', 'park'), point('gate', 'woods'), point('track', '
 const values = (zones: Record<string, number>): WalkValues => ({
   position: [0, 0],
   speedMs: null,
+  avgSpeedMs: null,
   zones,
   distances: { bench: 45.4, gate: 12, track: 30, far: 400 },
   laps: { track: { laps: 3, progress: 0.2, counting: true } },

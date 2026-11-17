@@ -194,8 +194,8 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     An m / ft button above the mute button sets the distances' units: one choice for every point, kept as the walker
     moves between zones (for the session; it starts in the locale's system). Tapping the map moves the dot too. Below the map, on web and
     on phones alike, the **metadata panel**.
-  - **The metadata panel** shows values the patterns may act on: the position, the walker's speed (GPS), the
-    temperature, the wind speed and direction, and the precipitation (type, and intensity while there is some). It
+  - **The metadata panel** shows values the patterns may act on: the position, the walker's speed (GPS) and its
+    average over the last 5 seconds, the temperature, the wind speed and direction, and the precipitation (type, and intensity while there is some). It
     is not admin data: zone and point configuration (polygons, soft edges, points) is edited in the admin (section
     5.2), not here. Zone levels, distances and laps are in the walk values but not yet in the panel.
   - **Its values are inputs.** Every row can be changed, and playback picks up the change right away, so the user
@@ -217,9 +217,9 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
       the position (`accuracyFeatures`, `linkFeatures`). The dot is the one per-platform piece (a maplibre-gl Marker,
       a ViewAnnotation).
     - **Walk state:** `useWalk()` in `packages/walk` takes the GPS fix and returns the live values patterns may act on
-      (`values.ts`: the position and speed, each zone's level, each point's distance, lap counts, the weather), the
+      (`values.ts`: the position, the speed and its average, each zone's level, each point's distance, lap counts, the weather), the
       session's overrides, and the effective values (live with the overrides applied), which playback reads. Every
-      value has a key (`position`, `speed`, `zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`,
+      value has a key (`position`, `speed`, `avgSpeed`, `zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`,
       `weather:<field>`); an override is set or reverted by key, and a present key is an edit, even with a null
       value. The position override is applied first, so the levels, distances, laps and weather follow the pin.
     - **Panel state:** `useMetadata()` in `packages/walk` (`metadata.ts`) turns a walk into the panel's rows (value,
@@ -318,7 +318,7 @@ walk-data/
     namespace and must be unique (`checkRegistered`); renaming an id leaves its position behind.
     Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
   - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and **`walk`**, all
-    the walk's values (position, speed, zone levels, distances, laps, weather). `points` holds the points of **every
+    the walk's values (position, speed and average speed, zone levels, distances, laps, weather). `points` holds the points of **every
     zone playing now**, its own and the others', by id (`points['track-center']?.laps`), each with `name`, `zone`,
     `kind`, live `distance` in meters (null until placed) and `laps`, a lap point's `{ laps, progress, counting }` or
     null. A point is there exactly while its zone plays, so another zone's point needs `?.`.

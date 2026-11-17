@@ -6,7 +6,9 @@
 // Every value has a key, which the overrides and the panel address it by:
 //   position                    [longitude, latitude]; overriding it is moving the pin (useWalk applies it first, so
 //                               the zone levels, distances and laps follow it)
-//   speed                       meters per second
+//   speed                       meters per second, the latest fix's
+//   avgSpeed                    meters per second, averaged over the last few seconds of fixes (trackSpeed in
+//                               packages/core/src/speed.ts)
 //   zone:<zone id>              the zone's level, 0 to 1 (0 outside it)
 //   distance:<point id>         meters from the walker to the point
 //   laps:<point id>             completed laps around a lap point
@@ -19,7 +21,10 @@ export type LapValue = { laps: number; progress: number; counting: boolean };
 export type WalkValues = {
   // Null before GPS has a fix (and always live on web, which has no GPS).
   position: LngLat | null;
+  // The latest fix's speed: instantaneous, and noisy at walking pace.
   speedMs: number | null;
+  // The speed averaged over the last few seconds: what to switch a pattern on.
+  avgSpeedMs: number | null;
   // By zone id, every zone.
   zones: Record<string, number>;
   // By point id, every point; empty until there is a position.
@@ -48,6 +53,7 @@ export type WeatherField = (typeof WEATHER_FIELDS)[number];
 export type ValueKey =
   | 'position'
   | 'speed'
+  | 'avgSpeed'
   | `zone:${string}`
   | `distance:${string}`
   | `laps:${string}`
@@ -85,6 +91,7 @@ export type LiveInputs = {
   // From GPS.
   position: LngLat | null;
   speedMs: number | null;
+  avgSpeedMs: number | null;
   zones: Zone[];
   // The rest are at the effective position (the pin, when it's moved).
   levels: { zone: Zone; level: number }[];
@@ -97,6 +104,7 @@ export type LiveInputs = {
 export function liveValues({
   position,
   speedMs,
+  avgSpeedMs,
   zones,
   levels,
   distances,
@@ -104,7 +112,7 @@ export function liveValues({
   laps,
   weather,
 }: LiveInputs): WalkValues {
-  const values: WalkValues = { position, speedMs, zones: {}, distances: {}, laps: {}, weather };
+  const values: WalkValues = { position, speedMs, avgSpeedMs, zones: {}, distances: {}, laps: {}, weather };
   for (const zone of zones) values.zones[zone.id] = 0;
   for (const { zone, level } of levels) values.zones[zone.id] = level;
   for (const { point, meters } of distances) values.distances[point.id] = meters;
@@ -126,6 +134,8 @@ export function valueAt(values: WalkValues, key: ValueKey): Value | undefined {
       return values.position ?? undefined;
     case 'speed':
       return values.speedMs ?? undefined;
+    case 'avgSpeed':
+      return values.avgSpeedMs ?? undefined;
     case 'zone':
       return values.zones[id];
     case 'distance':
@@ -160,6 +170,9 @@ export function applyOverrides(live: WalkValues, overrides: Overrides): WalkValu
         break;
       case 'speed':
         out.speedMs = value as number;
+        break;
+      case 'avgSpeed':
+        out.avgSpeedMs = value as number;
         break;
       case 'zone':
         out.zones[id] = value as number;

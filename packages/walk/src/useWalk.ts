@@ -6,6 +6,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { pointDistances, type DistancePoint, type Fix, type LngLat, type Zone } from '@sound-walk/core';
 import type { PositionSource } from './position';
+import { useAvgSpeed } from './useAvgSpeed';
 import { useLaps } from './useLaps';
 import { useWeather } from './useWeather';
 import { createWeatherService } from './weatherService';
@@ -54,6 +55,7 @@ export function useWalk({ fix, zones, points, weatherStation, initialOverrides }
 
   const { levels, inside } = useZoneLevels(position, zones, source);
   const laps = useLaps(position, points, inside);
+  const avgSpeedMs = useAvgSpeed(fix);
   // One weather service per station; it keeps its reading across renders and remounts (weatherService.ts).
   const weatherService = useMemo(() => createWeatherService(weatherStation), [weatherStation]);
   const { weather, error: weatherError } = useWeather(weatherService, position);
@@ -63,6 +65,7 @@ export function useWalk({ fix, zones, points, weatherStation, initialOverrides }
       liveValues({
         position: fix?.position ?? null,
         speedMs: fix?.speedMs ?? null,
+        avgSpeedMs,
         zones,
         levels,
         distances: position ? pointDistances(position, points) : [],
@@ -70,7 +73,7 @@ export function useWalk({ fix, zones, points, weatherStation, initialOverrides }
         laps,
         weather,
       }),
-    [fix, zones, levels, position, points, laps, weather],
+    [fix, avgSpeedMs, zones, levels, position, points, laps, weather],
   );
   const values = useMemo(() => applyOverrides(live, overrides), [live, overrides]);
 

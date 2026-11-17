@@ -32,6 +32,7 @@ const behavior = (id: string, sound: BehaviorSound, points: PointDefinition[] = 
 const valuesWith = (zones: Record<string, number>, more: Partial<WalkValues> = {}): WalkValues => ({
   position: [0, 0],
   speedMs: null,
+  avgSpeedMs: null,
   zones,
   distances: {},
   laps: {},

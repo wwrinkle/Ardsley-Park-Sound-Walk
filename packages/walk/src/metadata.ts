@@ -104,7 +104,7 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
   const quantityRow = (
     id: string,
     label: string,
-    key: 'speed' | 'weather:temperatureC' | 'weather:windSpeedMs',
+    key: 'speed' | 'avgSpeed' | 'weather:temperatureC' | 'weather:windSpeedMs',
     quantity: Quantity,
     value: number | null | undefined,
     liveValue: number | null | undefined,
@@ -146,6 +146,7 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
       set: (p) => setOverride('position', p),
     },
     quantityRow('speed', 'Speed', 'speed', 'speed', values.speedMs, live.speedMs, 'no GPS speed'),
+    quantityRow('avgSpeed', 'Average speed', 'avgSpeed', 'speed', values.avgSpeedMs, live.avgSpeedMs, 'no GPS speed'),
     quantityRow(
       'temperature',
       'Temperature',

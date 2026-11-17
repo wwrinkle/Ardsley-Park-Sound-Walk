@@ -22,6 +22,7 @@ const WEATHER: Weather = {
 const LIVE: WalkValues = {
   position: [-75.15, 40.126],
   speedMs: 1.5,
+  avgSpeedMs: 1.3,
   zones: {},
   distances: {},
   laps: {},
@@ -53,12 +54,12 @@ function harness(live: WalkValues = LIVE, start: Overrides = {}) {
   return { rows, row, overrides: () => overrides };
 }
 
-test('the panel has the position, speed, temperature, wind and precipitation', () => {
+test('the panel has the position, speed, average speed, temperature, wind and precipitation', () => {
   expect(
     harness()
       .rows()
       .map((r) => r.id),
-  ).toEqual(['position', 'speed', 'temperature', 'windSpeed', 'windDirection', 'precipitation']);
+  ).toEqual(['position', 'speed', 'avgSpeed', 'temperature', 'windSpeed', 'windDirection', 'precipitation']);
 });
 
 test('an edited value is marked, set in metric, and reverts to live', () => {

@@ -44,6 +44,7 @@ const RAIN: Precipitation = {
 const live = liveValues({
   position: [-75.15, 40.126],
   speedMs: 1.4,
+  avgSpeedMs: 1.2,
   zones: [PARK, FIELDS],
   levels: [{ zone: PARK, level: 0.5 }],
   distances: [
@@ -69,6 +70,7 @@ describe('liveValues', () => {
     const before = liveValues({
       position: null,
       speedMs: null,
+      avgSpeedMs: null,
       zones: [PARK],
       levels: [],
       distances: [],
@@ -85,6 +87,7 @@ describe('valueAt', () => {
   it('reads each kind of key', () => {
     expect(valueAt(live, 'position')).toEqual([-75.15, 40.126]);
     expect(valueAt(live, 'speed')).toBe(1.4);
+    expect(valueAt(live, 'avgSpeed')).toBe(1.2);
     expect(valueAt(live, 'zone:park')).toBe(0.5);
     expect(valueAt(live, 'distance:swing')).toBe(12);
     expect(valueAt(live, 'laps:track')).toBe(2);
@@ -122,10 +125,11 @@ describe('applyOverrides', () => {
     expect(live.weather?.precipitation).toBeNull();
   });
 
-  it('overrides the position and speed', () => {
-    const values = applyOverrides(live, { position: [-75.16, 40.13], speed: 0 });
+  it('overrides the position and speeds', () => {
+    const values = applyOverrides(live, { position: [-75.16, 40.13], speed: 0, avgSpeed: 2.5 });
     expect(values.position).toEqual([-75.16, 40.13]);
     expect(values.speedMs).toBe(0);
+    expect(values.avgSpeedMs).toBe(2.5);
     expect(live.position).toEqual([-75.15, 40.126]);
   });
 

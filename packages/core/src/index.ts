@@ -4,6 +4,7 @@ export * from './geo';
 export * from './insets';
 export * from './laps';
 export * from './position';
+export * from './speed';
 export * from './zones';
 export * from './units';
 export * from './weather';

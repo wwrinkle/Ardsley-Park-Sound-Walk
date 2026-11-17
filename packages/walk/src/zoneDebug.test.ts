@@ -35,6 +35,7 @@ const debug: ZoneDebug = {
 const valuesWith = (more: Partial<WalkValues>): WalkValues => ({
   position: [x, y],
   speedMs: null,
+  avgSpeedMs: null,
   zones: {},
   distances: {},
   laps: {},
