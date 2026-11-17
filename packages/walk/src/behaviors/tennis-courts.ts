@@ -38,11 +38,11 @@ const JOGGING_MS = 1.8;
 const tennisCourts: Behavior = {
   id: 'tennis-courts',
   name: 'Tennis courts',
-  description: 'Both tennis courts, as one zone. Silent for now.',
+  description:
+    'Both tennis courts, as one zone. A bed of noise under net and ball lines; above a brisk walk (1.8 m/s average), accordion lines instead.',
   sound: (context) => {
     // Above a brisk walk, averaged over the last few seconds (no speed, as on web, counts as walking).
     const jogging = (context.walk.avgSpeedMs ?? 0) > JOGGING_MS;
-    console.log('is jogging', jogging, context);
     return stack(
       // noise speed is unchanged
       benchesNoise,
