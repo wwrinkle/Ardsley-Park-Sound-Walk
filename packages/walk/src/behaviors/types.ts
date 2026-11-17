@@ -31,7 +31,8 @@ export type BehaviorContext = {
   // point is here exactly while its zone plays; its distance is null until it's placed in the admin.
   points: Record<string, PointValue>;
   // Everything the walk knows now, which a pattern may act on: position, speed, every zone's level, all distances,
-  // laps, weather (WalkValues, values.ts): `walk.weather?.windSpeedMs`.
+  // laps, weather (WalkValues, values.ts): `walk.weather?.windSpeedMs`. To switch on speed, use `walk.avgSpeedMs` (steady)
+  // rather than `walk.speedMs` (the latest fix's, noisy), with getSpeedIndex (utils/range.ts).
   walk: WalkValues;
 };
 
