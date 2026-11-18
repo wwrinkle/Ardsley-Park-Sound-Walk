@@ -6,12 +6,13 @@ import { mini } from '@strudel/mini';
 const melodyPattern = n(
   mini('[0?0.55 0?0.1]*4').add(rand.range(sine.range(-3, -10).slow(4), sine.range(3, 10)).slow(4)),
 ).scale('g4:pentatonic');
-const melody = stack(melodyPattern.sound('gm_celesta').gain(0.1), melodyPattern.sound('gm_percussive_organ').gain(0.8))
+const melody = stack(melodyPattern.sound('celesta').gain(0.1), melodyPattern.sound('percussive_organ').gain(0.8))
+  .clip(1)
   .postgain(0.5)
   .room(0.4);
 const bass = n('<[0 [1 3]] [2 2@2 4] 3 [~@3 4]>')
   .scale('g1:major')
-  .sound('gm_marimba:4, gm_electric_bass_finger:1')
+  .sound('marimba, electric_bass_finger')
   .lpf(350)
   .clip(0.9)
   .postgain(0.4)
@@ -31,9 +32,12 @@ const playground: Behavior = {
       arrange(
         [4, bass],
         [4, stack(bass, hats1)],
-        [8, stack(bass, hats1, melody)],
+        [4, stack(bass, hats1, melody)],
         [8, stack(bass, hats1, melody, hats2)],
-      ),
+        [4, stack(bass, hats1, melody)],
+        [4, stack(bass, hats1)],
+        [4, hats1],
+      ).fast(1.2),
     ),
 };
 
