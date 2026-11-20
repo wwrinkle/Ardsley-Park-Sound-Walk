@@ -54,6 +54,10 @@ its findings are condensed in those two FINDINGS docs.
 - **Updating the libraries:** `npm update rn-web-audio-compat rn-strudel`. The `postinstall` (`rn-strudel-apply`) patches
   react-native-audio-api. If the patch itself changed, it refuses to apply to the old patched copy:
   `rm -rf node_modules/react-native-audio-api && npm install`, then rebuild the native app.
+- **Pinned/patched upstream versions:** a SessionStart hook (`.claude/hooks/pinned-deps-check.mjs`, config in
+  `.claude/pinned-deps.json`) checks every 3 days that they are at npm `latest` (GitHub libraries: remote HEAD) and
+  reports what is behind; `/upgrade-pinned-deps` investigates and applies upgrades, asking before each step. The
+  same setup is in Sound_Walk, rn-web-audio-compat and rn-strudel; keep the script identical across the three.
 - **Trying an unpushed rn-strudel change:** install a packed tarball of the sibling checkout, not a link (a link gives
   Metro and Vite two superdoughs): `npm pack` there, then
   `npm install rn-strudel@file:../rn-strudel/rn-strudel-0.1.0.tgz -w apps/walker -w apps/admin` here. Repacking needs

@@ -49,3 +49,6 @@ yarn-error.*
 /apps/*/public/glyphs/
 /apps/*/public/sprites/
 /apps/*/public/samples/
+
+# Claude Code: last run of .claude/hooks/pinned-deps-check.mjs
+.claude/pinned-deps-checked.local

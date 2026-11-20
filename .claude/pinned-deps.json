@@ -1,0 +1,44 @@
+{
+  "intervalDays": 3,
+  "packageJsons": [
+    "package.json",
+    "apps/walker/package.json",
+    "apps/admin/package.json",
+    "packages/core/package.json",
+    "packages/map/package.json",
+    "packages/walk/package.json"
+  ],
+  "peerSources": ["rn-web-audio-compat", "rn-strudel"],
+  "npm": [
+    {
+      "name": "react-native-audio-api",
+      "why": "Patched at install time by rn-strudel-apply (rn-web-audio-compat's rnaa.patch + kernels). Must equal the version the installed libraries support exactly; it can only move after both libraries move.",
+      "alsoPinnedIn": ["apps/walker/package.json", "docs/ARCHITECTURE.md"]
+    },
+    {
+      "name": "react-native-worklets",
+      "why": "The audio worklet runtime both libraries' processors run on.",
+      "alsoPinnedIn": ["apps/walker/package.json"]
+    },
+    {
+      "name": "superdough",
+      "installedOnly": true,
+      "why": "Comes through rn-strudel (which patches it); upgrade it there, then update rn-strudel here."
+    },
+    { "name": "@strudel/core", "installedOnly": true, "why": "Comes through rn-strudel; upgrade it there." },
+    { "name": "@strudel/webaudio", "installedOnly": true, "why": "Comes through rn-strudel; upgrade it there." },
+    {
+      "name": "@kabelsalat/web",
+      "installedOnly": true,
+      "why": "Transitive; rn-strudel-apply rewrites its package.json main."
+    }
+  ],
+  "github": [
+    { "name": "rn-strudel", "repo": "wwrinkle/rn-strudel", "why": "Installed from GitHub; the lockfile pins a commit." },
+    {
+      "name": "rn-web-audio-compat",
+      "repo": "wwrinkle/rn-web-audio-compat",
+      "why": "Installed from GitHub; the lockfile pins a commit."
+    }
+  ]
+}
