@@ -162,7 +162,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
   - **No play button** (decided 2026-09-29). Playback can't be assumed to start from the background on iOS or
     Android (the scheduler's `start()` starts the Android playback service and activates the iOS audio session, and
     both platforms restrict that), so the scheduler starts as soon as the walker opens and never stops
-    (`useWalkPlayback`, `packages/walk/src/useWalkPlayback.ts`). Outside every zone it plays `silence`, and the music
+    (`useWalkPlayback`, on the plain service `walkPlayback`: `packages/walk/src/playbackService.ts`, `strudelPlayback.ts`). Outside every zone it plays `silence`, and the music
     comes in when the position (GPS or the dragged dot) enters a zone and goes quiet when it leaves. Outside, the
     walker shows "Walk into the park to hear the music." Web does the same. Browsers only start audio from a user
     gesture, so on web a Start screen (one big ▶ Start button) comes first, and the map loads after it
@@ -419,7 +419,7 @@ apps/admin/      Vite + React (web)
 packages/core/   walk schema, geometry, zone logic (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
 packages/walk/   the zones (behaviors/), shared React state: useWalk (walk values, session overrides), useMetadata,
-                 playback (useWalkPlayback, through rn-strudel), the walk's area (walkArea). No RN imports of its own
+                 playback (walkPlayback service + useWalkPlayback, through rn-strudel), the walk's area (walkArea). No RN imports of its own
 walk-data/       the walk's data (section 5.3)
 ```
 
