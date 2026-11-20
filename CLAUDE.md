@@ -75,6 +75,9 @@ its findings are condensed in those two FINDINGS docs.
 
 - Build (from `apps/walker/`): `npx expo run:android --variant release --no-bundler`, or
   `cd apps/walker/android && ./gradlew :app:assembleRelease` then `adb install -r`.
+- **Build with JDK 21:** the machine's default `java` is JDK 25, whose "restricted method" warning makes AGP's CMake
+  configure fail for react-native-worklets and react-native-audio-api. Prefix Gradle with
+  `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` (found 2026-11-20).
 - Logs: `adb logcat -v threadtime ReactNativeJS:V AndroidRuntime:E DEBUG:V libc:F '*:S'`, `adb logcat -b crash`.
   For freezes (ANR): `adb bugreport` and read `FS/data/anr/*`.
 - **The emulator:** only through `scripts/emulator.sh start` / `stop`, never `emulator` directly. Unchecked, it plus
