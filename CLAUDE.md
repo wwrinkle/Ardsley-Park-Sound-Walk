@@ -47,6 +47,9 @@ a web demo, a generated COVERAGE.md and a **docs/FINDINGS.md**: everything that 
 why. The chronological debugging log that used to be this file is in git history (`git show 9c55c6b:CLAUDE.md`), and
 its findings are condensed in those two FINDINGS docs.
 
+- **Keep patches to upstream libraries at a minimum** (react-native-audio-api, superdough, anything in
+  `node_modules`): what can live in our own code (the two libraries, rn-web-audio-compat's native module, a JS wrapper)
+  goes there, and upstream bugs get reported upstream so a patch can be dropped. A patch is a last resort.
 - **Fix audio bugs in the libraries**, not with workarounds here. They have their own `CLAUDE.md`, tests (`npm test`,
   `npm run parity`), device suites (`EXPO_PUBLIC_AUTORUN=1`) and benchmarks (rn-strudel's example,
   `EXPO_PUBLIC_AUTORUN=bench`).
