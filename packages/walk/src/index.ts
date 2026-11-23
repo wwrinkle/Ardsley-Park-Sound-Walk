@@ -14,6 +14,7 @@ export * from './playback';
 export * from './playbackService';
 export * from './pointLabels';
 export * from './toneAudio';
+export * from './samples';
 export * from './tonePlayback';
 export * from './useWalkPlayback';
 export * from './walkArea';

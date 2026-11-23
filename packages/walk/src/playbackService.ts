@@ -8,6 +8,7 @@
 // the mute are kept, so whatever was asked for last is what plays once the engine is up.
 import type { Zone } from '@sound-walk/core';
 import type { WalkValues } from './values';
+import type { ZoneDebug } from './zoneDebug';
 
 export type PlaybackState = 'stopped' | 'starting' | 'playing' | 'failed';
 
@@ -18,7 +19,7 @@ export type PlaybackStatus = {
 };
 
 // What to play: the zones and the walk's values now.
-export type WalkScene = { zones: Zone[]; values: WalkValues };
+export type WalkScene = { zones: Zone[]; values: WalkValues; zoneDebug?: ZoneDebug };
 
 // A set of samples to register before playback starts (SAMPLE_FILES, the zone-debug clips). Each set is loaded once, by
 // identity.

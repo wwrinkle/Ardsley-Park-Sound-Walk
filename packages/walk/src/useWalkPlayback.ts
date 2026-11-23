@@ -6,7 +6,7 @@
 // The engine lives in a plain service (playbackService.ts, tonePlayback.ts); this hook only tells it what to play and
 // reads its state, so it behaves the same with and without StrictMode.
 //
-// With zoneDebug (the walker's EXPO_PUBLIC_ZONE_DEBUG=1), the playing zones are logged (zoneDebug.ts).
+// With zoneDebug (the walker's EXPO_PUBLIC_ZONE_DEBUG=1), the zones speak their names over the music (zoneDebug.ts).
 //
 // Nothing here goes online: the walk has to play with no data connection. Samples the music uses are bundled in the app
 // (sampleFiles.ts); synths and noise need no files.
@@ -34,8 +34,8 @@ export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false
 
   // Zones starting, stopping and changing level.
   useEffect(() => {
-    walkPlayback.setScene({ zones, values });
-  }, [zones, values]);
+    walkPlayback.setScene({ zones, values, zoneDebug });
+  }, [zones, values, zoneDebug]);
 
   useEffect(() => {
     walkPlayback.setMuted(muted);

@@ -4,18 +4,28 @@ import { createZoneMixer } from './playback';
 import { createPlaybackService, type PlaybackEngine } from './playbackService';
 import { loadSamples, type SampleFiles } from './samples';
 import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from './toneAudio';
+import { createZoneDebugPlayer, type ZoneDebugPlayer } from './zoneDebugPlayer';
 
 const mixer = createZoneMixer(toneMixerAudio, BEHAVIORS);
+let debugPlayer: ZoneDebugPlayer | null = null;
 
 const toneEngine: PlaybackEngine = {
   scheduler: async () => {
     await startWalkAudio();
     const transport = walkTransport();
     return {
-      setScene: ({ zones, values }) => mixer.update(zones, values),
+      setScene: (scene) => {
+        mixer.update(scene.zones, scene.values);
+        if (scene.zoneDebug) {
+          debugPlayer ??= createZoneDebugPlayer();
+          debugPlayer.setScene(scene.zones, scene.values, scene.zoneDebug);
+        }
+      },
       start: () => transport.start(),
       stop: () => {
         mixer.stop();
+        debugPlayer?.dispose();
+        debugPlayer = null;
         transport.stop();
       },
     };

@@ -2,7 +2,7 @@
 // rn-web-audio-compat, which gives the same API on web and on a device and keeps Tone's clock running with the screen
 // locked.
 //
-// A Strudel cycle was 2 s, which is one 4/4 bar at Tone's 120 BPM: '1m' in a zone is what a cycle was.
+// One bar is 2 s, at 120 BPM in 4/4: '1m' in a zone.
 import { startTone } from 'rn-web-audio-compat/tone';
 import * as Tone from 'tone';
 import type { MixerAudio } from './playback';
