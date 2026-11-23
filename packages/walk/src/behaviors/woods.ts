@@ -1,4 +1,4 @@
-import { silence } from '@strudel/core';
+import { silent } from './silent';
 import type { Behavior } from './types';
 
 const woods: Behavior = {
@@ -8,7 +8,7 @@ const woods: Behavior = {
     "From the park's edge on Meyer Avenue across the walking track, to its inner edge. Darkest Point marks the " +
     'darkest spot in the woods. Silent for now.',
   points: [{ id: 'darkest-point', name: 'Darkest Point', kind: 'distance' }],
-  sound: () => silence,
+  sound: silent,
 };
 
 export default woods;

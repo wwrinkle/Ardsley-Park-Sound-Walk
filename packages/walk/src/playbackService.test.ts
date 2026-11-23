@@ -1,6 +1,6 @@
-import { silence } from '@strudel/core';
-import type { Pattern } from './behaviors';
-import { createPlaybackService, type PlaybackEngine, type SampleSet } from './playbackService';
+import { createPlaybackService, type PlaybackEngine, type SampleSet, type WalkScene } from './playbackService';
+
+const SCENE: WalkScene = { zones: [], values: {} as WalkScene['values'] };
 
 // A fake engine whose sample loads the test settles by hand, recording what the service asked of it.
 function setup() {
@@ -8,7 +8,7 @@ function setup() {
   const loads: { samples: SampleSet; resolve: () => void; reject: (e: Error) => void }[] = [];
   const engine: PlaybackEngine = {
     scheduler: async () => ({
-      setPattern: (p: Pattern) => calls.push(p === silence ? 'setPattern silence' : 'setPattern'),
+      setScene: (s) => calls.push(s === SCENE ? 'setScene' : 'setScene other'),
       start: () => calls.push('start'),
       stop: () => calls.push('stop'),
     }),
@@ -26,17 +26,17 @@ function setup() {
 
 const SAMPLES: SampleSet = { a: 'a.wav' };
 
-test('starts after the samples load, with the pattern and mute asked for meanwhile', async () => {
+test('starts after the samples load, with the scene and mute asked for meanwhile', async () => {
   const { service, calls, loads, flush } = setup();
   service.start([SAMPLES]);
   expect(service.getSnapshot().state).toBe('starting');
-  service.setPattern(silence);
+  service.setScene(SCENE);
   service.setMuted(true);
   await flush();
   expect(calls).toEqual(['load']);
   loads[0].resolve();
   await flush();
-  expect(calls).toEqual(['load', 'setPattern silence', 'start', 'muted true']);
+  expect(calls).toEqual(['load', 'setScene', 'start', 'muted true']);
   expect(service.getSnapshot()).toEqual({ state: 'playing', error: null });
 });
 
@@ -71,13 +71,13 @@ test('stop stops a playing scheduler; changes then wait for the next start', asy
   loads[0].resolve();
   await flush();
   service.stop();
-  service.setPattern(silence);
+  service.setScene(SCENE);
   expect(calls.at(-1)).toBe('stop');
   service.start([SAMPLES]);
   await flush();
   // The samples are loaded already.
   expect(loads).toHaveLength(1);
-  expect(calls.slice(-3)).toEqual(['setPattern silence', 'start', 'muted false']);
+  expect(calls.slice(-3)).toEqual(['setScene', 'start', 'muted false']);
 });
 
 test('a failed start reports its error, and the next start loads again', async () => {

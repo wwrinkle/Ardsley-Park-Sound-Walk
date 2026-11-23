@@ -1,0 +1,147 @@
+/* The zone preview. Its colors are the admin's (admin.css). */
+.pv {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.pv button,
+.pv select {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  font: inherit;
+  padding: 5px 10px;
+}
+.pv button {
+  cursor: pointer;
+}
+.pv button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.pv-bar {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.pv .pv-play {
+  background: var(--playing);
+  border-color: var(--playing);
+  color: #fff;
+  font-weight: 600;
+  min-width: 96px;
+}
+.pv-position {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 52px;
+}
+.pv-saves {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: auto;
+}
+.pv-error {
+  background: var(--problem-bg);
+  color: var(--error);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  margin: 0;
+  padding: 8px 16px;
+  white-space: pre-wrap;
+}
+.pv-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.pv-zones {
+  border-right: 1px solid var(--border);
+  flex: 0 0 200px;
+  overflow-y: auto;
+  padding: 8px;
+}
+.pv-zone {
+  align-items: center;
+  border-radius: 6px;
+  display: flex;
+  gap: 4px;
+  padding: 1px 4px;
+}
+.pv-zone.on {
+  background: var(--edited-bg);
+}
+.pv .pv-zone button {
+  background: none;
+  border: 0;
+  flex: 1;
+  padding: 4px;
+  text-align: left;
+}
+.pv-controls {
+  flex: 1;
+  max-width: 640px;
+  overflow-y: auto;
+  padding: 12px 16px 32px;
+}
+.pv-controls h2 {
+  font-size: 13px;
+  margin: 18px 0 6px;
+}
+.pv-controls fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.pv-controls fieldset:disabled {
+  opacity: 0.45;
+}
+.pv-description {
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+.pv-description strong {
+  color: var(--fg);
+}
+.pv-slider {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 140px minmax(0, 1fr) 72px;
+  min-height: 28px;
+}
+.pv-slider input {
+  width: 100%;
+}
+.pv-slider output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pv-check {
+  display: inline-block;
+  margin: 6px 16px 0 0;
+}
+@media (max-width: 560px) {
+  .pv-main {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .pv-zones {
+    border-bottom: 1px solid var(--border);
+    border-right: 0;
+    flex: none;
+    max-height: 180px;
+  }
+  .pv-controls {
+    flex: none;
+    overflow-y: visible;
+  }
+  .pv-slider {
+    grid-template-columns: 96px minmax(0, 1fr) 64px;
+  }
+}

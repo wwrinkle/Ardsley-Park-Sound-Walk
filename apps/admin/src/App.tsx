@@ -11,6 +11,7 @@ import {
   activePointIds,
   PARK_LABELS,
   pointLabels,
+  startWalkAudio,
   TILE_BOUNDS,
   useMetadata,
   useWalk,
@@ -19,7 +20,6 @@ import {
   WALK_OVERLAY,
   WEATHER_STATION,
 } from '@sound-walk/walk';
-import { initStrudel } from 'rn-strudel';
 import tilesPath from '../../../walk-data/map.pmtiles?url';
 import { MetadataPanel } from './MetadataPanel';
 import { ZonesPanel } from './ZonesPanel';
@@ -44,7 +44,7 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
   const start = () => {
     setStarting(true);
     setError(null);
-    initStrudel().then(onStarted, (err: unknown) => {
+    startWalkAudio().then(onStarted, (err: unknown) => {
       setError(String((err as Error)?.message ?? err));
       setStarting(false);
     });

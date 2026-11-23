@@ -1,12 +1,13 @@
 // The walk's playback, as a plain service outside React (like weatherService.ts): the audio engine outlives any one
 // render or effect, so React tells it what to play (useWalkPlayback) and subscribes to its state instead of driving
-// the engine from effects. The engine itself is behind PlaybackEngine (strudelPlayback.ts in the apps, a fake in the
+// the engine from effects. The engine itself is behind PlaybackEngine (tonePlayback.ts in the apps, a fake in the
 // tests).
 //
 // start() and stop() are safe to repeat and to interleave: a stop() while a start is still loading wins, and the
-// start after it (StrictMode's second mount) picks the load up where it is instead of loading again. The pattern and
+// start after it (StrictMode's second mount) picks the load up where it is instead of loading again. The scene and
 // the mute are kept, so whatever was asked for last is what plays once the engine is up.
-import type { Pattern } from './behaviors';
+import type { Zone } from '@sound-walk/core';
+import type { WalkValues } from './values';
 
 export type PlaybackState = 'stopped' | 'starting' | 'playing' | 'failed';
 
@@ -16,12 +17,15 @@ export type PlaybackStatus = {
   error: string | null;
 };
 
-// A set of samples to register before playback starts (SAMPLE_FILES, the zone-debug clips): rn-strudel's
-// bundledSamples() map. Each set is loaded once, by identity.
+// What to play: the zones and the walk's values now.
+export type WalkScene = { zones: Zone[]; values: WalkValues };
+
+// A set of samples to register before playback starts (SAMPLE_FILES, the zone-debug clips). Each set is loaded once, by
+// identity.
 export type SampleSet = Record<string, unknown>;
 
 export type PlaybackScheduler = {
-  setPattern(pattern: Pattern): void;
+  setScene(scene: WalkScene): void;
   start(): void;
   stop(): void;
 };
@@ -38,8 +42,8 @@ export type PlaybackService = {
   // Starts playback (creating the engine and loading `samples` first), or keeps it going.
   start(samples?: readonly SampleSet[]): void;
   stop(): void;
-  // What to play: swapped in on the scheduler's next query, without a restart.
-  setPattern(pattern: Pattern): void;
+  // What to play: the mix follows it without a restart.
+  setScene(scene: WalkScene): void;
   setMuted(muted: boolean): void;
   // The current status. The same object until it changes (what useSyncExternalStore needs).
   getSnapshot(): PlaybackStatus;
@@ -50,7 +54,7 @@ export type PlaybackService = {
 export function createPlaybackService(engine: PlaybackEngine, options: { log?: boolean } = {}): PlaybackService {
   const log = options.log ?? true;
   let status: PlaybackStatus = { state: 'stopped', error: null };
-  let pattern: Pattern | null = null;
+  let scene: WalkScene | null = null;
   let muted = false;
   let scheduler: PlaybackScheduler | null = null;
   // Bumped by every start and stop: a start that finishes loading after a newer start or stop does nothing.
@@ -84,7 +88,7 @@ export function createPlaybackService(engine: PlaybackEngine, options: { log?: b
         await Promise.all(samples.map(load));
         if (current !== run) return;
         scheduler = s;
-        if (pattern) s.setPattern(pattern);
+        if (scene) s.setScene(scene);
         s.start();
         engine.setMuted(muted);
         set({ state: 'playing', error: null });
@@ -99,9 +103,9 @@ export function createPlaybackService(engine: PlaybackEngine, options: { log?: b
       if (status.state === 'playing') scheduler?.stop();
       if (status.state !== 'stopped') set({ state: 'stopped', error: null });
     },
-    setPattern(next) {
-      pattern = next;
-      if (status.state === 'playing') scheduler?.setPattern(next);
+    setScene(next) {
+      scene = next;
+      if (status.state === 'playing') scheduler?.setScene(next);
     },
     setMuted(next) {
       muted = next;

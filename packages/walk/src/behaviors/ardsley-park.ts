@@ -1,4 +1,4 @@
-import { silence } from '@strudel/core';
+import { silent } from './silent';
 import type { Behavior } from './types';
 
 const ardsleyPark: Behavior = {
@@ -7,7 +7,7 @@ const ardsleyPark: Behavior = {
   description:
     'The whole park, less the parking lot and restroom in the west corner. The ground the other zones play over. ' +
     'Silent for now.',
-  sound: () => silence,
+  sound: silent,
 };
 
 export default ardsleyPark;

@@ -1,5 +1,5 @@
-// rn-strudel's environment first: Web Audio globals plus the browser stubs Strudel's packages touch on import.
-import 'rn-strudel/environment';
+// The audio environment first: on a device, Tone.js needs Web Audio globals and its context before it loads.
+import './src/audioEnvironment';
 import { registerRootComponent } from 'expo';
 
 import App from './App';

@@ -1,4 +1,4 @@
-import { silence } from '@strudel/core';
+import { silent } from './silent';
 import type { Behavior } from './types';
 
 const interFieldEast: Behavior = {
@@ -7,7 +7,7 @@ const interFieldEast: Behavior = {
   description:
     'The open ground inside the walking track on the east side, between the track and the baseball and soccer ' +
     'fields, overlapping none of them. Silent for now.',
-  sound: () => silence,
+  sound: silent,
 };
 
 export default interFieldEast;

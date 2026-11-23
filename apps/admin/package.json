@@ -16,7 +16,7 @@
     "maplibre-gl": "^6.11.2",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "rn-strudel": "github:wwrinkle/rn-strudel"
+    "tone": "15.1.22"
   },
   "devDependencies": {
     "@types/geojson": "^7946.0.16",

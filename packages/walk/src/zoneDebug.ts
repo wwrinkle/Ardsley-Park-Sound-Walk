@@ -1,24 +1,18 @@
-// Zone debug: the walk speaks what it hears, for checking the zones on a phone with the screen locked. Every playing
-// zone says its name every 4 seconds, at its level. A zone's distance point plays pink noise, silent at the zone's
-// corner farthest from the point and loudest on it. A zone's lap point says "Lap n" (completed laps, from 0) between
-// the names. All of it goes through Strudel, like the music, and plays only while its zone plays.
+// Zone debug: what the walk hears, for checking the zones on a phone with the screen locked. Logs the playing zones
+// and lap counts. The spoken names and the distance noise are silent while they're ported to Tone.js; the Strudel
+// version: git show 0a643a3:packages/walk/src/zoneDebug.ts
 //
-// The clips are bundled with the walker (scripts/zone-debug-clips.py, apps/walker/src/zoneDebugClips.ts) and loaded by
-// useWalkPlayback; the walker turns this on with EXPO_PUBLIC_ZONE_DEBUG=1.
-import { cat, s, silence, stack } from '@strudel/core';
-import type { BundledSample } from 'rn-strudel';
+// The clips are bundled with the walker (scripts/zone-debug-clips.py, apps/walker/src/zoneDebugClips.ts); the walker turns
+// this on with EXPO_PUBLIC_ZONE_DEBUG=1.
 import { distanceMeters, type DistancePoint, type Zone } from '@sound-walk/core';
-import { BEHAVIORS, type Behavior, type Pattern } from './behaviors';
 import type { WalkValues } from './values';
 
 export type ZoneDebug = {
-  // For rn-strudel's bundledSamples(): zone_<id with underscores> per zone, and lap, an array saying "Lap 0", "Lap 1"...
-  clips: Record<string, BundledSample | readonly BundledSample[]> & { lap: readonly BundledSample[] };
+  // zone_<id with underscores> per zone, and lap, an array saying "Lap 0", "Lap 1"...
+  clips: Record<string, unknown> & { lap: readonly unknown[] };
   // The walk's distance and lap points, with their positions.
   points: readonly DistancePoint[];
 };
-
-const NOISE_GAIN = 0.4;
 
 export const zoneClipName = (zoneId: string) => `zone_${zoneId.replace(/-/g, '_')}`;
 
@@ -41,37 +35,4 @@ export function zoneDebugSummary(zones: Zone[], values: WalkValues, debug: ZoneD
     .filter((p) => p.laps !== null && playing.includes(p.zone ?? ''))
     .map((p) => `${p.id} lap ${values.laps[p.id]?.laps ?? 0}`);
   return [playing.join(', ') || 'no zone', ...laps].join(' | ');
-}
-
-export function zoneDebugPattern(
-  zones: Zone[],
-  values: WalkValues,
-  debug: ZoneDebug,
-  behaviors: readonly Behavior[] = BEHAVIORS,
-): Pattern {
-  const patterns: Pattern[] = [];
-  for (const zone of zones) {
-    const level = values.zones[zone.id] ?? 0;
-    if (level <= 0) continue;
-    const index = behaviors.findIndex((b) => b.id === zone.id);
-    const own = debug.points.filter((p) => p.zone === zone.id);
-
-    // Name, then the lap (or a gap): one cycle each, 2 s at Strudel's default tempo. Zones start a second apart (by
-    // their place in the behavior list), so two zones playing at once don't talk over each other as often.
-    const lapPoint = own.find((p) => p.laps !== null);
-    const laps = lapPoint ? (values.laps[lapPoint.id]?.laps ?? 0) : null;
-    const lap = laps === null ? silence : s('lap').n(Math.min(laps, debug.clips.lap.length - 1));
-    patterns.push(
-      cat(s(zoneClipName(zone.id)), lap)
-        .gain(level)
-        .late((Math.max(0, index) % 4) / 2),
-    );
-
-    for (const point of own.filter((p) => p.laps === null)) {
-      const gain =
-        NOISE_GAIN * level * closeness(values.distances[point.id] ?? null, farthestCornerMeters(zone, point));
-      if (gain > 0) patterns.push(s('pink').fast(4).gain(gain));
-    }
-  }
-  return patterns.length > 0 ? stack(...patterns) : silence;
 }

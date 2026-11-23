@@ -1,5 +1,5 @@
 // The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views. The walk plays by itself: every
-// playing zone's behavior, stacked (walkPattern), through rn-strudel and rn-web-audio-compat. Playback starts when the
+// playing zone's behavior, mixed (createZoneMixer), through Tone.js and rn-web-audio-compat. Playback starts when the
 // walker opens, silent until the dot is in a zone (useWalkPlayback). Browsers only start audio from a click, so on web a Start
 // screen comes first, and the map loads after it.
 // - Walk view: the map and the walker's dot. The dot follows GPS (solid, with its accuracy circle); dragged,
@@ -10,7 +10,6 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { initStrudel } from 'rn-strudel';
 import { boundsCenter, unitSystemForLocale, type UnitSystem } from '@sound-walk/core';
 import { SoundMap, type MapView } from '@sound-walk/map';
 import {
@@ -18,6 +17,7 @@ import {
   PARK_LABELS,
   parseWalkData,
   pointLabels,
+  startWalkAudio,
   TILE_BOUNDS,
   useMetadata,
   useWalk,
@@ -66,7 +66,7 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
   const start = () => {
     setStarting(true);
     setError(null);
-    initStrudel().then(onStarted, (err: unknown) => {
+    startWalkAudio().then(onStarted, (err: unknown) => {
       setError(String((err as Error)?.message ?? err));
       setStarting(false);
     });

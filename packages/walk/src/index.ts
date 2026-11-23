@@ -13,6 +13,8 @@ export * from './behaviors';
 export * from './playback';
 export * from './playbackService';
 export * from './pointLabels';
+export * from './toneAudio';
+export * from './tonePlayback';
 export * from './useWalkPlayback';
 export * from './walkArea';
 export * from './zoneDebug';

@@ -1,9 +1,9 @@
-import type { Pattern } from '@strudel/core';
+import type { ToneAudioNode } from 'tone';
 import type { RegisteredPoint, Zone } from '@sound-walk/core';
 import type { LapValue, WalkValues } from '../values';
 
-// A Strudel pattern. rn-strudel declares Strudel's types (its src/strudel.d.ts).
-export type { Pattern };
+// Where a zone connects its sound: the zone's own gain, which follows its level and fades it in and out.
+export type ZoneOutput = ToneAudioNode;
 
 // A point a zone registers: a distance point, or a lap point with its lap settings (all optional, LAP_DEFAULTS in
 // packages/core/src/laps.ts). The admin places it.
@@ -36,9 +36,17 @@ export type BehaviorContext = {
   walk: WalkValues;
 };
 
-// What a behavior plays: any calculation, then one pattern. Called again whenever the walk's values change, so it
-// should be quick and have no side effects.
-export type BehaviorSound = (context: BehaviorContext) => Pattern;
+// A zone's running sound. `update` is called whenever the walk's values change, so it should be quick: set params and
+// choose what plays next, without making new nodes. `dispose` must dispose everything `sound` made (synths, effects,
+// loops, parts). The zone's level is applied for you, on its output.
+export type ZoneSound = {
+  update?: (context: BehaviorContext) => void;
+  dispose: () => void;
+};
+
+// What a behavior plays: called once as the walker enters the zone, to make its Tone.js nodes and connect them to
+// `output`. Make nodes here, never as the file loads: they need the running audio context, and each entry gets its own.
+export type BehaviorSound = (context: BehaviorContext, output: ZoneOutput) => ZoneSound;
 
 // A zone of the walk. Each behavior file defines one, and registering it (index.ts) makes the zone: the admin lists
 // it with its points, and places its polygon and the points in walk-data/zone-data.json under their ids.
