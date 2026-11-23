@@ -28,8 +28,9 @@ class StubNode {
 module.exports = new Proxy(
   {
     __esModule: true,
-    getContext: () => ({ sampleRate: 8000 }),
-    getTransport: () => ({ seconds: 0 }),
+    getContext: () => ({ sampleRate: 8000, currentTime: 0, setTimeout: () => 0 }),
+    getTransport: () => ({ seconds: 0, getSecondsAtTime: () => 0 }),
+    getToneSetup: () => ({ context: {} }),
   },
   { get: (target, key) => (key in target ? target[key] : /^[A-Z]/.test(String(key)) ? StubNode : undefined) },
 );

@@ -4,6 +4,7 @@ import { createBrownBed } from './noise/brownBed';
 import type { Behavior, ZoneOutput } from './types';
 import { weightedChoice } from './utils/choose';
 import { midiToHz, scaleMidi } from './utils/scale';
+import { createVoices } from './utils/voices';
 import { getTempIndex } from './utils/weather';
 
 // From coldest to hottest.
@@ -48,7 +49,7 @@ export function createBells(output: ZoneOutput) {
   level.connect(filter);
   filter.connect(output);
   filter.chain(send, room, output);
-  const ringing = new Set<() => void>();
+  const voices = createVoices();
 
   return {
     play(midi: number, time: number, harmonicityIndex: number) {
@@ -76,16 +77,10 @@ export function createBells(output: ZoneOutput) {
       carrier.start(time).stop(end);
       modulator.start(time).stop(end);
 
-      const release = () => {
-        if (!ringing.delete(release)) return;
-        for (const node of [carrier, amp, modulator, brightness, depth]) node.dispose();
-      };
-      ringing.add(release);
-      const context = Tone.getContext();
-      context.setTimeout(release, end + 0.1 - context.currentTime);
+      voices.add([carrier, amp, modulator, brightness, depth], end);
     },
     dispose() {
-      for (const release of [...ringing]) release();
+      voices.dispose();
       level.dispose();
       filter.dispose();
       send.dispose();

@@ -9,6 +9,8 @@ import { parseZoneData, type Zone } from '@sound-walk/core';
 import { BEHAVIORS } from '@sound-walk/walk/src/behaviors';
 import type { Behavior } from '@sound-walk/walk/src/behaviors/types';
 import { createZoneMixer } from '@sound-walk/walk/src/playback';
+import { loadSamples } from '@sound-walk/walk/src/samples';
+import { SAMPLE_FILES } from '@sound-walk/walk/src/sampleFiles';
 import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@sound-walk/walk/src/previewValues';
 import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from '@sound-walk/walk/src/toneAudio';
 
@@ -122,7 +124,7 @@ export const preview = {
     set({ status: 'starting', error: null });
     try {
       await startWalkAudio();
-      await loadPlacedZones();
+      await Promise.all([loadPlacedZones(), loadSamples(SAMPLE_FILES)]);
       if (current !== run) return;
       walkTransport().start();
       set({ status: 'playing' });

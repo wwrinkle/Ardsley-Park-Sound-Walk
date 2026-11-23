@@ -2,6 +2,7 @@
 import { BEHAVIORS } from './behaviors';
 import { createZoneMixer } from './playback';
 import { createPlaybackService, type PlaybackEngine } from './playbackService';
+import { loadSamples, type SampleFiles } from './samples';
 import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from './toneAudio';
 
 const mixer = createZoneMixer(toneMixerAudio, BEHAVIORS);
@@ -19,8 +20,7 @@ const toneEngine: PlaybackEngine = {
       },
     };
   },
-  // Zones load their own samples when they're ported (Tone.Sampler); nothing to register up front yet.
-  loadSamples: async () => {},
+  loadSamples: (samples) => loadSamples(samples as SampleFiles),
   setMuted: setOutputMuted,
 };
 
