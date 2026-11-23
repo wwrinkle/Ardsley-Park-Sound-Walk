@@ -22,3 +22,26 @@ export function createVoices() {
     },
   };
 }
+
+// Plays a sample once into `destination`: for `holdS` and a quick release, or to its end with null.
+export function playSample(
+  voices: ReturnType<typeof createVoices>,
+  buffer: Tone.ToneAudioBuffer,
+  rate: number,
+  destination: Tone.ToneAudioNode,
+  time: number,
+  holdS: number | null,
+) {
+  const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate });
+  const amp = new Tone.Gain(0);
+  source.chain(amp, destination);
+  const hold = holdS ?? buffer.duration / rate;
+  const end = time + hold + 0.01;
+  amp.gain.setValueAtTime(0, time);
+  amp.gain.linearRampToValueAtTime(1, time + 0.001);
+  amp.gain.setValueAtTime(1, time + hold);
+  amp.gain.linearRampToValueAtTime(0, end);
+  source.start(time);
+  source.stop(end);
+  voices.add([source, amp], end);
+}

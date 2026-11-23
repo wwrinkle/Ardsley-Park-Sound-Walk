@@ -2,6 +2,8 @@
 // sounds is checked in the zone preview.
 class StubNode {
   gain = {};
+  frequency = {};
+  detune = {};
   connect() {
     return this;
   }

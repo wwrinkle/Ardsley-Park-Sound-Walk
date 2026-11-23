@@ -5,7 +5,7 @@ import { createBrownBed } from './noise/brownBed';
 import type { Behavior, ZoneOutput } from './types';
 import { midiToHz, scaleMidi } from './utils/scale';
 import { createTimeline, type TimelineEvent } from './utils/timeline';
-import { createVoices } from './utils/voices';
+import { createVoices, playSample } from './utils/voices';
 
 // Meters per second.
 const JOGGING_MS = 1.8;
@@ -216,18 +216,7 @@ export function createTennisVoices(output: ZoneOutput) {
 
   const accordion = (midi: number, holdS: number, time: number) => {
     const sample = pitchedSample('accordion', midi);
-    if (!sample) return;
-    const source = new Tone.ToneBufferSource({ url: sample.buffer, playbackRate: sample.rate });
-    const amp = new Tone.Gain(0);
-    source.chain(amp, accordionLevel);
-    amp.gain.setValueAtTime(0, time);
-    amp.gain.linearRampToValueAtTime(1, time + 0.001);
-    amp.gain.setValueAtTime(1, time + holdS);
-    const end = time + holdS + 0.01;
-    amp.gain.linearRampToValueAtTime(0, end);
-    source.start(time);
-    source.stop(end);
-    voices.add([source, amp], end);
+    if (sample) playSample(voices, sample.buffer, sample.rate, accordionLevel, time, holdS);
   };
 
   return {
