@@ -12,4 +12,8 @@ module.exports = {
     ],
   },
   moduleFileExtensions: ['ts', 'js', 'mjs', 'json'],
+  moduleNameMapper: {
+    '^tone$': '<rootDir>/toneStub.js',
+    '^rn-web-audio-compat/tone$': '<rootDir>/toneStub.js',
+  },
 };

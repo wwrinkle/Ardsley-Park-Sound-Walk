@@ -9,7 +9,8 @@
     "test": "jest"
   },
   "dependencies": {
-    "@sound-walk/core": "*"
+    "@sound-walk/core": "*",
+    "@tonaljs/tonal": "^4.10.0"
   },
   "peerDependencies": {
     "react": "*",
