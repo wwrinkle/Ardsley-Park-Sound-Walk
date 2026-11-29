@@ -17,7 +17,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { Zone } from '@sound-walk/core';
 import { SAMPLE_FILES } from '../samples/sampleFiles';
 import { walkPlayback } from '../playback/tonePlayback';
-import type { WalkValues } from '../values/values';
+import type { WalkValues } from '../values/walkValues';
 import { zoneDebugSummary, type ZoneDebug } from '../debug/zoneDebug';
 
 export type { PlaybackState, PlaybackStatus } from '../playback/playbackService';

@@ -1,6 +1,6 @@
 import { LAP_DEFAULTS, type DistancePoint } from '@sound-walk/core';
 import { activePointIds, pointLabels } from './pointLabels';
-import type { WalkValues } from './values';
+import type { WalkValues } from './walkValues';
 
 const point = (id: string, zone: string | null, laps = false): DistancePoint => ({
   id,

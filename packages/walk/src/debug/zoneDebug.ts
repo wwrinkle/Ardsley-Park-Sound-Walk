@@ -8,7 +8,7 @@
 import { distanceMeters, type DistancePoint, type Zone } from '@sound-walk/core';
 import { BEHAVIORS, type Behavior } from '../behaviors';
 import type { SampleEntry } from '../samples';
-import type { WalkValues } from '../values/values';
+import type { WalkValues } from '../values/walkValues';
 
 export type ZoneDebug = {
   // zone_<id with underscores> per zone, and lap, an array saying "Lap 0", "Lap 1"...

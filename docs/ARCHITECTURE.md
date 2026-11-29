@@ -240,7 +240,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
       the position (`accuracyFeatures`, `linkFeatures`). The dot is the one per-platform piece (a maplibre-gl Marker,
       a ViewAnnotation).
     - **Walk state:** `useWalk()` in `packages/walk` takes the GPS fix and returns the live values zones may act on
-      (`values.ts`: the position, the speed and its average, each zone's level, each point's distance, lap counts, the weather), the
+      (`values/walkValues.ts`: the position, the speed and its average, each zone's level, each point's distance, lap counts, the weather), the
       session's overrides, and the effective values (live with the overrides applied), which playback reads. Every
       value has a key (`position`, `speed`, `avgSpeed`, `zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`,
       `weather:<field>`); an override is set or reverted by key, and a present key is an edit, even with a null

@@ -3,7 +3,7 @@ import type { Zone } from '@sound-walk/core';
 import * as Tone from 'tone';
 import { createVoices, playSample } from '../music/voices';
 import { sampleClip } from '../samples';
-import type { WalkValues } from '../values/values';
+import type { WalkValues } from '../values/walkValues';
 import { zoneDebugEvents, type ZoneDebug } from './zoneDebug';
 
 const STEP_S = 0.5;

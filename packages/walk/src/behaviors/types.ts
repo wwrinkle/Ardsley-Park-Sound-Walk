@@ -1,6 +1,6 @@
 import type { ToneAudioNode } from 'tone';
 import type { RegisteredPoint, Zone } from '@sound-walk/core';
-import type { LapValue, WalkValues } from '../values/values';
+import type { LapValue, WalkValues } from '../values/walkValues';
 
 // Where a zone connects its sound: the zone's own gain, which follows its level and fades it in and out.
 export type ZoneOutput = ToneAudioNode;
@@ -31,8 +31,9 @@ export type BehaviorContext = {
   // point is here exactly while its zone plays; its distance is null until it's placed in the admin.
   points: Record<string, PointValue>;
   // Everything the walk knows now, which a pattern may act on: position, speed, every zone's level, all distances,
-  // laps, weather (WalkValues, values.ts): `walk.weather?.windSpeedMs`. To switch on speed, use `walk.avgSpeedMs` (steady)
-  // rather than `walk.speedMs` (the latest fix's, noisy), with getSpeedIndex (utils/range.ts).
+  // laps, weather (WalkValues, values/walkValues.ts): `walk.weather?.windSpeedMs`. To switch on speed, use
+  // `walk.avgSpeedMs` (steady) rather than `walk.speedMs` (the latest fix's, noisy), with getSpeedIndex
+  // (music/range.ts).
   walk: WalkValues;
 };
 

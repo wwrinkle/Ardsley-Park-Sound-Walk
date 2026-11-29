@@ -9,7 +9,7 @@ import {
   type ZoneOutput,
 } from '../behaviors';
 import { createZoneMixer, FADE_OUT_S, LEVEL_RAMP_S, type MixerAudio } from './mixer';
-import type { WalkValues } from '../values/values';
+import type { WalkValues } from '../values/walkValues';
 
 const ring: Zone['ring'] = [
   [0, 0],

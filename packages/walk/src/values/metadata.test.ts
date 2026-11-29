@@ -1,6 +1,6 @@
 import type { UnitSystem, Weather } from '@sound-walk/core';
 import { metadataRows, type ChoiceRow, type MetadataRow, type NumberRow, type PositionRow } from './metadata';
-import { applyOverrides, isEdited, withOverride, type Overrides, type WalkValues } from './values';
+import { applyOverrides, isEdited, withOverride, type Overrides, type WalkValues } from './walkValues';
 
 const WEATHER: Weather = {
   temperatureC: 20,

@@ -6,7 +6,7 @@
 // behaviors: the zone preview swaps them as their files are saved (setBehaviors).
 import type { Zone } from '@sound-walk/core';
 import type { Behavior, BehaviorContext, BehaviorSound, PointValue, ZoneOutput, ZoneSound } from '../behaviors/types';
-import type { WalkValues } from '../values/values';
+import type { WalkValues } from '../values/walkValues';
 
 // How fast a zone's gain follows its level (and crossfades to a new version of its code), and how long it takes to
 // fade out after the walker leaves.

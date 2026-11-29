@@ -1,6 +1,6 @@
 import { distanceMeters, type DistancePoint, type LngLat, type Zone } from '@sound-walk/core';
 import type { Behavior } from '../behaviors';
-import type { WalkValues } from '../values/values';
+import type { WalkValues } from '../values/walkValues';
 import {
   closeness,
   farthestCornerMeters,

@@ -1,6 +1,6 @@
 // The walk's shared React state, for the walker and the admin (docs/ARCHITECTURE.md, sections 5.1 and 5.5). No React
 // Native imports.
-export * from './values/values';
+export * from './values/walkValues';
 export * from './hooks/useLaps';
 export * from './hooks/useWalk';
 export * from './hooks/useWeather';

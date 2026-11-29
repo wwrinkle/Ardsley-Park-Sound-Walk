@@ -20,7 +20,7 @@ import {
   type Value,
   type ValueKey,
   type WalkValues,
-} from '../values/values';
+} from '../values/walkValues';
 
 export type WalkOptions = {
   // The GPS fix in use, or null (no fix yet, or no GPS on web).
