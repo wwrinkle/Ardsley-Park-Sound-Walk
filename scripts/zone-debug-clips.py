@@ -4,11 +4,13 @@
 Writes apps/walker/assets/zone-debug/*.wav and apps/walker/src/zoneDebugClips.ts (the require() calls the walker
 loads through packages/walk/src/samples.ts). Re-run it after adding or renaming a zone. The names come from the behavior files.
 
-Needs Piper (offline text to speech) and one voice, e.g.:
+Needs Piper (offline text to speech) and the LJ Speech voice, e.g.:
   python3 -m venv /tmp/tts && /tmp/tts/bin/pip install piper-tts
-  /tmp/tts/bin/python -m piper.download_voices en_US-lessac-medium --data-dir /tmp/voices
-  PIPER=/tmp/tts/bin/piper VOICE=/tmp/voices/en_US-lessac-medium.onnx scripts/zone-debug-clips.py
-and ffmpeg.
+  /tmp/tts/bin/python -m piper.download_voices en_US-ljspeech-medium --data-dir /tmp/voices
+  PIPER=/tmp/tts/bin/piper VOICE=/tmp/voices/en_US-ljspeech-medium.onnx scripts/zone-debug-clips.py
+and ffmpeg. Only use a voice whose training data allows shipping what it says: LJ Speech is public domain
+(apps/walker/assets/zone-debug/LICENSE.md). en_US-lessac, used before, is trained on research-only data, and voices
+fine-tuned from it (libritts_r) inherit that.
 """
 import os
 import re
