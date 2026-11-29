@@ -3,6 +3,7 @@ import { createBrownBed } from '../../noise/brownBed';
 import { barNumbers } from '../../music/bars';
 import { type PatternNote, patternEvents } from '../../music/pattern';
 import { scaleMidi } from '../../music/scale';
+import { barSeconds, TRANSPORT_BPM } from '../../music/tempo';
 import { wave } from '../../music/wave';
 import type { Behavior } from '../types';
 import { createBarSwitch } from './barSwitch';
@@ -11,11 +12,11 @@ import { createTennisVoices } from './voices';
 
 // Meters per second.
 const JOGGING_MS = 1.8;
-const CYCLE_S = 2;
 
-// Walking: the net throughout, and the ball from the third of every ten bars, all slowed by this much.
-const WALK_STRETCH = 1.65;
-const WALK_BAR_S = CYCLE_S * WALK_STRETCH;
+// Walking: the net throughout, and the ball from the third of every ten bars, at about 72.7 BPM (the transport's
+// tempo slowed by 1.65).
+const WALK_BPM = TRANSPORT_BPM / 1.65;
+const WALK_BAR_S = barSeconds(WALK_BPM);
 const WALK_PERIOD_S = 10 * WALK_BAR_S;
 
 // Two bars of net as a Tone.Sequence, one element a beat. Each beat splits into sixteenths: a short hit, a hit held
@@ -76,10 +77,12 @@ const ballEvents = () =>
   );
 
 // Jogging: two bars of rest, then eight of accordion, whose line picks up where it stopped. Its eight phrases are a
-// different length from the bars, so it takes five blocks of ten bars to come back to the start.
-const JOG_SPEED = 2.2;
-const PHRASE_S = CYCLE_S / JOG_SPEED;
-const JOG_BLOCKS: Blocks = { lineS: 8 * PHRASE_S, blockS: 10 * CYCLE_S, restS: 2 * CYCLE_S, count: 5 };
+// different length from the bars, so it takes five blocks of ten bars to come back to the start. A phrase is a bar at
+// 264 BPM; the blocks and rests are in the transport's bars.
+const JOG_BPM = 264;
+const PHRASE_S = barSeconds(JOG_BPM);
+const BAR_S = barSeconds(TRANSPORT_BPM);
+const JOG_BLOCKS: Blocks = { lineS: 8 * PHRASE_S, blockS: 10 * BAR_S, restS: 2 * BAR_S, count: 5 };
 
 const ACCORDION_SCALES = [
   'G3:aeolian',

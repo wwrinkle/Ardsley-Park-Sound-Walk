@@ -2,9 +2,10 @@
 // rn-web-audio-compat, which gives the same API on web and on a device and keeps Tone's clock running with the screen
 // locked.
 //
-// One bar is 2 s, at 120 BPM in 4/4: '1m' in a zone.
+// One bar is 2 s, at 120 BPM in 4/4: '1m' in a zone. Every zone shares this tempo (music/tempo.ts).
 import { startTone } from 'rn-web-audio-compat/tone';
 import * as Tone from 'tone';
+import { BEATS_PER_BAR, TRANSPORT_BPM } from '../music/tempo';
 import type { MixerAudio } from './mixer';
 
 export const toneMixerAudio: MixerAudio = {
@@ -30,8 +31,8 @@ export async function startWalkAudio(): Promise<void> {
 // The walk's transport, at its tempo.
 export function walkTransport() {
   const transport = Tone.getTransport();
-  transport.bpm.value = 120;
-  transport.timeSignature = 4;
+  transport.bpm.value = TRANSPORT_BPM;
+  transport.timeSignature = BEATS_PER_BAR;
   return transport;
 }
 

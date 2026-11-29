@@ -3,11 +3,13 @@
 import * as Tone from 'tone';
 import type { ZoneOutput } from '../behaviors/types';
 import { perSampleRate } from '../music/perSampleRate';
+import { barSeconds, TRANSPORT_BPM } from '../music/tempo';
 import { createVoices } from '../music/voices';
 import { wave } from '../music/wave';
 
 const NOTE_BARS = 4;
-const BAR_S = 2;
+// The transport's bar: the notes start on its bars (`${NOTE_BARS}m`), so the bed keeps the walk's tempo.
+const BAR_S = barSeconds(TRANSPORT_BPM);
 const NOTE_S = NOTE_BARS * BAR_S;
 const FADE_S = 2;
 

@@ -3,13 +3,14 @@ import { createFilteredBed } from '../../noise/filteredBed';
 import { barNumbers } from '../../music/bars';
 import { type PatternNote, patternEvents } from '../../music/pattern';
 import { scaleMidi } from '../../music/scale';
+import { barSeconds } from '../../music/tempo';
 import { wave } from '../../music/wave';
 import type { Behavior } from '../types';
 import { createPlaygroundVoices } from './voices';
 
-// The arrangement runs a little faster than the walk's bars.
-const SPEED = 1.2;
-const BAR_S = 2 / SPEED;
+// The arrangement's tempo, a little faster than the transport's 120.
+const BPM = 144;
+const BAR_S = barSeconds(BPM);
 
 // The arrangement: marimba and bass alone, then hi-hats, then the melody, then open hats, and out again the same way.
 const PERIOD_S = 32 * BAR_S;
@@ -37,8 +38,6 @@ const HAT_HITS = [
 ] as const;
 const MELODY_SLOTS = 8;
 const MELODY_HOLD_S = BAR_S / MELODY_SLOTS;
-// The probability each of a pair of melody slots plays (0 to 1).
-const MELODY_PROBABILITY = [0.45, 0.9] as const;
 
 // Each part's Tone.Part events, over the bars of the arrangement it plays in. `bar` is where a note falls in the
 // arrangement, for the slow waves.
@@ -57,7 +56,8 @@ const melodyEvents = () =>
     Array.from({ length: MELODY_SLOTS }, (_, slot) => ({
       time: (bar + slot / MELODY_SLOTS) * BAR_S,
       bar: bar + slot / MELODY_SLOTS,
-      probability: MELODY_PROBABILITY[slot % 2],
+      // The probability each of a pair of melody slots plays (0 to 1).
+      probability: [0.45, 0.9][slot % 2],
     })),
   );
 

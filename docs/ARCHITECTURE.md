@@ -93,7 +93,11 @@ updating rn-web-audio-compat, **rebuild the native app**. It needs a development
   walk's values through `ZoneSound.update`, so a GPS fix never rebuilds a synth. Leaving a zone fades it out over 1 s
   and then disposes it; coming back during the fade picks it up again. A zone whose code throws is skipped (with a
   warning) until the walker leaves and returns; the rest keep playing.
-- **Time:** one transport at 120 BPM in 4/4, so one bar (`'1m'`) is 2 s (`walkTransport`, `toneAudio.ts`). Zones write
+- **Time:** one transport at 120 BPM in 4/4, so one bar (`'1m'`) is 2 s (`walkTransport`, `toneAudio.ts`;
+  `TRANSPORT_BPM` in `packages/walk/src/music/tempo.ts`). Every zone shares it and several play at once (at the
+  edges, while one fades out), so **no zone changes the transport's tempo**: it would change every other zone's too.
+  A zone with a tempo of its own names it in BPM and lays its notes out in seconds from `barSeconds(bpm)` (the
+  playground is at 144 BPM, the tennis courts' walking lines at about 72.7). Zones write
   each line as its own `Tone.Loop` or looping `Tone.Part`, started at 0, so it picks up wherever the transport is.
   Tone rounds a Part's notes to the transport's ticks (192 a beat, about 2.6 ms), so a note can be up to 1.3 ms
   off.
