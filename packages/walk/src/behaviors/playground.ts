@@ -4,35 +4,20 @@ import { pitchedSample } from '../samples';
 import { hatBuffer } from './noise/hats';
 import { createPlaygroundNoise } from './noise/playground';
 import type { Behavior, ZoneOutput } from './types';
+import { barNumbers } from './utils/bars';
+import { type PatternNote, patternEvents } from './utils/pattern';
 import { scaleMidi } from './utils/scale';
-import { createTimeline, type TimelineEvent } from './utils/timeline';
 import { createVoices, playSample } from './utils/voices';
 
 // The arrangement runs a little faster than the walk's bars.
 const SPEED = 1.2;
 const BAR_S = 2 / SPEED;
 
-type Part = 'bass' | 'hats' | 'melody' | 'openHats';
-const SECTIONS: readonly { bars: number; parts: readonly Part[] }[] = [
-  { bars: 4, parts: ['bass'] },
-  { bars: 4, parts: ['bass', 'hats'] },
-  { bars: 4, parts: ['bass', 'hats', 'melody'] },
-  { bars: 8, parts: ['bass', 'hats', 'melody', 'openHats'] },
-  { bars: 4, parts: ['bass', 'hats', 'melody'] },
-  { bars: 4, parts: ['bass', 'hats'] },
-  { bars: 4, parts: ['hats'] },
-];
-export const PERIOD_S = SECTIONS.reduce((sum, s) => sum + s.bars, 0) * BAR_S;
-
-export type PlaygroundEvent =
-  | { kind: 'bass'; midi: number; holdS: number }
-  // `bar` is where it falls in the section, `barsPerLoop` how far the section's slow waves move each time round.
-  | { kind: 'melody'; bar: number; barsPerLoop: number; keep: number; holdS: number }
-  | { kind: 'hat'; bar: number; keep: number }
-  | { kind: 'openHat' };
+// The arrangement: marimba and bass alone, then hi-hats, then the melody, then open hats, and out again the same way.
+export const PERIOD_S = 32 * BAR_S;
 
 // [degree of G major, start, length], in bars, repeating every four.
-const BASS: readonly (readonly (readonly [number, number, number])[])[] = [
+const BASS: readonly (readonly PatternNote[])[] = [
   [
     [0, 0, 0.5],
     [1, 0.5, 0.25],
@@ -46,60 +31,54 @@ const BASS: readonly (readonly (readonly [number, number, number])[])[] = [
   [[3, 0, 1]],
   [[4, 0.75, 0.25]],
 ];
-const BASS_CLIP = 0.9;
+// [start in bars, how often it plays].
+const HAT_HITS = [
+  [0, 0.75],
+  [0.75, 1],
+  [0.875, 1],
+] as const;
 const MELODY_SLOTS = 8;
 // How often each of a pair of melody slots plays.
 const MELODY_KEEP = [0.45, 0.9] as const;
 
-export function playgroundEvents(): TimelineEvent<PlaygroundEvent>[] {
-  const events: TimelineEvent<PlaygroundEvent>[] = [];
-  let sectionStart = 0;
-  for (const { bars, parts } of SECTIONS) {
-    const add = (bar: number, value: PlaygroundEvent) => events.push({ atS: (sectionStart + bar) * BAR_S, value });
-    for (let b = 0; b < bars; b++) {
-      if (parts.includes('bass')) {
-        for (const [degree, start, length] of BASS[b % BASS.length]) {
-          add(b + start, {
-            kind: 'bass',
-            midi: scaleMidi('g1:major', degree),
-            holdS: length * BAR_S * BASS_CLIP,
-          });
-        }
-      }
-      if (parts.includes('hats')) {
-        add(b, { kind: 'hat', bar: b, keep: 0.75 });
-        add(b + 0.75, { kind: 'hat', bar: b + 0.75, keep: 1 });
-        add(b + 0.875, { kind: 'hat', bar: b + 0.875, keep: 1 });
-      }
-      if (parts.includes('openHats')) {
-        add(b + 0.25, { kind: 'openHat' });
-        add(b + 0.75, { kind: 'openHat' });
-      }
-      if (parts.includes('melody')) {
-        for (let slot = 0; slot < MELODY_SLOTS; slot++) {
-          const bar = b + slot / MELODY_SLOTS;
-          add(bar, {
-            kind: 'melody',
-            bar,
-            barsPerLoop: bars,
-            keep: MELODY_KEEP[slot % 2],
-            holdS: BAR_S / MELODY_SLOTS,
-          });
-        }
-      }
-    }
-    sectionStart += bars;
-  }
-  return events.sort((a, b) => a.atS - b.atS);
-}
+// Each part's Tone.Part events, over the bars of the arrangement it plays in. `bar` is where a note falls in the
+// arrangement, for the slow waves.
+export const bassEvents = () =>
+  patternEvents({ pattern: BASS, bars: barNumbers(0, 28), barS: BAR_S, scale: 'g1:major', clip: 0.9 });
+
+export const hatEvents = () =>
+  barNumbers(4, 32).flatMap((bar) => HAT_HITS.map(([at, keep]) => ({ time: (bar + at) * BAR_S, bar: bar + at, keep })));
+
+export const openHatEvents = () => barNumbers(12, 20).flatMap((bar) => [0.25, 0.75].map((at) => (bar + at) * BAR_S));
+
+export const melodyEvents = () =>
+  barNumbers(8, 24).flatMap((bar) =>
+    Array.from({ length: MELODY_SLOTS }, (_, slot) => ({
+      time: (bar + slot / MELODY_SLOTS) * BAR_S,
+      bar: bar + slot / MELODY_SLOTS,
+      keep: MELODY_KEEP[slot % 2],
+    })),
+  );
 
 const wave = (bars: number, period: number) => 0.5 + 0.5 * Math.sin((2 * Math.PI * bars) / period);
 
 // The melody wanders around G pentatonic, its range opening and closing with two slow waves.
+const melodyRange = (bar: number) => ({ low: -3 - 7 * wave(bar, 16), high: 3 + 7 * wave(bar, 4) });
+const MELODY_SCALE = 'g4:pentatonic';
+
 export function melodyDegree(bar: number, random: number): number {
-  const low = -3 - 7 * wave(bar, 16);
-  const high = 3 + 7 * wave(bar, 4);
+  const { low, high } = melodyRange(bar);
   return Math.ceil(low + random * (high - low));
+}
+
+// Every note the melody can play (random is in [0, 1), so a degree runs from ceil(low) to at most ceil(high)).
+export function melodyNotes(): number[] {
+  const notes = new Set<number>();
+  for (const { bar } of melodyEvents()) {
+    const { low, high } = melodyRange(bar);
+    for (let degree = Math.ceil(low); degree <= Math.ceil(high); degree++) notes.add(scaleMidi(MELODY_SCALE, degree));
+  }
+  return [...notes];
 }
 
 const hatCutoff = (bar: number) => 1500 + 2500 * wave(bar, 4);
@@ -146,29 +125,23 @@ export function createPlaygroundVoices(output: ZoneOutput) {
   };
 
   return {
-    play(event: PlaygroundEvent, time: number, loop: number) {
-      switch (event.kind) {
-        case 'bass':
-          note('marimba', event.midi, marimbaLevel, time, event.holdS);
-          note('electric_bass_finger', event.midi, bassLevel, time, event.holdS);
-          break;
-        case 'melody': {
-          if (Math.random() >= event.keep) break;
-          const degree = melodyDegree(event.bar + loop * event.barsPerLoop, Math.random());
-          const midi = scaleMidi('g4:pentatonic', degree);
-          note('celesta', midi, celestaLevel, time, event.holdS);
-          note('percussive_organ', midi, organLevel, time, event.holdS);
-          break;
-        }
-        case 'hat':
-          if (Math.random() >= event.keep) break;
-          hatFilter.frequency.setValueAtTime(hatCutoff(event.bar), time);
-          playSample(voices, closedHat, 1, hatLevel, time, null);
-          break;
-        case 'openHat':
-          playSample(voices, openHat, 1, openLevel, time, null);
-          break;
-      }
+    bass(midi: number, holdS: number, time: number) {
+      note('marimba', midi, marimbaLevel, time, holdS);
+      note('electric_bass_finger', midi, bassLevel, time, holdS);
+    },
+    melody(bar: number, keep: number, time: number) {
+      if (Math.random() >= keep) return;
+      const midi = scaleMidi(MELODY_SCALE, melodyDegree(bar, Math.random()));
+      note('celesta', midi, celestaLevel, time, BAR_S / MELODY_SLOTS);
+      note('percussive_organ', midi, organLevel, time, BAR_S / MELODY_SLOTS);
+    },
+    hat(bar: number, keep: number, time: number) {
+      if (Math.random() >= keep) return;
+      hatFilter.frequency.setValueAtTime(hatCutoff(bar), time);
+      playSample(voices, closedHat, 1, hatLevel, time, null);
+    },
+    openHat(time: number) {
+      playSample(voices, openHat, 1, openLevel, time, null);
     },
     dispose() {
       voices.dispose();
@@ -204,15 +177,25 @@ const playground: Behavior = {
   description:
     'The playground. A bed of filtered noise under a 24-cycle arrangement in G: marimba and bass alone, then hi-hats, ' +
     'then a celesta and organ melody, then open hats.',
-  sound: (_context, output) => {
+  samples: () => {
+    const bass = bassEvents().map((e) => e.midi);
+    const melody = melodyNotes();
+    return { marimba: bass, electric_bass_finger: bass, celesta: melody, percussive_organ: melody };
+  },
+  sound:(_context, output) => {
     const bed = createPlaygroundNoise(output);
     const voices = createPlaygroundVoices(output);
-    const timeline = createTimeline(playgroundEvents(), PERIOD_S, (event, time, loop) =>
-      voices.play(event, time, loop),
-    );
+    // Each part is its own Tone.Part, looping with the arrangement from the transport's start.
+    const loop = { loop: true, loopEnd: PERIOD_S };
+    const lines = [
+      new Tone.Part({ ...loop, events: bassEvents(), callback: (time, e) => voices.bass(e.midi, e.holdS, time) }),
+      new Tone.Part({ ...loop, events: hatEvents(), callback: (time, e) => voices.hat(e.bar, e.keep, time) }),
+      new Tone.Part({ ...loop, events: openHatEvents(), callback: (time) => voices.openHat(time) }),
+      new Tone.Part({ ...loop, events: melodyEvents(), callback: (time, e) => voices.melody(e.bar, e.keep, time) }),
+    ].map((part) => part.start(0));
     return {
       dispose: () => {
-        timeline.dispose();
+        for (const line of lines) line.dispose();
         voices.dispose();
         bed.dispose();
       },

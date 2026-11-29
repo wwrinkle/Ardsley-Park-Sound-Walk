@@ -1,4 +1,4 @@
-import { silent } from './silent';
+import { createBrownBed } from './noise/brownBed';
 import type { Behavior } from './types';
 
 const library: Behavior = {
@@ -8,7 +8,14 @@ const library: Behavior = {
     'The south corner of the park, at Maple and Jefferson, up to the playground. Library Box is in the middle of the ' +
     'path circle. Silent for now.',
   points: [{ id: 'library-box', name: 'Library Box', kind: 'distance' }],
-  sound: silent,
+  sound: (context, output) => {
+    const bed = createBrownBed(output);
+    return {
+      dispose: () => {
+        bed.dispose();
+      },
+    };
+  },
 };
 
 export default library;
