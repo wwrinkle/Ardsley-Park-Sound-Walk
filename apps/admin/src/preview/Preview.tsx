@@ -1,7 +1,7 @@
 // The zone preview's page: which zones to hear, and everything a zone can react to, as controls.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { PrecipitationIntensity, PrecipitationType } from '@sound-walk/core';
-import { DEFAULT_DISTANCE_M, type PreviewControls } from '@sound-walk/walk/src/values/previewValues';
+import { DEFAULT_DISTANCE_M, type PreviewControls } from '@sound-walk/walk/preview-values';
 import * as Tone from 'tone';
 import { levelOf, preview } from './previewEngine';
 

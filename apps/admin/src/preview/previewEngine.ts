@@ -3,16 +3,16 @@
 // (useSyncExternalStore).
 //
 // Only the behaviors' module is hot-swapped. Nothing else that this page imports may import it at runtime, or Vite
-// would reload the page on every save and stop the music: that's why playback.ts takes the behaviors as an argument,
-// and why this imports the walk package's files directly rather than its index.
+// would reload the page on every save and stop the music: that's why the mixer takes the behaviors as an argument,
+// and why this imports the walk package's single-module entry points (its package.json `exports`) rather than its
+// index, which loads the walk's own playback and so the behaviors.
 import { parseZoneData, type Zone } from '@sound-walk/core';
-import { BEHAVIORS } from '@sound-walk/walk/src/behaviors';
-import type { Behavior } from '@sound-walk/walk/src/behaviors/types';
-import { createZoneMixer } from '@sound-walk/walk/src/playback/mixer';
-import { loadSamples } from '@sound-walk/walk/src/samples';
-import { SAMPLE_FILES } from '@sound-walk/walk/src/samples/sampleFiles';
-import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@sound-walk/walk/src/values/previewValues';
-import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from '@sound-walk/walk/src/playback/toneAudio';
+import { BEHAVIORS, type Behavior } from '@sound-walk/walk/behaviors';
+import { createZoneMixer } from '@sound-walk/walk/mixer';
+import { loadSamples } from '@sound-walk/walk/samples';
+import { SAMPLE_FILES } from '@sound-walk/walk/sample-files';
+import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@sound-walk/walk/preview-values';
+import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from '@sound-walk/walk/tone-audio';
 
 export type PreviewStatus = 'stopped' | 'starting' | 'playing';
 
@@ -175,7 +175,7 @@ function swapBehaviors(behaviors: readonly Behavior[]) {
 
 if (import.meta.hot) {
   let waitingForSwap = false;
-  import.meta.hot.accept('@sound-walk/walk/src/behaviors', (module) => {
+  import.meta.hot.accept('@sound-walk/walk/behaviors', (module) => {
     // No module: it threw as it loaded, which vite:afterUpdate reports.
     if (!module) return;
     waitingForSwap = false;
