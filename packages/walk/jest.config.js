@@ -1,5 +1,5 @@
-// Plain TypeScript tests of the pure modules (values.ts, metadata.ts, playback.ts, weatherService.ts, ...); the hooks
-// and the Tone.js engine (tonePlayback.ts) are left to the apps.
+// Plain TypeScript tests of the pure modules (values/, playback/mixer.ts, weatherService.ts, ...); the hooks
+// and the Tone.js engine (playback/tonePlayback.ts) are left to the apps.
 module.exports = {
   testEnvironment: 'node',
   transform: {

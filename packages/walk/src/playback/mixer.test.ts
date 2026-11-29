@@ -7,9 +7,9 @@ import {
   type PointDefinition,
   type PointValue,
   type ZoneOutput,
-} from './behaviors';
-import { createZoneMixer, FADE_OUT_S, LEVEL_RAMP_S, type MixerAudio } from './playback';
-import type { WalkValues } from './values';
+} from '../behaviors';
+import { createZoneMixer, FADE_OUT_S, LEVEL_RAMP_S, type MixerAudio } from './mixer';
+import type { WalkValues } from '../values/values';
 
 const ring: Zone['ring'] = [
   [0, 0],
@@ -364,7 +364,12 @@ describe('createZoneMixer', () => {
         };
       }
       for (const pts of [{}, points]) {
-        const context: BehaviorContext = { level: 0.5, zone: zone(b.id), points: pts, walk: valuesWith({ [b.id]: 0.5 }) };
+        const context: BehaviorContext = {
+          level: 0.5,
+          zone: zone(b.id),
+          points: pts,
+          walk: valuesWith({ [b.id]: 0.5 }),
+        };
         const sound = b.sound(context, audio.createBus().output);
         expect(() => sound.update?.(context)).not.toThrow();
         expect(() => sound.dispose()).not.toThrow();

@@ -3,7 +3,7 @@
 // (StrictMode mounts twice): subscribing and update() are both safe to repeat.
 import { useEffect, useSyncExternalStore } from 'react';
 import type { LngLat } from '@sound-walk/core';
-import type { WeatherService, WeatherState } from './weatherService';
+import type { WeatherService, WeatherState } from '../values/weatherService';
 
 export function useWeather(service: WeatherService, position: LngLat | null): WeatherState {
   useEffect(() => {

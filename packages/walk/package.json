@@ -7,7 +7,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "ship-samples": "SHIP_SAMPLES=1 jest src/shipSamples.test.ts"
+    "ship-samples": "SHIP_SAMPLES=1 jest src/samples/shipSamples.test.ts"
   },
   "dependencies": {
     "@sound-walk/core": "*",

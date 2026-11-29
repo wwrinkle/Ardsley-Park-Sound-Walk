@@ -8,11 +8,11 @@
 import { parseZoneData, type Zone } from '@sound-walk/core';
 import { BEHAVIORS } from '@sound-walk/walk/src/behaviors';
 import type { Behavior } from '@sound-walk/walk/src/behaviors/types';
-import { createZoneMixer } from '@sound-walk/walk/src/playback';
+import { createZoneMixer } from '@sound-walk/walk/src/playback/mixer';
 import { loadSamples } from '@sound-walk/walk/src/samples';
-import { SAMPLE_FILES } from '@sound-walk/walk/src/sampleFiles';
-import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@sound-walk/walk/src/previewValues';
-import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from '@sound-walk/walk/src/toneAudio';
+import { SAMPLE_FILES } from '@sound-walk/walk/src/samples/sampleFiles';
+import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@sound-walk/walk/src/values/previewValues';
+import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from '@sound-walk/walk/src/playback/toneAudio';
 
 export type PreviewStatus = 'stopped' | 'starting' | 'playing';
 

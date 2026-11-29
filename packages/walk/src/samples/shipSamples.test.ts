@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import fs from 'fs';
 import path from 'path';
-import { BEHAVIORS } from './behaviors';
+import { BEHAVIORS } from '../behaviors';
 import {
   SAMPLE_EXTENSIONS,
   mergeSampleUses,
@@ -40,7 +40,7 @@ test('uses from several zones merge', () => {
 
 // Writes the maps with SHIP_SAMPLES=1 (npm run ship-samples); otherwise checks they match what the zones play.
 test('sampleFiles.ts and sampleFiles.native.ts ship what the zones play', () => {
-  const dir = path.join(__dirname, '..', 'samples');
+  const dir = path.join(__dirname, '..', '..', 'samples');
   const packs = Object.fromEntries(
     fs
       .readdirSync(dir, { withFileTypes: true })

@@ -1,6 +1,6 @@
 // The zone preview's controls (apps/admin/src/preview), as the WalkValues a zone gets on a real walk.
 import type { PrecipitationIntensity, PrecipitationType, Weather } from '@sound-walk/core';
-import type { Behavior } from './behaviors/types';
+import type { Behavior } from '../behaviors/types';
 import type { LapValue, WalkValues } from './values';
 
 export type PreviewControls = {

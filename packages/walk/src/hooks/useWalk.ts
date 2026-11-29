@@ -5,11 +5,10 @@
 // It is applied first, so the zone levels, distances, laps and weather follow the pin.
 import { useCallback, useMemo, useState } from 'react';
 import { pointDistances, type DistancePoint, type Fix, type LngLat, type Zone } from '@sound-walk/core';
-import type { PositionSource } from './position';
 import { useAvgSpeed } from './useAvgSpeed';
 import { useLaps } from './useLaps';
 import { useWeather } from './useWeather';
-import { createWeatherService } from './weatherService';
+import { createWeatherService } from '../values/weatherService';
 import { useZoneLevels } from './useZoneLevels';
 import {
   applyOverrides,
@@ -17,10 +16,11 @@ import {
   liveValues,
   withOverride,
   type Overrides,
+  type PositionSource,
   type Value,
   type ValueKey,
   type WalkValues,
-} from './values';
+} from '../values/values';
 
 export type WalkOptions = {
   // The GPS fix in use, or null (no fix yet, or no GPS on web).

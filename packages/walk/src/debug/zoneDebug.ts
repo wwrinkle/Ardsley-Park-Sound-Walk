@@ -6,9 +6,9 @@
 // The clips are bundled with the walker (scripts/zone-debug-clips.py, apps/walker/src/zoneDebugClips.ts) and loaded by
 // useWalkPlayback; the walker turns this on with EXPO_PUBLIC_ZONE_DEBUG=1. zoneDebugPlayer.ts plays these events.
 import { distanceMeters, type DistancePoint, type Zone } from '@sound-walk/core';
-import { BEHAVIORS, type Behavior } from './behaviors';
-import type { SampleEntry } from './samples';
-import type { WalkValues } from './values';
+import { BEHAVIORS, type Behavior } from '../behaviors';
+import type { SampleEntry } from '../samples';
+import type { WalkValues } from '../values/values';
 
 export type ZoneDebug = {
   // zone_<id with underscores> per zone, and lap, an array saying "Lap 0", "Lap 1"...
@@ -44,7 +44,8 @@ export function zoneDebugSummary(zones: Zone[], values: WalkValues, debug: ZoneD
   return [playing.join(', ') || 'no zone', ...laps].join(' | ');
 }
 
-export type ZoneDebugEvent = { kind: 'clip'; name: string; index: number; gain: number } | { kind: 'noise'; gain: number };
+export type ZoneDebugEvent =
+  { kind: 'clip'; name: string; index: number; gain: number } | { kind: 'noise'; gain: number };
 
 // What plays at this half-second step of the transport.
 export function zoneDebugEvents(

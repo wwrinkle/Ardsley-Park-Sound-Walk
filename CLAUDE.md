@@ -16,7 +16,7 @@ StrictMode), tell the user, even when it isn't the task at hand. Say what the pa
 
 Components and hooks must work the same with and without StrictMode. Work that lives outside React's lifecycle (a
 fetch that spans renders, a long-lived connection, an engine) belongs in a plain service React subscribes to
-(`useSyncExternalStore`), like `packages/walk/src/weatherService.ts`.
+(`useSyncExternalStore`), like `packages/walk/src/values/weatherService.ts`.
 
 ## What this is
 
@@ -114,8 +114,8 @@ its findings are condensed in those two FINDINGS docs.
 **Admin** (web only, a local tool; ARCHITECTURE.md section 5.2):
 
 - `npm run admin` at the root (Vite, http://localhost:5173). Its Save writes `walk-data/zone-data.json` straight into
-  the repo; commit it and rebuild the walker to publish. A new zone is a new behavior file in
-  `packages/walk/src/behaviors/`, registered in its `index.ts`; a new point is an entry in its zone's `points`.
+  the repo; commit it and rebuild the walker to publish. A new zone is a new behavior folder in
+  `packages/walk/src/behaviors/` (`<zone>/index.ts`, `voices.ts`), registered in `behaviors/index.ts`; a new point is an entry in its zone's `points`.
 
 **Samples and licenses:** [docs/SAMPLES.md](docs/SAMPLES.md) says where to find samples, which licenses are fine and
 how to add a pack. Only the samples the zones list ship (`npm run ship-samples -w @sound-walk/walk`), and each app

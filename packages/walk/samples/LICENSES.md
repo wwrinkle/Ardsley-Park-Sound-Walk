@@ -2,7 +2,7 @@
 
 The apps show this file on their Licenses screens, so it is written to read as plain text. Every pack here needs its
 license recorded below, with the license text, before a zone plays it (docs/SAMPLES.md). The apps ship only the files
-their zones play (packages/walk/src/shipSamples.ts).
+their zones play (packages/walk/src/samples/shipSamples.ts).
 
 The instrument samples were rendered from General MIDI soundfonts by scripts/soundfont-samples.py, using the presets
 in webaudiofontdata (https://github.com/surikov/webaudiofontdata, MIT, below). The hi-hats are synthesized in code.

@@ -1,4 +1,4 @@
-import type { Behavior } from './behaviors/types';
+import type { Behavior } from '../behaviors/types';
 import { DEFAULT_CONTROLS, DEFAULT_DISTANCE_M, previewValues } from './previewValues';
 
 const behaviors: Behavior[] = [

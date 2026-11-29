@@ -41,7 +41,7 @@ const { zones: ZONES, points: DISTANCE_POINTS, geojson } = parseWalkData(zoneDat
 const ZONE_GEOJSON = geojson as FeatureCollection;
 
 // EXPO_PUBLIC_ZONE_DEBUG=1 at build time: the zones speak their names, lap counts and distances over the music, for
-// checking them on a walk with the screen locked (packages/walk/src/zoneDebug.ts). The variable is inlined at build
+// checking them on a walk with the screen locked (packages/walk/src/debug/zoneDebug.ts). The variable is inlined at build
 // time, so without it the require (and its voice clips) is dropped from the bundle.
 const ZONE_DEBUG: ZoneDebug | undefined =
   process.env.EXPO_PUBLIC_ZONE_DEBUG === '1'

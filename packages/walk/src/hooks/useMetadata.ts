@@ -2,7 +2,7 @@
 // `defaultUnits` (the locale's system) and switches on its own.
 import { useCallback, useMemo, useState } from 'react';
 import type { UnitSystem } from '@sound-walk/core';
-import { metadataRows, type MetadataRow } from './metadata';
+import { metadataRows, type MetadataRow } from '../values/metadata';
 import type { Walk } from './useWalk';
 
 export function useMetadata(walk: Walk, defaultUnits: UnitSystem): MetadataRow[] {

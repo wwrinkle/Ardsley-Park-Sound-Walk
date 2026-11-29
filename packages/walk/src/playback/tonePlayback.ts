@@ -1,10 +1,10 @@
 // The walk's one playback service, on Tone.js (toneAudio.ts). One, because the app has one audio context.
-import { BEHAVIORS } from './behaviors';
-import { createZoneMixer } from './playback';
+import { BEHAVIORS } from '../behaviors';
+import { createZoneMixer } from './mixer';
 import { createPlaybackService, type PlaybackEngine } from './playbackService';
-import { loadSamples, type SampleFiles } from './samples';
+import { loadSamples, type SampleFiles } from '../samples';
 import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from './toneAudio';
-import { createZoneDebugPlayer, type ZoneDebugPlayer } from './zoneDebugPlayer';
+import { createZoneDebugPlayer, type ZoneDebugPlayer } from '../debug/zoneDebugPlayer';
 
 const mixer = createZoneMixer(toneMixerAudio, BEHAVIORS);
 let debugPlayer: ZoneDebugPlayer | null = null;

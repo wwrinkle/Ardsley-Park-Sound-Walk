@@ -1,6 +1,6 @@
 import type { ToneAudioNode } from 'tone';
 import type { RegisteredPoint, Zone } from '@sound-walk/core';
-import type { LapValue, WalkValues } from '../values';
+import type { LapValue, WalkValues } from '../values/values';
 
 // Where a zone connects its sound: the zone's own gain, which follows its level and fades it in and out.
 export type ZoneOutput = ToneAudioNode;

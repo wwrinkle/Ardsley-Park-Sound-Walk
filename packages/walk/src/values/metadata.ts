@@ -16,7 +16,7 @@ import {
   type Quantity,
   type UnitSystem,
 } from '@sound-walk/core';
-import type { Walk } from './useWalk';
+import type { Walk } from '../hooks/useWalk';
 
 type RowBase = {
   id: string;

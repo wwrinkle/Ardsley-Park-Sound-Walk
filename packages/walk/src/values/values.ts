@@ -18,6 +18,10 @@ import type { DistancePoint, LapCount, LngLat, Precipitation, Weather, Zone } fr
 
 export type LapValue = { laps: number; progress: number; counting: boolean };
 
+// Where the walker's position comes from: GPS (native), or the pin (the only source on web, the simulate mode on
+// native). GPS wanders, so zone edges get a dead band for it (useZoneLevels); the pin is exact.
+export type PositionSource = 'gps' | 'pin';
+
 export type WalkValues = {
   // Null before GPS has a fix (and always live on web, which has no GPS).
   position: LngLat | null;

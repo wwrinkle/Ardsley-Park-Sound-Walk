@@ -5,7 +5,7 @@
 // One bar is 2 s, at 120 BPM in 4/4: '1m' in a zone.
 import { startTone } from 'rn-web-audio-compat/tone';
 import * as Tone from 'tone';
-import type { MixerAudio } from './playback';
+import type { MixerAudio } from './mixer';
 
 export const toneMixerAudio: MixerAudio = {
   createBus() {

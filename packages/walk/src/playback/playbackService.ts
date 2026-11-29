@@ -7,8 +7,8 @@
 // start after it (StrictMode's second mount) picks the load up where it is instead of loading again. The scene and
 // the mute are kept, so whatever was asked for last is what plays once the engine is up.
 import type { Zone } from '@sound-walk/core';
-import type { WalkValues } from './values';
-import type { ZoneDebug } from './zoneDebug';
+import type { WalkValues } from '../values/values';
+import type { ZoneDebug } from '../debug/zoneDebug';
 
 export type PlaybackState = 'stopped' | 'starting' | 'playing' | 'failed';
 

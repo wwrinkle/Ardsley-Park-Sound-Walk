@@ -10,7 +10,7 @@ of time. For each recording ("zone") in the preset:
   - scales it to a soundfont player's level (its envelope peaks at 0.3).
 
 Writes the whole preset to packages/walk/samples/<name>/<note>.wav, a pack. Only the recordings the zones play ship
-(packages/walk/src/shipSamples.ts): list the notes a zone plays in its behavior's `samples`, then run
+(packages/walk/src/samples/shipSamples.ts): list the notes a zone plays in its behavior's `samples`, then run
 `npm run ship-samples -w @sound-walk/walk` to update the maps samples.ts loads.
 
 Add an instrument to INSTRUMENTS and re-run it. Needs ffmpeg, numpy and a connection (it downloads the presets). Record

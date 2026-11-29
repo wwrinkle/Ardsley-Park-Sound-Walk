@@ -15,12 +15,12 @@
 // playback service stay up, and the music is where it should be when unmuted).
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Zone } from '@sound-walk/core';
-import { SAMPLE_FILES } from './sampleFiles';
-import { walkPlayback } from './tonePlayback';
-import type { WalkValues } from './values';
-import { zoneDebugSummary, type ZoneDebug } from './zoneDebug';
+import { SAMPLE_FILES } from '../samples/sampleFiles';
+import { walkPlayback } from '../playback/tonePlayback';
+import type { WalkValues } from '../values/values';
+import { zoneDebugSummary, type ZoneDebug } from '../debug/zoneDebug';
 
-export type { PlaybackState, PlaybackStatus } from './playbackService';
+export type { PlaybackState, PlaybackStatus } from '../playback/playbackService';
 
 export function useWalkPlayback(zones: Zone[], values: WalkValues, muted = false, zoneDebug?: ZoneDebug) {
   const inWalk = zones.some((zone) => (values.zones[zone.id] ?? 0) > 0);

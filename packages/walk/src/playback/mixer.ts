@@ -5,8 +5,8 @@
 // The audio itself is behind MixerAudio (toneAudio.ts in the apps, a fake in the tests). No runtime import of the
 // behaviors: the zone preview swaps them as their files are saved (setBehaviors).
 import type { Zone } from '@sound-walk/core';
-import type { Behavior, BehaviorContext, BehaviorSound, PointValue, ZoneOutput, ZoneSound } from './behaviors/types';
-import type { WalkValues } from './values';
+import type { Behavior, BehaviorContext, BehaviorSound, PointValue, ZoneOutput, ZoneSound } from '../behaviors/types';
+import type { WalkValues } from '../values/values';
 
 // How fast a zone's gain follows its level (and crossfades to a new version of its code), and how long it takes to
 // fade out after the walker leaves.

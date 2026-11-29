@@ -87,7 +87,7 @@ updating rn-web-audio-compat, **rebuild the native app**. It needs a development
 
 ### 3.4 How the walk plays
 
-- **One mix** (`createZoneMixer`, [packages/walk/src/playback.ts](../packages/walk/src/playback.ts)): every playing
+- **One mix** (`createZoneMixer`, [packages/walk/src/playback/mixer.ts](../packages/walk/src/playback/mixer.ts)): every playing
   zone runs its behavior on its own `Tone.Gain`, which follows the zone's level (0.2 s ramps). A zone's sound is
   **made once**, when the walker enters it (`behavior.sound(context, output)`), and gets every later change of the
   walk's values through `ZoneSound.update`, so a GPS fix never rebuilds a synth. Leaving a zone fades it out over 1 s
@@ -97,9 +97,11 @@ updating rn-web-audio-compat, **rebuild the native app**. It needs a development
   each line as its own `Tone.Loop` or looping `Tone.Part`, started at 0, so it picks up wherever the transport is.
   Tone rounds a Part's notes to the transport's ticks (192 a beat, about 2.6 ms), so a note can be up to 1.3 ms
   off.
-- **Shared building blocks** (`packages/walk/src/behaviors/`): `utils/` (scales via `@tonaljs/tonal`, weighted choice,
-  short-lived voices, speed and weather ranges) and `noise/` (precomputed noise beds and synthesized hats,
-  cached per sample rate). Reverb is rn-web-audio-compat's `FdnReverb` (cheap on a phone; the same algorithm on web).
+- **Shared building blocks**, beside `behaviors/` so every folder in it is a zone: `packages/walk/src/music/`
+  (scales via `@tonaljs/tonal`, weighted choice, patterns and bars, short-lived voices and pitched samples, slow
+  waves, the shared room, per-sample-rate caching, speed and weather ranges, `silent`) and `packages/walk/src/noise/`
+  (precomputed noise beds and synthesized hats). What one zone uses stays in its folder; what a second zone needs
+  moves here. Reverb is rn-web-audio-compat's `FdnReverb` (cheap on a phone; the same algorithm on web).
 - **Samples** are bundled, never fetched: the walk must play offline. `packages/walk/samples/` holds whole packs
   (`scripts/soundfont-samples.py` renders instruments from General MIDI soundfonts). **Only what the zones play
   ships** (added 2026-11-28): each behavior lists its samples (`samples`, MIDI notes for an instrument, clip names
@@ -180,7 +182,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
   - **No play button** (decided 2026-09-29). Playback can't be assumed to start from the background on iOS or
     Android (starting audio starts the Android playback service and activates the iOS audio session, and both
     platforms restrict that), so the transport starts as soon as the walker opens and never stops
-    (`useWalkPlayback`, on the plain service `walkPlayback`: `packages/walk/src/playbackService.ts`, `tonePlayback.ts`). Outside every zone nothing plays, and the music
+    (`useWalkPlayback`, on the plain service `walkPlayback`: `packages/walk/src/playback/playbackService.ts`, `tonePlayback.ts`). Outside every zone nothing plays, and the music
     comes in when the position (GPS or the dragged dot) enters a zone and goes quiet when it leaves. Outside, the
     walker shows "Walk into the park to hear the music." Web does the same. Browsers only start audio from a user
     gesture, so on web a Start screen (one big ▶ Start button) comes first, and the map loads after it
@@ -192,7 +194,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     Checked on web; not yet on a device.
   - **Zone debug** (added 2026-10-05, on Tone.js since 2026-11-22): a walker built with `EXPO_PUBLIC_ZONE_DEBUG=1`
     speaks what the walk hears, on the walk's transport like the music, so the zones can be checked on a walk with the
-    screen locked (`packages/walk/src/zoneDebug.ts` decides what to say, `zoneDebugPlayer.ts` plays it half a second
+    screen locked (`packages/walk/src/debug/zoneDebug.ts` decides what to say, `zoneDebugPlayer.ts` plays it half a second
     at a time). Every playing zone says its name every 4 s at its level, zones a second apart
     by their place in the behavior list. A zone's lap point says "Lap n" (completed laps, from 0) between the names. A
     zone's distance point plays pink noise, silent at the zone's corner farthest from the point and loudest on it.
@@ -211,7 +213,7 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
   - **Rich view:** everything the walk view hides. The walk's box, zone overlays with their soft edges, distance
     points with a dashed line from the walker to each active one (the points of the zones playing),
     and lap points as rings with dotted, heavier lines. The distance to each engaged distance point is written on the
-    middle of its line, and each lap point's lap count above it (`pointLabels`, `packages/walk/src/pointLabels.ts`).
+    middle of its line, and each lap point's lap count above it (`pointLabels`, `packages/walk/src/values/pointLabels.ts`).
     An m / ft button above the mute button sets the distances' units: one choice for every point, kept as the walker
     moves between zones (for the session; it starts in the locale's system). Tapping the map moves the dot too. Below the map, on web and
     on phones alike, the **metadata panel**.
@@ -267,7 +269,7 @@ Built 2026-09-29 (`apps/admin`, `npm run admin`; checked in headless Chrome).
   rich, no Walk | Rich toggle), with two tabs where the panel's title was: **Metadata** (the panel as in the walker,
   a DOM twin of its component) and **Zones**. Playback follows every edit before it's saved, so a change can be
   heard where it's made.
-- **Zones are code** (decided 2026-09-29): each behavior file in `packages/walk/src/behaviors/` is one zone, and the
+- **Zones are code** (decided 2026-09-29): each folder in `packages/walk/src/behaviors/` is one zone, and the
   Zones tab lists every registered one with its registered points (section 5.3). **There is no way to add or remove a
   zone or a point in the admin**: only to place them. Selecting a zone shows its description and:
   - **Polygon:** any shape, one ring. Draw it (click corners on the map; click the first corner or press Enter to
@@ -294,7 +296,7 @@ Built 2026-09-29 (`apps/admin`, `npm run admin`; checked in headless Chrome).
 **Zone preview** (built 2026-11-22; `apps/admin/preview.html`, served by the admin's Vite server): a page for writing a
 zone's music without a map or a walk.
 
-- **Ctrl+Shift+B** in a zone file (`packages/walk/src/behaviors/<zone>.ts`) plays that zone (the VS Code task in
+- **Ctrl+Shift+B** in any file of a zone (`packages/walk/src/behaviors/<zone>/`) plays that zone (the VS Code task in
   `.vscode/tasks.json` runs `scripts/preview-zone.mjs`; `npm run zone -- <zone>` from a terminal). The script starts the
   admin server if needed and switches an open preview page to the zone (`POST /api/preview-zone`, pushed to the page
   over Vite's websocket), or opens one.
@@ -344,8 +346,10 @@ walk-data/
     counting picks up on return, but the way round walked outside doesn't count. So cutting a corner through the
     walking track's hole costs a few degrees, not the lap. Each count gives completed `laps` plus `progress` (0 to 1)
     through the next.
-  - **Behaviors are zones** (decided 2026-09-29). Each behavior is one file in `packages/walk/src/behaviors/`,
-    exporting a `Behavior`: the zone's `id`, `name`, a `description` for the admin, its `points` (each an `id`,
+  - **Behaviors are zones** (decided 2026-09-29). Each behavior is a folder in `packages/walk/src/behaviors/`: its
+    `index.ts` holds the patterns (what plays when) and default-exports a `Behavior`, `voices.ts` holds its
+    instruments (Tone.js nodes that play a note when told to), and anything else only that zone uses gets a file of
+    its own beside them (tennis-courts: `blocks.ts`, `barSwitch.ts`). The `Behavior`: the zone's `id`, `name`, a `description` for the admin, its `points` (each an `id`,
     `name`, `kind: 'distance' | 'lap'` and, for a lap point, optional `laps` settings), and `sound(context, output)`,
     called **once** as the walker enters the zone: it makes the zone's Tone.js nodes, connects them to `output` (the
     zone's own gain; the level is applied for you), and returns a `ZoneSound`: an optional `update(context)` called on
@@ -363,7 +367,7 @@ walk-data/
     temperature), `tennis-courts` (a noise bed under net and ball lines; accordion lines instead above a brisk walk,
     1.8 m/s average), `playground` (filtered noise under a 24-cycle arrangement in G: marimba, bass, hats, celesta and
     organ) and `around-playground` (the playground's noise bed alone). Every other zone is `silent`
-    (`behaviors/silent.ts`). Ideas for the rest are in `behaviors/ideas.txt`.
+    (`music/silent.ts`). Ideas for the rest are in `behaviors/ideas.txt`.
   - **The walk's zones** (provisioned 2026-09-29 from OpenStreetMap):
     `ardsley-park` (the park, soft edge 30 m, less the parking loop and restroom at the Tennis and Jefferson
     corner: its western edge is one straight line, set 6 m outside the walking path), `woods` (from the park's
@@ -381,7 +385,7 @@ walk-data/
     the basketball court, `shade` and the library, touching none of them), and `library` (a rectangle in the south corner at Maple and Jefferson, from the playground's side to the
     midline of the gap between the playground and the basketball court, clipped to the park; distance point
     `library-box` at the center of the path circle). Zones overlap: the fields lie under the track's band, and everything is inside the park.
-  - **Playback** (rewritten for Tone.js 2026-11-22, `packages/walk/src/playback.ts`): the zone mixer (section 3.4).
+  - **Playback** (rewritten for Tone.js 2026-11-22, `packages/walk/src/playback/mixer.ts`): the zone mixer (section 3.4).
     The walker starts playback when it opens (section 5.1, no play button) and passes every change of the values to
     the mixer, which starts, updates, fades and disposes zones. This also gives crossfades: a zone fades in and out
     with its level, and over 1 s when the walker leaves it. Covered by unit tests on a fake audio layer
@@ -460,9 +464,11 @@ apps/walker/     Expo + Expo Router (iOS, Android, web)
 apps/admin/      Vite + React (web): the admin and the zone preview (src/preview/, preview.html)
 packages/core/   walk schema, geometry, zone logic (pure TS)
 packages/map/    MapLibre style + SoundMap (.native / .web)
-packages/walk/   the zones (behaviors/, with utils/ and noise/), shared React state: useWalk (walk values, session
-                 overrides), useMetadata, playback (zone mixer, walkPlayback service + useWalkPlayback, on Tone.js),
-                 bundled samples (samples/), the walk's area (walkArea). No RN imports of its own
+packages/walk/   src/: the zones (behaviors/, one folder each) and what they share (music/, noise/); hooks/ (useWalk:
+                 walk values and session overrides, useMetadata, useWalkPlayback, ...); values/ (the walk's values,
+                 metadata rows, point labels, weatherService); playback/ (zone mixer, walkPlayback service, on
+                 Tone.js); samples/ (loading, and which ship); debug/ (zone debug); walkArea. Bundled sample packs in
+                 samples/. No RN imports of its own
 walk-data/       the walk's data (section 5.3)
 scripts/         sideloading, park labels, zone-debug clips, soundfont samples, licenses.mjs, preview-zone.mjs
 ```

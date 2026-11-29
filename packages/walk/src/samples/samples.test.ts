@@ -1,4 +1,4 @@
-import { nearestRecording, sampleKeyToMidi } from './samples';
+import { nearestRecording, sampleKeyToMidi } from './index';
 
 test('sample keys are notes, with s for sharp', () => {
   expect(sampleKeyToMidi('c4')).toBe(60);

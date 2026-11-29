@@ -37,7 +37,7 @@ Checked 2026-11-28. Licenses change: read the license on the download page itsel
 
 **Drum machines and percussion**
 
-- Synthesize where you can. The playground's hats (`src/behaviors/noise/hats.ts`) are synthesized from the measured
+- Synthesize where you can. The playground's hats (`src/noise/hats.ts`) are synthesized from the measured
   decay and spectrum of the samples they replaced, and Tone's `MembraneSynth`, `NoiseSynth` and `MetalSynth` cover
   classic analog drum-machine kicks, snares and hats. No license, no bundle size.
 - VCSL's percussion (CC0), and Freesound (below).
@@ -73,7 +73,7 @@ voices fine-tuned from it inherit that.
 4. **List what the zone plays** in its behavior's `samples`: MIDI notes for an instrument, clip names for a kit
    (`samples: () => ({ marimba: bassEvents().map((e) => e.midi), kit: ['kick', 'gate_creak'] })`). Derive the notes
    from the zone's own events, as the playground and tennis courts do, so they can't drift. Play them with
-   `pitchedSample(pack, midi)` or `sampleClip(pack, 'kick')` (`packages/walk/src/samples.ts`).
+   `pitchedSample(pack, midi)` or `sampleClip(pack, 'kick')` (`packages/walk/src/samples/index.ts`).
 5. **`npm run ship-samples -w @sound-walk/walk`** writes the maps of the files that ship (`sampleFiles.ts`,
    `sampleFiles.native.ts`). The rest of the pack stays in the repo but is never bundled or loaded. Its test fails
    while the maps are stale.
