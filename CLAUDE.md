@@ -117,6 +117,10 @@ its findings are condensed in those two FINDINGS docs.
   the repo; commit it and rebuild the walker to publish. A new zone is a new behavior file in
   `packages/walk/src/behaviors/`, registered in its `index.ts`; a new point is an entry in its zone's `points`.
 
+**Samples and licenses:** [docs/SAMPLES.md](docs/SAMPLES.md) says where to find samples, which licenses are fine and
+how to add a pack. Only the samples the zones list ship (`npm run ship-samples -w @sound-walk/walk`), and each app
+ships a generated list of its licenses (`scripts/licenses.mjs`, run on `npm install`; `npm test` checks both).
+
 **On any platform:**
 
 - Start the log capture **before** launching the app. A crash during module loading is over in milliseconds, and a

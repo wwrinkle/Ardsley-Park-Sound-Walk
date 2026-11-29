@@ -42,7 +42,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --passWithNoTests",
-    "postinstall": "node ../../packages/map/scripts/copy-web-assets.js public && node ../../packages/walk/scripts/copy-web-assets.js public"
+    "postinstall": "node ../../packages/map/scripts/copy-web-assets.js public && node ../../packages/walk/scripts/copy-web-assets.js public && node ../../scripts/licenses.mjs walker"
   },
   "private": true
 }

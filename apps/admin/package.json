@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "postinstall": "node ../../packages/map/scripts/copy-web-assets.js public && node ../../packages/walk/scripts/copy-web-assets.js public"
+    "postinstall": "node ../../packages/map/scripts/copy-web-assets.js public && node ../../packages/walk/scripts/copy-web-assets.js public && node ../../scripts/licenses.mjs admin"
   },
   "dependencies": {
     "@sound-walk/core": "*",

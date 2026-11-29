@@ -21,6 +21,7 @@ import {
   WEATHER_STATION,
 } from '@sound-walk/walk';
 import tilesPath from '../../../walk-data/map.pmtiles?url';
+import { LicensesPanel } from './LicensesPanel';
 import { MetadataPanel } from './MetadataPanel';
 import { ZonesPanel } from './ZonesPanel';
 import { useZoneDraft } from './useZoneDraft';
@@ -60,7 +61,7 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
   );
 }
 
-type Tab = 'metadata' | 'zones';
+type Tab = 'metadata' | 'zones' | 'licenses';
 
 function Admin() {
   const zoneDraft = useZoneDraft();
@@ -221,6 +222,14 @@ function Admin() {
             >
               Zones{dirty ? ' •' : ''}
             </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'licenses'}
+              className={`tab${tab === 'licenses' ? ' on' : ''}`}
+              onClick={() => showTab('licenses')}
+            >
+              Licenses
+            </button>
           </div>
           {tab === 'metadata' && anyEdited ? (
             <button className="button accent" onClick={walk.revertAll}>
@@ -252,6 +261,8 @@ function Admin() {
         </div>
         {tab === 'metadata' ? (
           <MetadataPanel rows={rows} note={walk.weatherError ? `Weather: ${walk.weatherError}` : null} />
+        ) : tab === 'licenses' ? (
+          <LicensesPanel />
         ) : (
           <ZonesPanel
             zoneDraft={zoneDraft}

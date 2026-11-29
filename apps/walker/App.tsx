@@ -32,18 +32,22 @@ import type { FeatureCollection } from 'geojson';
 import zoneData from '../../walk-data/zone-data.json';
 import { audioNeedsGesture } from './src/audioGate';
 import { HAS_GPS, useGps } from './src/useGps';
+import { LicensesModal } from './src/Licenses';
 import { MetadataPanel } from './src/MetadataPanel';
 import { useWalkTiles } from './src/useWalkTiles';
-import { ZONE_DEBUG_CLIPS } from './src/zoneDebugClips';
 
 // The zones and distance points, bundled: the admin edits walk-data/zone-data.json, and a rebuild publishes it.
 const { zones: ZONES, points: DISTANCE_POINTS, geojson } = parseWalkData(zoneData);
 const ZONE_GEOJSON = geojson as FeatureCollection;
 
 // EXPO_PUBLIC_ZONE_DEBUG=1 at build time: the zones speak their names, lap counts and distances over the music, for
-// checking them on a walk with the screen locked (packages/walk/src/zoneDebug.ts).
+// checking them on a walk with the screen locked (packages/walk/src/zoneDebug.ts). The variable is inlined at build
+// time, so without it the require (and its voice clips) is dropped from the bundle.
 const ZONE_DEBUG: ZoneDebug | undefined =
-  process.env.EXPO_PUBLIC_ZONE_DEBUG === '1' ? { clips: ZONE_DEBUG_CLIPS, points: DISTANCE_POINTS } : undefined;
+  process.env.EXPO_PUBLIC_ZONE_DEBUG === '1'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- only bundled in zone-debug builds
+      { clips: require('./src/zoneDebugClips').ZONE_DEBUG_CLIPS, points: DISTANCE_POINTS }
+    : undefined;
 
 // Web has no GPS: the session starts with the pin in the middle of the walk.
 const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WALK_BOUNDS) };
@@ -62,6 +66,7 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
   const dark = useColorScheme() === 'dark';
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showLicenses, setShowLicenses] = useState(false);
   const fg = dark ? '#eee' : '#1a1a1a';
   const start = () => {
     setStarting(true);
@@ -85,6 +90,10 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
         <Text style={[styles.startLabel, { color: fg }]}>{starting ? 'Starting…' : 'Start'}</Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Pressable style={styles.licensesLink} onPress={() => setShowLicenses(true)} accessibilityRole="button">
+        <Text style={{ color: '#9ca3af', fontSize: 13 }}>Licenses</Text>
+      </Pressable>
+      <LicensesModal visible={showLicenses} onClose={() => setShowLicenses(false)} dark={dark} />
     </View>
   );
 }
@@ -114,6 +123,7 @@ function Walker() {
   const labels = useMemo(() => pointLabels(DISTANCE_POINTS, values, distanceUnits), [values, distanceUnits]);
   // Silences the output only; the walk keeps playing underneath. For this session.
   const [muted, setMuted] = useState(false);
+  const [showLicenses, setShowLicenses] = useState(false);
   const playback = useWalkPlayback(ZONES, values, muted, ZONE_DEBUG);
 
   const fg = dark ? '#eee' : '#1a1a1a';
@@ -151,6 +161,14 @@ function Walker() {
         ) : (
           <Text style={[styles.note, { color: fg }]}>{tiles.error ?? 'Loading map…'}</Text>
         )}
+        <Pressable
+          style={[styles.info, { backgroundColor: bg, borderColor: fg }]}
+          onPress={() => setShowLicenses(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Licenses"
+        >
+          <Text style={{ color: fg, fontSize: 16 }}>ⓘ</Text>
+        </Pressable>
         <View style={styles.viewToggle}>
           {(['walk', 'rich'] as const).map((v) => (
             <Pressable
@@ -214,6 +232,7 @@ function Walker() {
           />
         </View>
       ) : null}
+      <LicensesModal visible={showLicenses} onClose={() => setShowLicenses(false)} dark={dark} />
     </View>
   );
 }
@@ -221,6 +240,17 @@ function Walker() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   mapArea: { flex: 1, alignItems: 'stretch', justifyContent: 'center' },
+  info: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   viewToggle: { position: 'absolute', top: 12, right: 12, flexDirection: 'row' },
   segment: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
   // Above the map's attribution button.
@@ -272,4 +302,5 @@ const styles = StyleSheet.create({
   startIcon: { fontSize: 56, marginLeft: 8 },
   startLabel: { fontSize: 24, fontWeight: '600' },
   error: { color: '#dc2626', fontSize: 13, textAlign: 'center' },
+  licensesLink: { position: 'absolute', bottom: 32, padding: 8 },
 });

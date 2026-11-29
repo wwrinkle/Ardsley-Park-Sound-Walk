@@ -382,3 +382,10 @@ p.small {
   border-style: dotted;
   border-width: 2px;
 }
+
+.license {
+  margin: 0;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
