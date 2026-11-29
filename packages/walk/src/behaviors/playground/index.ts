@@ -29,7 +29,7 @@ const BASS: readonly (readonly PatternNote[])[] = [
   [[3, 0, 1]],
   [[4, 0.75, 0.25]],
 ];
-// [start in bars, how often it plays].
+// [start in bars, probability it plays (0 to 1)].
 const HAT_HITS = [
   [0, 0.75],
   [0.75, 1],
@@ -37,8 +37,8 @@ const HAT_HITS = [
 ] as const;
 const MELODY_SLOTS = 8;
 const MELODY_HOLD_S = BAR_S / MELODY_SLOTS;
-// How often each of a pair of melody slots plays.
-const MELODY_KEEP = [0.45, 0.9] as const;
+// The probability each of a pair of melody slots plays (0 to 1).
+const MELODY_PROBABILITY = [0.45, 0.9] as const;
 
 // Each part's Tone.Part events, over the bars of the arrangement it plays in. `bar` is where a note falls in the
 // arrangement, for the slow waves.
@@ -46,7 +46,9 @@ const bassEvents = () =>
   patternEvents({ pattern: BASS, bars: barNumbers(0, 28), barS: BAR_S, scale: 'g1:major', clip: 0.9 });
 
 const hatEvents = () =>
-  barNumbers(4, 32).flatMap((bar) => HAT_HITS.map(([at, keep]) => ({ time: (bar + at) * BAR_S, bar: bar + at, keep })));
+  barNumbers(4, 32).flatMap((bar) =>
+    HAT_HITS.map(([at, probability]) => ({ time: (bar + at) * BAR_S, bar: bar + at, probability })),
+  );
 
 const openHatEvents = () => barNumbers(12, 20).flatMap((bar) => [0.25, 0.75].map((at) => (bar + at) * BAR_S));
 
@@ -55,7 +57,7 @@ const melodyEvents = () =>
     Array.from({ length: MELODY_SLOTS }, (_, slot) => ({
       time: (bar + slot / MELODY_SLOTS) * BAR_S,
       bar: bar + slot / MELODY_SLOTS,
-      keep: MELODY_KEEP[slot % 2],
+      probability: MELODY_PROBABILITY[slot % 2],
     })),
   );
 
@@ -103,7 +105,7 @@ const playground: Behavior = {
         ...loop,
         events: hatEvents(),
         callback: (time, e) => {
-          if (Math.random() < e.keep) voices.hat(hatCutoff(e.bar), time);
+          if (Math.random() < e.probability) voices.hat(hatCutoff(e.bar), time);
         },
       }),
       new Tone.Part({ ...loop, events: openHatEvents(), callback: (time) => voices.openHat(time) }),
@@ -111,7 +113,7 @@ const playground: Behavior = {
         ...loop,
         events: melodyEvents(),
         callback: (time, e) => {
-          if (Math.random() >= e.keep) return;
+          if (Math.random() >= e.probability) return;
           voices.melody(scaleMidi(MELODY_SCALE, melodyDegree(e.bar, Math.random())), MELODY_HOLD_S, time);
         },
       }),
