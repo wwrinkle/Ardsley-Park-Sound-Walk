@@ -1,7 +1,7 @@
 // The walk's zones and their distance and lap points, placed by walk-data/zone-data.json: a GeoJSON FeatureCollection.
 // The admin writes it (formatZoneData).
 //
-// The zones and points themselves are code: each zone is a behavior file in packages/walk/src/behaviors/, registered
+// The zones and points themselves are code: each zone is a behavior folder in packages/walk/src/behaviors/, registered
 // with its id, name and points (RegisteredZone). The file only places them.
 //
 // A Polygon feature is a registered zone's area: its outline, then any holes (areas cut out of it, such as the fields

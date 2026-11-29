@@ -17,8 +17,7 @@ const PID_FILE = path.join(CACHE, 'server.pid');
 const LOG_FILE = path.join(CACHE, 'server.log');
 const PORT = 5173;
 const BASE = `http://localhost:${PORT}`;
-// Files in the behaviors folder that aren't zones.
-const NOT_ZONES = new Set(['index', 'types', 'silent']);
+const BEHAVIORS = path.join(ROOT, 'packages/walk/src/behaviors');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -27,15 +26,17 @@ function fail(text) {
   process.exit(1);
 }
 
-// The zone a file or id means, or null for a helper file (plays whatever the page has).
+// The zone a file or id means: any file in a zone's folder means that zone. Null for the registry or types (plays
+// whatever the page has).
 function zoneFrom(arg) {
   if (/^[a-z0-9-]+$/.test(arg)) return arg;
-  const relative = path.relative(path.join(ROOT, 'packages/walk/src/behaviors'), path.resolve(arg));
+  const relative = path.relative(BEHAVIORS, path.resolve(arg));
   if (relative.startsWith('..') || path.isAbsolute(relative)) {
-    fail('Open a zone file (packages/walk/src/behaviors/<zone>.ts) first.');
+    fail('Open a file in a zone folder (packages/walk/src/behaviors/<zone>/) first.');
   }
-  const name = relative.replace(/\.tsx?$/, '');
-  return name.includes(path.sep) || NOT_ZONES.has(name) ? null : name;
+  const [folder, ...rest] = relative.split(path.sep);
+  if (rest.length === 0) return null;
+  return fs.existsSync(path.join(BEHAVIORS, folder, 'index.ts')) ? folder : null;
 }
 
 // 'ours', 'other' (something else has the port) or 'none'.

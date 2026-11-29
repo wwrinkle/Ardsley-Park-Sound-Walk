@@ -1,5 +1,5 @@
 {
-  // Ctrl+Shift+B in a zone file (packages/walk/src/behaviors/<zone>.ts) plays it in the zone preview.
+  // Ctrl+Shift+B in any file of a zone (packages/walk/src/behaviors/<zone>/) plays it in the zone preview.
   "version": "2.0.0",
   "tasks": [
     {

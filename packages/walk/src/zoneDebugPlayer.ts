@@ -1,7 +1,7 @@
 // Plays the zone debug's events (zoneDebug.ts) on the transport, a half second at a time.
 import type { Zone } from '@sound-walk/core';
 import * as Tone from 'tone';
-import { createVoices, playSample } from './behaviors/utils/voices';
+import { createVoices, playSample } from './music/voices';
 import { sampleClip } from './samples';
 import type { WalkValues } from './values';
 import { zoneDebugEvents, type ZoneDebug } from './zoneDebug';

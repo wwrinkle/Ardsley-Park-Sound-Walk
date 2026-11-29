@@ -48,7 +48,7 @@ export type ZoneSound = {
 // `output`. Make nodes here, never as the file loads: they need the running audio context, and each entry gets its own.
 export type BehaviorSound = (context: BehaviorContext, output: ZoneOutput) => ZoneSound;
 
-// A zone of the walk. Each behavior file defines one, and registering it (index.ts) makes the zone: the admin lists
+// A zone of the walk. Each behavior folder's index.ts defines one, and registering it (index.ts) makes the zone: the admin lists
 // it with its points, and places its polygon and the points in walk-data/zone-data.json under their ids.
 export type Behavior = {
   // Stable, lowercase words joined by hyphens ("ardsley-park"). zone-data.json refers to the zone by it, so renaming
