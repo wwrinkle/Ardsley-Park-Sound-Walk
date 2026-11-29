@@ -8,7 +8,7 @@ import { wave } from '../../music/wave';
 import type { Behavior } from '../types';
 import { createBarSwitch } from './barSwitch';
 import { type Blocks, overBlocks } from './blocks';
-import { createTennisVoices } from './voices';
+import createVoices from './voices';
 
 // Meters per second.
 const JOGGING_MS = 1.8;
@@ -156,7 +156,7 @@ const tennisCourts: Behavior = {
   sound: (context, output) => {
     let jogging = isJogging(context.walk.avgSpeedMs);
     const bed = createBrownBed(output);
-    const voices = createTennisVoices(output);
+    const voices = createVoices(output);
     const transport = Tone.getTransport();
     // Each line is its own looping Tone.Part. Only the walking lines or the jogging lines run at a time.
     const walkLines = [

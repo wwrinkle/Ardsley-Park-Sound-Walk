@@ -20,7 +20,7 @@ const ATTACK_S = 0.001;
 
 // The bells' voices and their room, connected to `output`. Each note is its own short-lived FM pair: Tone's FMSynth
 // can't do this brightness curve, whose exponential decay lasts the whole bar.
-export function createBells(output: ZoneOutput) {
+export default function createBells(output: ZoneOutput) {
   const level = new Tone.Gain(BELL_LEVEL);
   const filter = new Tone.Filter({ type: 'lowpass', frequency: 100, Q: 1, rolloff: -12 });
   const send = new Tone.Gain(0.8);

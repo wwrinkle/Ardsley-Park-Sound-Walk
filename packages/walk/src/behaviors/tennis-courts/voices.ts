@@ -14,7 +14,7 @@ const netNoise = perSampleRate((sampleRate) =>
 const randomLevel = () => 0.3 * (0.4 + Math.random() * 0.3);
 
 // The zone's instruments, sharing one room: the ball, the net and the accordion.
-export function createTennisVoices(output: ZoneOutput) {
+export default function createTennisVoices(output: ZoneOutput) {
   const voices = createVoices();
   const room = createRoom(2);
   room.connect(output);

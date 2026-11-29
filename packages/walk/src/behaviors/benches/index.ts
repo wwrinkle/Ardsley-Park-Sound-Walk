@@ -4,7 +4,7 @@ import { weightedChoice } from '../../music/choose';
 import { scaleMidi } from '../../music/scale';
 import { getTempIndex } from '../../music/weather';
 import type { Behavior } from '../types';
-import { createBells } from './voices';
+import createVoices from './voices';
 
 // From coldest to hottest.
 const bellScales = [
@@ -39,7 +39,7 @@ const benches: Behavior = {
     'The corner between the tennis courts and the park edge, along Jefferson and Central Avenues. A bed of noise under sparse FM bells, whose scale follows the temperature (no bells until the weather arrives).',
   sound: (context, output) => {
     const bed = createBrownBed(output);
-    const bells = createBells(output);
+    const bells = createVoices(output);
     let scale = bellScale(context.walk.weather?.temperatureC);
     const loop = new Tone.Loop((time) => {
       if (!scale) return;

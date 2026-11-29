@@ -6,7 +6,7 @@ import { scaleMidi } from '../../music/scale';
 import { barSeconds } from '../../music/tempo';
 import { wave } from '../../music/wave';
 import type { Behavior } from '../types';
-import { createPlaygroundVoices } from './voices';
+import createVoices from './voices';
 
 // The arrangement's tempo, a little faster than the transport's 120.
 const BPM = 144;
@@ -96,7 +96,7 @@ const playground: Behavior = {
   },
   sound: (_context, output) => {
     const bed = createFilteredBed(output);
-    const voices = createPlaygroundVoices(output);
+    const voices = createVoices(output);
     // Each part is its own Tone.Part, looping with the arrangement from the transport's start.
     const loop = { loop: true, loopEnd: PERIOD_S };
     const lines = [

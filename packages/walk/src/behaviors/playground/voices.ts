@@ -5,7 +5,7 @@ import { createVoices, playPitchedSample, playSample } from '../../music/voices'
 import type { ZoneOutput } from '../types';
 
 // The zone's instruments, sharing one room: marimba and bass doubled, celesta and organ doubled, closed and open hats.
-export function createPlaygroundVoices(output: ZoneOutput) {
+export default function createPlaygroundVoices(output: ZoneOutput) {
   const voices = createVoices();
   const room = createRoom(2);
   room.connect(output);
