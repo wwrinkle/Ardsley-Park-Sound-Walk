@@ -5,17 +5,27 @@ import { getToneSetup } from 'rn-web-audio-compat/tone';
 import * as Tone from 'tone';
 
 export type SampleSource = number | string;
-// One clip, a list of clips, or clips by the note each was recorded at (as3 is A#3).
+// One clip, a list of clips, or clips by name: an instrument's by the note each was recorded at (as3 is A#3), a kit's
+// by any other name (kick, snare_2). A kit's clip can't be named like a note.
 export type SampleEntry = SampleSource | readonly SampleSource[] | Readonly<Record<string, SampleSource>>;
 export type SampleFiles = Readonly<Record<string, SampleEntry>>;
 
-type Bank = { clips: Tone.ToneAudioBuffer[]; notes: { midi: number; buffer: Tone.ToneAudioBuffer }[] };
+type Bank = {
+  clips: Tone.ToneAudioBuffer[];
+  named: Map<string, Tone.ToneAudioBuffer>;
+  notes: { midi: number; buffer: Tone.ToneAudioBuffer }[];
+};
 
 const banks = new Map<string, Bank>();
 const loads = new Map<SampleFiles, Promise<void>>();
 
+// A note name as a sample is named (c4, as3, no # since it can't go in a URL path) as MIDI, or null for any other name.
+export function sampleNoteMidi(key: string): number | null {
+  return /^[a-g]s?-?\d$/.test(key) ? Note.midi(key.replace(/^([a-g])s/, '$1#')) : null;
+}
+
 export function sampleKeyToMidi(key: string): number {
-  const midi = Note.midi(key.replace(/^([a-g])s(-?\d)$/, '$1#$2'));
+  const midi = sampleNoteMidi(key);
   if (midi === null) throw new Error(`Not a note: "${key}"`);
   return midi;
 }
@@ -38,11 +48,15 @@ async function decode(source: SampleSource) {
 }
 
 async function loadEntry(name: string, entry: SampleEntry) {
-  const bank: Bank = { clips: [], notes: [] };
+  const bank: Bank = { clips: [], named: new Map(), notes: [] };
   if (typeof entry === 'object' && !Array.isArray(entry)) {
     const pairs = Object.entries(entry as Record<string, SampleSource>);
     const buffers = await Promise.all(pairs.map(([, source]) => decode(source)));
-    bank.notes = pairs.map(([key], i) => ({ midi: sampleKeyToMidi(key), buffer: buffers[i] }));
+    if (pairs.every(([key]) => sampleNoteMidi(key) !== null)) {
+      bank.notes = pairs.map(([key], i) => ({ midi: sampleKeyToMidi(key), buffer: buffers[i] }));
+    } else {
+      pairs.forEach(([key], i) => bank.named.set(key, buffers[i]));
+    }
   } else {
     bank.clips = await Promise.all((Array.isArray(entry) ? entry : [entry as SampleSource]).map(decode));
   }
@@ -71,8 +85,10 @@ export function pitchedSample(name: string, midi: number): { buffer: Tone.ToneAu
   return { buffer: notes[index].buffer, rate };
 }
 
-// A drum or voice clip, by its place in the list; null until its samples load.
-export function sampleClip(name: string, index = 0): Tone.ToneAudioBuffer | null {
-  const clips = banks.get(name)?.clips;
-  return clips?.length ? clips[Math.min(index, clips.length - 1)] : null;
+// A kit's clip by its name, or a voice clip by its place in the list; null until its samples load.
+export function sampleClip(name: string, clip: number | string = 0): Tone.ToneAudioBuffer | null {
+  const bank = banks.get(name);
+  if (typeof clip === 'string') return bank?.named.get(clip) ?? null;
+  const clips = bank?.clips;
+  return clips?.length ? clips[Math.min(clip, clips.length - 1)] : null;
 }
