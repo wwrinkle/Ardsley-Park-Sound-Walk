@@ -36,7 +36,7 @@ flowchart TB
   subgraph audio["Audio stack"]
     tone["tone 15.1.22<br/>(unmodified)"]
     compat["rn-web-audio-compat<br/>MIT"]
-    rnaa["react-native-audio-api 1.0.1<br/>+ react-native-audio-worklets<br/>(unpatched)"]
+    rnaa["react-native-audio-api 1.0.2<br/>+ react-native-audio-worklets<br/>(unpatched)"]
   end
   admin -- edits --> data
   data -- bundled into build --> walker
@@ -56,11 +56,12 @@ stock Tone.js with the same exports (section 3.5).
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
 | `tone`                                                                                | Synths, players, effects, transport. Used **unmodified**.                                                                                                                                                                                                                                                                                                          | npm, `15.1.22`                        |
 | **rn-web-audio-compat** (MIT)                                                         | Web Audio on React Native: browser-style globals, `AudioWorkletNode`, `DynamicsCompressorNode`, channel merger/splitter, `onended`, fan-out and tail-time fixes, C++ kernel nodes. Its `rn-web-audio-compat/tone` entry hands Tone the app's one context, runs Tone's worklet effects on C++ kernels, and adds `FdnReverb`, `TimeStretchPlayer` and `QueuePlayer`. | GitHub `wwrinkle/rn-web-audio-compat` |
-| **react-native-audio-api** (RNAA), react-native-audio-worklets, react-native-worklets | Native audio graph (CoreAudio / Oboe), render thread, built-in nodes; audio-thread JS worklet nodes.                                                                                                                                                                                                                                                               | npm, `1.0.1`, `0.1.0`, `0.10.1`       |
+| **react-native-audio-api** (RNAA), react-native-audio-worklets, react-native-worklets | Native audio graph (CoreAudio / Oboe), render thread, built-in nodes; audio-thread JS worklet nodes.                                                                                                                                                                                                                                                               | npm, `1.0.2`, `0.1.0`, `0.13.0`       |
 
 rn-web-audio-compat is a public GitHub repo, installed from there (`github:wwrinkle/rn-web-audio-compat` in
 [apps/walker/package.json](../apps/walker/package.json)); it won't be published to npm. On a device it passes its
-122-test Web Audio conformance suite and all 52 Tone.js checks (Pixel 10 and iPhone 13, RNAA 1.0.1).
+122-test Web Audio conformance suite and all 52 Tone.js checks (Pixel 10 on RNAA 1.0.2 with Expo SDK 58; iPhone 13
+on RNAA 1.0.1).
 
 ### 3.2 Startup order
 
@@ -139,16 +140,16 @@ updating rn-web-audio-compat, **rebuild the native app**. It needs a development
 These are platform limits the code must respect. Each one produced a silent failure or a crash before it was found.
 Details are in rn-web-audio-compat's `docs/FINDINGS.md`.
 
-| Rule                                                                                                                                                                                                                        | What happens otherwise                                                                                                       |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `./src/audioEnvironment` is the first import of the app entry; nothing imports `tone` before it.                                                                                                                            | White screen at launch, or Tone on a second context.                                                                         |
-| **One `AudioContext` for the app's lifetime** (the one `rn-web-audio-compat/tone` makes). Never create another, for a restart, a preview or a reset.                                                                        | On RNAA 1.0.1, audio-thread events stop after a few contexts, and the clock with them: the music silently stops (TECH_DEBT). |
-| A behavior makes its Tone nodes inside `sound()`, never as its file loads, and its `dispose()` disposes everything `sound()` made (synths, effects, loops, parts). `update()` only sets params and chooses what plays next. | Nodes on no running context; leaked voices that keep playing or keep costing render time after the zone fades.               |
-| No plain `setInterval`/`setTimeout` for anything that must run in the background on Android. Use the transport or Tone's context `setTimeout`.                                                                              | Timers freeze on screen lock.                                                                                                |
-| No raw `DelayNode` feedback cycles. Use Tone's `FeedbackDelay` (native through the compat layer) or the compat's `FeedbackDelayNode`.                                                                                       | RNAA silently refuses the edge, so there are no repeats.                                                                     |
-| If you write an AudioWorklet processor: `process()` references only its arguments, its own locals and true globals, and its whole body is wrapped in `try/catch`. Prefer a C++ kernel for anything heavy.                   | Silent failure, or `std::terminate` on the audio thread and the app dies with no log.                                        |
-| Behavior files stay free of React Native imports.                                                                                                                                                                           | The admin and the zone preview can't play them.                                                                              |
-| Start the device log tail (`pymobiledevice3 syslog live`, `adb logcat`) **before** relaunching.                                                                                                                             | Startup crashes are too fast to catch.                                                                                       |
+| Rule                                                                                                                                                                                                                        | What happens otherwise                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `./src/audioEnvironment` is the first import of the app entry; nothing imports `tone` before it.                                                                                                                            | White screen at launch, or Tone on a second context.                                                                      |
+| **One `AudioContext` for the app's lifetime** (the one `rn-web-audio-compat/tone` makes). Never create another, for a restart, a preview or a reset.                                                                        | Up to RNAA 1.0.1, audio-thread events stopped after a few contexts, and the clock with them (fixed in 1.0.2, rnaa #1487). |
+| A behavior makes its Tone nodes inside `sound()`, never as its file loads, and its `dispose()` disposes everything `sound()` made (synths, effects, loops, parts). `update()` only sets params and chooses what plays next. | Nodes on no running context; leaked voices that keep playing or keep costing render time after the zone fades.            |
+| No plain `setInterval`/`setTimeout` for anything that must run in the background on Android. Use the transport or Tone's context `setTimeout`.                                                                              | Timers freeze on screen lock.                                                                                             |
+| No raw `DelayNode` feedback cycles. Use Tone's `FeedbackDelay` (native through the compat layer) or the compat's `FeedbackDelayNode`.                                                                                       | RNAA silently refuses the edge, so there are no repeats.                                                                  |
+| If you write an AudioWorklet processor: `process()` references only its arguments, its own locals and true globals, and its whole body is wrapped in `try/catch`. Prefer a C++ kernel for anything heavy.                   | Silent failure, or `std::terminate` on the audio thread and the app dies with no log.                                     |
+| Behavior files stay free of React Native imports.                                                                                                                                                                           | The admin and the zone preview can't play them.                                                                           |
+| Start the device log tail (`pymobiledevice3 syslog live`, `adb logcat`) **before** relaunching.                                                                                                                             | Startup crashes are too fast to catch.                                                                                    |
 
 ## 5. Apps
 
@@ -495,16 +496,15 @@ real time, 2.67 ms budget per 128-frame block).
 
 ## 7. Status and open items
 
-**Audio layer, on-device.** rn-web-audio-compat passes 122/122 Web Audio conformance tests and 52/52 Tone.js checks on
-a Pixel 10 and an iPhone 13 with RNAA 1.0.1, the same as in Chrome. Under Strudel, the walker played through screen
-lock on both phones.
+**Audio layer, on-device.** rn-web-audio-compat passes 122/122 Web Audio conformance tests and 52/52 Tone.js checks on a
+Pixel 10 (RNAA 1.0.2, Expo SDK 58) and an iPhone 13 (RNAA 1.0.1), the same as in Chrome. Under Strudel, the walker
+played through screen lock on both phones.
 
 **Open**
 
 - **The walker on Tone.js hasn't run on a device yet.** The cut-over (2026-11-22) is checked on web and in unit tests
   only. Next: an Android release build on the Pixel, then the iOS build, and a locked-screen walk on each: playback,
   zone debug, mute, and the audio load of the four playing zones.
-- **One AudioContext per app lifetime** until RNAA ships its fix for the event-queue limit (TECH_DEBT.md).
 - **Most zones are silent:** 4 of 16 play (section 5.3).
 - **Map on native, deferred:** the labels, POI icons and sports fields were checked on the Pixel (2026-09-28), but the
   later map work is verified on web only: the second sprite sheet (`walk:*` icons, which needs MapLibre Native's

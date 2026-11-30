@@ -32,7 +32,7 @@ import {
 import { PIN_COLOR, type SoundMapProps } from './types';
 import { mapAssets } from './webAssets';
 
-// maplibre-gl carries a newer copy of the style-spec types than maplibre-react-native pins (26.2.1), which style.ts
+// maplibre-gl carries a newer copy of the style-spec types than maplibre-react-native pins (26.4.4), which style.ts
 // is typed against. They differ only in "font-faces", which the walk's style doesn't use.
 type WebStyle = Exclude<MapOptions['style'], string | undefined>;
 
