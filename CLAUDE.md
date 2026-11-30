@@ -97,8 +97,10 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
 - **This repo's** iOS build (`.github/workflows/ios-sideload-build.yml`, manual) uses paid macOS minutes, because the
   repo is private: $10/month budget. Ask before triggering it. The libraries' own `iOS example build` workflows are
   free (public repos), but still ask before starting one.
-- Install: `npm run ios:fetch-ipa && npm run sideload:install`. The user types their Apple ID password and 2FA code;
-  never handle them.
+- Install: `npm run ios:fetch-ipa && npm run sideload:install`. The second step opens Impactor
+  (`~/Impactor-linux-x86_64.appimage`, override with `IMPACTOR=`), a GUI: the user drags in `build/ipa/SoundWalk-unsigned.ipa`
+  and signs in to Apple there; never handle the Apple ID password or 2FA code. Plug in and unlock the iPhone before
+  Impactor starts, or it may not see it. Dadoum/Sideloader no longer works (Apple returns 503 on sign-in, Nov 2026).
 - A free Apple ID allows **3 sideloaded apps**. An uninstalled app's provisioning profiles still count ("maximum number
   of installed apps using a free developer provisioning profile"). Remove them with `pymobiledevice3 provision list` /
   `provision remove <UUID>`, and apps with `pymobiledevice3 apps list -t User` / `apps uninstall <bundle id>`.
