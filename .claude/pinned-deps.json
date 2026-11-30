@@ -1,5 +1,6 @@
 {
   "intervalDays": 3,
+  "expoProject": "apps/walker",
   "packageJsons": [
     "package.json",
     "apps/walker/package.json",
@@ -8,33 +9,31 @@
     "packages/map/package.json",
     "packages/walk/package.json"
   ],
-  "peerSources": ["rn-web-audio-compat", "rn-strudel"],
+  "peerSources": ["rn-web-audio-compat"],
   "npm": [
     {
       "name": "react-native-audio-api",
-      "why": "Patched at install time by rn-strudel-apply (rn-web-audio-compat's rnaa.patch + kernels). Must equal the version the installed libraries support exactly; it can only move after both libraries move.",
+      "why": "Not patched since 1.0: rn-web-audio-compat builds its native module on its stable extension API. The walker's pin must satisfy rn-web-audio-compat's peer range; it moves after that library moves.",
+      "alsoPinnedIn": ["apps/walker/package.json", "docs/ARCHITECTURE.md"]
+    },
+    {
+      "name": "react-native-audio-worklets",
+      "why": "rn-web-audio-compat's JS worklet nodes (AudioWorkletNode) run on it; must satisfy that library's peer range.",
       "alsoPinnedIn": ["apps/walker/package.json", "docs/ARCHITECTURE.md"]
     },
     {
       "name": "react-native-worklets",
-      "why": "The audio worklet runtime both libraries' processors run on.",
-      "alsoPinnedIn": ["apps/walker/package.json"]
+      "why": "The worklet runtime rn-web-audio-compat's processors run on. The Expo SDK pins it too (npx expo install --check).",
+      "alsoPinnedIn": ["apps/walker/package.json", "docs/ARCHITECTURE.md"],
+      "followsExpo": true
     },
     {
-      "name": "superdough",
-      "installedOnly": true,
-      "why": "Comes through rn-strudel (which patches it); upgrade it there, then update rn-strudel here."
-    },
-    { "name": "@strudel/core", "installedOnly": true, "why": "Comes through rn-strudel; upgrade it there." },
-    { "name": "@strudel/webaudio", "installedOnly": true, "why": "Comes through rn-strudel; upgrade it there." },
-    {
-      "name": "@kabelsalat/web",
-      "installedOnly": true,
-      "why": "Transitive; rn-strudel-apply rewrites its package.json main."
+      "name": "tone",
+      "why": "The walk's music. rn-web-audio-compat/tone reaches into Tone's internals (its context, Delay, worklet effects) and is device-tested against one version: upgrade there first.",
+      "alsoPinnedIn": ["apps/walker/package.json", "apps/admin/package.json", "docs/ARCHITECTURE.md"]
     }
   ],
   "github": [
-    { "name": "rn-strudel", "repo": "wwrinkle/rn-strudel", "why": "Installed from GitHub; the lockfile pins a commit." },
     {
       "name": "rn-web-audio-compat",
       "repo": "wwrinkle/rn-web-audio-compat",

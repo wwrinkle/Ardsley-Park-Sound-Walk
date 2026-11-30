@@ -35,37 +35,36 @@ tracing: CoreLocation's native→JS calls kept firing about once a second, so th
 timers were throttled. React Native runs Hermes outside any web page, and react-native-audio-api renders natively on
 the audio thread. Patterns now keep playing with the screen locked on both iPhone and Pixel.
 
-## Audio code lives in two libraries, not here
+## Audio code lives in rn-web-audio-compat, not here
 
-| Library                                                                | License  | What                                                                                                                                      |
-| ---------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat) | MIT      | The Web Audio API on React Native: AudioWorkletNode, missing nodes, browser globals, native C++ kernels, the react-native-audio-api patch |
-| [rn-strudel](https://github.com/wwrinkle/rn-strudel)                   | AGPL-3.0 | Strudel on React Native: `initStrudel()`, superdough processor ports and kernels, working delay/reverb, screen-lock-safe scheduling       |
+| Library                                                                | License | What                                                                                                                                                                        |
+| ---------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat) | MIT     | The Web Audio API on React Native: AudioWorkletNode, missing nodes, browser globals, native C++ kernels (its own native module, no patches), and `rn-web-audio-compat/tone` |
 
-Both are public, installed from GitHub (`github:wwrinkle/...` in apps/walker/package.json), and not on npm. Each has an example app,
-a web demo, a generated COVERAGE.md and a **docs/FINDINGS.md**: everything that behaves differently from a browser and
-why. The chronological debugging log that used to be this file is in git history (`git show 9c55c6b:CLAUDE.md`), and
-its findings are condensed in those two FINDINGS docs.
+The walk's music is Tone.js on top of it. Until 2026-11-22 it was Strudel, through the sibling library rn-strudel
+(AGPL-3.0); rn-strudel is no longer a dependency (ARCHITECTURE.md, "Strudel to Tone.js").
 
-- **Keep patches to upstream libraries at a minimum** (react-native-audio-api, superdough, anything in
-  `node_modules`): what can live in our own code (the two libraries, rn-web-audio-compat's native module, a JS wrapper)
-  goes there, and upstream bugs get reported upstream so a patch can be dropped. A patch is a last resort.
-- **Fix audio bugs in the libraries**, not with workarounds here. They have their own `CLAUDE.md`, tests (`npm test`,
-  `npm run parity`), device suites (`EXPO_PUBLIC_AUTORUN=1`) and benchmarks (rn-strudel's example,
-  `EXPO_PUBLIC_AUTORUN=bench`).
-- **Entry order:** `import 'rn-strudel/environment'` must be the first import of the app entry.
-- **Updating the libraries:** `npm update rn-web-audio-compat rn-strudel`. The `postinstall` (`rn-strudel-apply`) patches
-  react-native-audio-api. If the patch itself changed, it refuses to apply to the old patched copy:
-  `rm -rf node_modules/react-native-audio-api && npm install`, then rebuild the native app.
+rn-web-audio-compat is public, installed from GitHub (`github:wwrinkle/rn-web-audio-compat` in
+apps/walker/package.json), and not on npm. It has an example app, a web demo, a generated COVERAGE.md and a
+**docs/FINDINGS.md**: everything that behaves differently from a browser and why. The chronological debugging log that
+used to be this file is in git history (`git show 9c55c6b:CLAUDE.md`), and its findings are condensed in the FINDINGS
+docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
+
+- **Keep patches to upstream libraries at a minimum** (react-native-audio-api, Tone.js, anything in `node_modules`):
+  what can live in our own code (rn-web-audio-compat, its native module, a JS wrapper) goes there, and upstream bugs
+  get reported upstream so a patch can be dropped. A patch is a last resort.
+- **Fix audio bugs in the library**, not with workarounds here. It has its own `CLAUDE.md`, tests (`npm test`,
+  `npm run parity`) and device suites (`EXPO_PUBLIC_AUTORUN=1` for conformance, `tone` for the Tone.js checks,
+  `stress` for the native crash tests).
+- **Entry order:** `./src/audioEnvironment` must be the first import of the walker's entry (`apps/walker/index.ts`).
+  On a device it loads `rn-web-audio-compat/globals` and `rn-web-audio-compat/tone` before anything imports `tone`.
+- **Updating the library:** `npm update rn-web-audio-compat` (the lockfile pins a commit), then rebuild the native app.
+  To try a pushed branch, point apps/walker/package.json at `github:wwrinkle/rn-web-audio-compat#<branch>` and
+  `npm install`; the plain URL puts it back on `main`.
 - **Pinned/patched upstream versions:** a SessionStart hook (`.claude/hooks/pinned-deps-check.mjs`, config in
   `.claude/pinned-deps.json`) checks every 3 days that they are at npm `latest` (GitHub libraries: remote HEAD) and
   reports what is behind; `/upgrade-pinned-deps` investigates and applies upgrades, asking before each step. The
   same setup is in Sound_Walk, rn-web-audio-compat and rn-strudel; keep the script identical across the three.
-- **Trying an unpushed rn-strudel change:** install a packed tarball of the sibling checkout, not a link (a link gives
-  Metro and Vite two superdoughs): `npm pack` there, then
-  `npm install rn-strudel@file:../rn-strudel/rn-strudel-0.1.0.tgz -w apps/walker -w apps/admin` here. Repacking needs
-  that same command (a plain `npm install` fails with EINTEGRITY). Once it's pushed,
-  `npm install rn-strudel@github:wwrinkle/rn-strudel -w apps/walker -w apps/admin` puts the GitHub URLs back.
 - **Stale JS on Android:** Gradle doesn't notice changes inside `node_modules` or `packages/*`. After updating a
   library or changing a package, `rm -rf apps/walker/android/app/build/generated/assets/react` before building.
 
