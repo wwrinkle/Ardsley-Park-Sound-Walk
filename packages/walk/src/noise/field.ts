@@ -1,0 +1,69 @@
+// The bed of white noise under the fields and courts (softball, baseball, soccer, basketball, hockey), from the
+// Strudel line
+//
+//   s("white").gain(sine.seg(32).range(0.1, 0.4)).lpf(1000).pan(sine.seg(8).range(0.3, .7))
+//
+// A Strudel cycle is the transport's bar (2 s). The level steps through a one-bar sine 32 times a bar, and the pan
+// through the same sine 8 times a bar, each read at the start of its step. One looped buffer of noise plays
+// throughout; only its level and pan move.
+import * as Tone from 'tone';
+import type { ZoneOutput } from '../behaviors/types';
+import { perSampleRate } from '../music/perSampleRate';
+import { barSeconds, TRANSPORT_BPM } from '../music/tempo';
+import { wave } from '../music/wave';
+
+const BAR_S = barSeconds(TRANSPORT_BPM);
+const GAIN_STEPS = 32;
+const PAN_STEPS = 8;
+const STEP_S = BAR_S / GAIN_STEPS;
+const GAIN_MIN = 0.1;
+const GAIN_MAX = 0.4;
+const PAN_MIN = 0.3;
+const PAN_MAX = 0.7;
+const CUTOFF_HZ = 1000;
+// Strudel's gain, scaled like the playground's bed (filteredBed.ts), so the beds sit at the same level.
+const LEVEL = 0.3;
+
+// The gain (Strudel's 0 to 1) and pan (0 left, 1 right) of the `step`-th thirty-second of the transport.
+export function fieldStep(step: number): { gain: number; pan: number } {
+  const bars = step / GAIN_STEPS;
+  const panBars = Math.floor(step / (GAIN_STEPS / PAN_STEPS)) / PAN_STEPS;
+  return {
+    gain: GAIN_MIN + (GAIN_MAX - GAIN_MIN) * wave(bars, 1),
+    pan: PAN_MIN + (PAN_MAX - PAN_MIN) * wave(panBars, 1),
+  };
+}
+
+const noiseLoop = perSampleRate((sampleRate) =>
+  Float32Array.from({ length: 2 * sampleRate }, () => Math.random() * 2 - 1),
+);
+
+export function createFieldBed(output: ZoneOutput): { dispose: () => void } {
+  const buffer = new Tone.ToneAudioBuffer().fromArray(noiseLoop(Tone.getContext().sampleRate));
+  const player = new Tone.Player({ url: buffer, loop: true });
+  const transport = Tone.getTransport();
+  // Wherever the transport is as the walker comes in, until the loop's first step.
+  const first = fieldStep(Math.floor(transport.seconds / STEP_S));
+  const level = new Tone.Gain(LEVEL * first.gain);
+  const filter = new Tone.Filter({ type: 'lowpass', frequency: CUTOFF_HZ, Q: 1, rolloff: -12 });
+  const panner = new Tone.Panner(first.pan * 2 - 1);
+  player.chain(level, filter, panner, output);
+
+  const loop = new Tone.Loop((time) => {
+    const { gain, pan } = fieldStep(Math.round(transport.getSecondsAtTime(time) / STEP_S));
+    level.gain.setValueAtTime(LEVEL * gain, time);
+    panner.pan.setValueAtTime(pan * 2 - 1, time);
+  }, '32n').start(0);
+  player.start();
+
+  return {
+    dispose: () => {
+      loop.dispose();
+      player.dispose();
+      level.dispose();
+      filter.dispose();
+      panner.dispose();
+      buffer.dispose();
+    },
+  };
+}
