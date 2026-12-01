@@ -1,45 +1,29 @@
-// Tone.js in the unit tests: every class is an inert node, so a zone's code can run without an audio context. How a zone
-// sounds is checked in the zone preview.
-class StubNode {
-  gain = {};
-  frequency = {};
-  detune = {};
-  amplitude = { linearRampTo: () => this.amplitude };
-  connect() {
-    return this;
-  }
-  chain() {
-    return this;
-  }
-  start() {
-    return this;
-  }
-  stop() {
-    return this;
-  }
-  fromArray() {
-    return this;
-  }
-  triggerAttackRelease() {
-    return this;
-  }
-  dispose() {
-    return this;
-  }
+// Tone.js in the unit tests, so a zone's code can run without an audio context. Nothing here is written per Tone
+// class or method: any export, property or call returns another inert stub, so it never needs updating when a zone
+// uses more of Tone. Whether a zone calls Tone correctly is the typecheck's job (it reads Tone's type definitions);
+// how a zone sounds is checked in the zone preview.
+//
+// A stub used as a number is 0 (a transport at 0 s, a buffer 0 s long, a sample rate of 0). It isn't a promise (no
+// `then`), so awaiting one doesn't hang.
+function stub() {
+  const values = new Map();
+  return new Proxy(function () {}, {
+    get(_, key) {
+      if (key === Symbol.toPrimitive) return () => 0;
+      if (key === 'then' || typeof key === 'symbol') return undefined;
+      if (!values.has(key)) values.set(key, stub());
+      return values.get(key);
+    },
+    set(_, key, value) {
+      values.set(key, value);
+      return true;
+    },
+    apply: () => stub(),
+    construct: () => stub(),
+  });
 }
 
-module.exports = new Proxy(
-  {
-    __esModule: true,
-    getContext: () => ({ sampleRate: 8000, currentTime: 0, setTimeout: () => 0 }),
-    getTransport: () => ({
-      seconds: 0,
-      ticks: 0,
-      getSecondsAtTime: () => 0,
-      getTicksAtTime: () => 0,
-      toTicks: () => 768,
-    }),
-    getToneSetup: () => ({ context: {} }),
-  },
-  { get: (target, key) => (key in target ? target[key] : /^[A-Z]/.test(String(key)) ? StubNode : undefined) },
-);
+const tone = stub();
+// So `import * as Tone from 'tone'` takes this as the module itself.
+tone.__esModule = true;
+module.exports = tone;
