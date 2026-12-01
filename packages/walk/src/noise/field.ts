@@ -1,5 +1,5 @@
-// The bed of white noise under the fields and courts (softball, baseball, soccer, basketball, hockey), from the
-// Strudel line
+// The bed of white noise under the fields and courts (softball, baseball, soccer, basketball, hockey), and at half
+// volume the open ground between the fields (inter-field east and west), from the Strudel line
 //
 //   s("white").gain(sine.seg(32).range(0.1, 0.4)).lpf(1000).pan(sine.seg(8).range(0.3, .7))
 //
@@ -41,20 +41,22 @@ const noiseLoop = perSampleRate((sampleRate) =>
   Float32Array.from({ length: 2 * sampleRate }, () => Math.random() * 2 - 1),
 );
 
-export function createFieldBed(output: ZoneOutput): { dispose: () => void } {
+// `volume` scales the bed's whole level: 0.5 for the open ground between the fields.
+export function createFieldBed(output: ZoneOutput, volume = 1): { dispose: () => void } {
+  const scale = LEVEL * volume;
   const buffer = new Tone.ToneAudioBuffer().fromArray(noiseLoop(Tone.getContext().sampleRate));
   const player = new Tone.Player({ url: buffer, loop: true });
   const transport = Tone.getTransport();
   // Wherever the transport is as the walker comes in, until the loop's first step.
   const first = fieldStep(Math.floor(transport.seconds / STEP_S));
-  const level = new Tone.Gain(LEVEL * first.gain);
+  const level = new Tone.Gain(scale * first.gain);
   const filter = new Tone.Filter({ type: 'lowpass', frequency: CUTOFF_HZ, Q: 1, rolloff: -12 });
   const panner = new Tone.Panner(first.pan * 2 - 1);
   player.chain(level, filter, panner, output);
 
   const loop = new Tone.Loop((time) => {
     const { gain, pan } = fieldStep(Math.round(transport.getSecondsAtTime(time) / STEP_S));
-    level.gain.setValueAtTime(LEVEL * gain, time);
+    level.gain.setValueAtTime(scale * gain, time);
     panner.pan.setValueAtTime(pan * 2 - 1, time);
   }, '32n').start(0);
   player.start();
