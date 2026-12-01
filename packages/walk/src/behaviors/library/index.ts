@@ -1,5 +1,6 @@
 import { createBrownBed } from '../../noise/brownBed';
 import type { Behavior } from '../types';
+import createVoices from './voices';
 
 const library: Behavior = {
   id: 'library',
@@ -10,9 +11,11 @@ const library: Behavior = {
   points: [{ id: 'library-box', name: 'Library Box', kind: 'distance' }],
   sound: (context, output) => {
     const bed = createBrownBed(output);
+    const voices = createVoices(output);
     return {
       dispose: () => {
         bed.dispose();
+        voices.dispose();
       },
     };
   },
