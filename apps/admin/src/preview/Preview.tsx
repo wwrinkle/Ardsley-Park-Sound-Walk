@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { PrecipitationIntensity, PrecipitationType } from '@sound-walk/core';
 import { DEFAULT_DISTANCE_M, type PreviewControls } from '@sound-walk/walk/preview-values';
 import * as Tone from 'tone';
+import { Keyboard } from './Keyboard';
 import { levelOf, preview } from './previewEngine';
 
 const PRECIPITATION: (PrecipitationType | 'none')[] = ['none', 'drizzle', 'rain', 'snow', 'ice-pellets', 'hail'];
@@ -234,6 +235,8 @@ export function Preview() {
               <input type="checkbox" checked={c.thunder} onChange={(e) => set({ thunder: e.target.checked })} /> Thunder
             </label>
           </fieldset>
+
+          <Keyboard />
         </section>
       </div>
     </div>

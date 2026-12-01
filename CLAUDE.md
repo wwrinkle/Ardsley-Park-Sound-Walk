@@ -117,6 +117,10 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
 - `npm run admin` at the root (Vite, http://localhost:5173). Its Save writes `walk-data/zone-data.json` straight into
   the repo; commit it and rebuild the walker to publish. A new zone is a new behavior folder in
   `packages/walk/src/behaviors/` (`<zone>/index.ts`, `voices.ts`), registered in `behaviors/index.ts`; a new point is an entry in its zone's `points`.
+- The zone preview (`npm run zone -- <zone>`, or Ctrl+Shift+B in a zone file) has a **Keyboard** panel for trying
+  voices from a MIDI keyboard (Web MIDI, Chromium) or by clicking. It loads every sample pack in full from the dev
+  server's `/api/sample-packs`, not just what ships, and shows each pack's recordings and range on a piano strip. A
+  voice is any function in a zone's `voices.ts` whose parameters are `midi`, `time` and optionally `holdS`.
 
 **Samples and licenses:** [docs/SAMPLES.md](docs/SAMPLES.md) says where to find samples, which licenses are fine and
 how to add a pack. Only the samples the zones list ship (`npm run ship-samples -w @sound-walk/walk`), and each app

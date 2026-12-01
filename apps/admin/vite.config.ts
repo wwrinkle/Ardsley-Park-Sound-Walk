@@ -7,6 +7,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const ZONE_DATA = path.resolve(import.meta.dirname, '../../walk-data/zone-data.json');
+const SAMPLE_PACKS = path.resolve(import.meta.dirname, '../../packages/walk/samples');
 
 // GET /api/zone-data returns the file; PUT replaces it with the body. The admin checks the data against the registered
 // zones and formats it (formatZoneData) before saving, so this only makes sure it is a GeoJSON FeatureCollection.
@@ -103,8 +104,57 @@ function previewZoneEndpoint(): Plugin {
   };
 }
 
+// Every sample in packages/walk/samples, not just the ones that ship, for the zone preview's keyboard: GET
+// /api/sample-packs lists the packs ({ pack: [file, …] }), and /api/sample-packs/<pack>/<file> is a file.
+const PACK_NAME = /^[a-z0-9_]+$/;
+const SAMPLE_FILE = /^[a-z0-9_-]+\.(wav|mp3|m4a)$/;
+const AUDIO_TYPES: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4' };
+
+function samplePacksEndpoint(): Plugin {
+  return {
+    name: 'sound-walk-sample-packs',
+    configureServer(server) {
+      server.middlewares.use('/api/sample-packs', (req, res) => {
+        const reply = (status: number, body: string | Buffer, type = 'text/plain') => {
+          res.statusCode = status;
+          res.setHeader('Content-Type', type);
+          res.end(body);
+        };
+        if (req.method !== 'GET') {
+          reply(405, 'GET');
+          return;
+        }
+        const parts = (req.url ?? '/').split('?')[0].split('/').filter(Boolean);
+        if (parts.length === 0) {
+          const packs: Record<string, string[]> = {};
+          for (const entry of fs.readdirSync(SAMPLE_PACKS, { withFileTypes: true })) {
+            if (!entry.isDirectory() || !PACK_NAME.test(entry.name)) continue;
+            packs[entry.name] = fs
+              .readdirSync(path.join(SAMPLE_PACKS, entry.name))
+              .filter((file) => SAMPLE_FILE.test(file))
+              .sort();
+          }
+          reply(200, JSON.stringify(packs), 'application/json');
+          return;
+        }
+        const [pack, file] = parts;
+        if (parts.length !== 2 || !PACK_NAME.test(pack) || !SAMPLE_FILE.test(file)) {
+          reply(404, 'not a sample');
+          return;
+        }
+        const full = path.join(SAMPLE_PACKS, pack, file);
+        if (!fs.existsSync(full)) {
+          reply(404, 'no such sample');
+          return;
+        }
+        reply(200, fs.readFileSync(full), AUDIO_TYPES[file.split('.').pop()!]);
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), zoneDataEndpoint(), previewZoneEndpoint()],
+  plugins: [react(), zoneDataEndpoint(), previewZoneEndpoint(), samplePacksEndpoint()],
   build: {
     rolldownOptions: {
       input: {

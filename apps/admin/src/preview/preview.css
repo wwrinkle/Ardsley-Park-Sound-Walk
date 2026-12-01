@@ -126,6 +126,69 @@
   display: inline-block;
   margin: 6px 16px 0 0;
 }
+/* The keyboard panel (Keyboard.tsx). */
+.kb-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.kb .kb-inputs {
+  margin: 0;
+}
+.kb .kb-error {
+  margin: 0 0 8px;
+}
+.kb-pack {
+  margin: 10px 0;
+}
+.kb-pack-head {
+  margin-bottom: 3px;
+}
+.kb-strip {
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(88, minmax(0, 1fr));
+  height: 28px;
+}
+.pv .kb-key {
+  background: var(--accent);
+  border: 0;
+  border-radius: 1px;
+  min-width: 0;
+  padding: 0;
+}
+.pv .kb-key.black {
+  height: 70%;
+}
+.pv .kb-key.outside {
+  background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4px);
+}
+.pv .kb-key.recorded {
+  background: var(--fg);
+}
+.pv .kb-key.shipped {
+  background: var(--playing);
+}
+.pv .kb-key.last {
+  outline: 2px solid var(--error);
+  outline-offset: 1px;
+  z-index: 1;
+}
+.pv .kb-key:disabled {
+  cursor: default;
+}
+.kb-legend {
+  background: var(--fg);
+  display: inline-block;
+  height: 10px;
+  vertical-align: middle;
+  width: 6px;
+}
+.kb-legend.shipped {
+  background: var(--playing);
+}
 @media (max-width: 560px) {
   .pv-main {
     flex-direction: column;
