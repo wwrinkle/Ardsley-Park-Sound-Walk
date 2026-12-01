@@ -3,8 +3,9 @@
 //
 //   s("white").gain(sine.seg(32).range(0.1, 0.4)).lpf(1000).pan(sine.seg(8).range(0.3, .7))
 //
-// A Strudel cycle is the transport's bar (2 s). The level steps through a one-bar sine 32 times a bar, and the pan
-// through the same sine 8 times a bar, each read at the start of its step. One looped buffer of noise plays
+// A Strudel cycle is the transport's bar (2 s). The level steps 32 times a bar through a sine slowed to
+// GAIN_PERIOD_BARS (a one-bar swell was too quick), and the pan 8 times a bar through a one-bar sine, each read at the
+// start of its step. One looped buffer of noise plays
 // throughout; only its level and pan move.
 import * as Tone from 'tone';
 import type { ZoneOutput } from '../behaviors/types';
@@ -14,6 +15,8 @@ import { wave } from '../music/wave';
 
 const BAR_S = barSeconds(TRANSPORT_BPM);
 const GAIN_STEPS = 32;
+// How many bars one swell of the level takes.
+const GAIN_PERIOD_BARS = 4;
 const PAN_STEPS = 8;
 const STEP_S = BAR_S / GAIN_STEPS;
 const GAIN_MIN = 0.1;
@@ -29,7 +32,7 @@ export function fieldStep(step: number): { gain: number; pan: number } {
   const bars = step / GAIN_STEPS;
   const panBars = Math.floor(step / (GAIN_STEPS / PAN_STEPS)) / PAN_STEPS;
   return {
-    gain: GAIN_MIN + (GAIN_MAX - GAIN_MIN) * wave(bars, 1),
+    gain: GAIN_MIN + (GAIN_MAX - GAIN_MIN) * wave(bars, GAIN_PERIOD_BARS),
     pan: PAN_MIN + (PAN_MAX - PAN_MIN) * wave(panBars, 1),
   };
 }
