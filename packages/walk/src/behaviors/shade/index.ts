@@ -26,7 +26,7 @@ const MAX_BPM = 200;
 const MAX_WIND_MS = 12;
 // From dry air to saturated, the chance a beat plays a bell rather than staying silent.
 const MIN_NOTE_CHANCE = 0.05;
-const MAX_NOTE_CHANCE = 0.6;
+const MAX_NOTE_CHANCE = 0.3;
 // Until the wind or humidity is known, the middle of each.
 const DEFAULT_WIND_MS = MAX_WIND_MS / 2;
 const DEFAULT_HUMIDITY_PERCENT = 50;
