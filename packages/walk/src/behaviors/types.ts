@@ -63,7 +63,7 @@ export type Behavior = {
   points?: readonly PointDefinition[];
   // Every sample the zone can play, by pack (a folder of packages/walk/samples): the MIDI notes it plays on an
   // instrument, the names of the clips it plays from a kit. Only what these reach ships in the apps
-  // (packages/walk/src/shipSamples.ts); a sample left out here is never loaded.
+  // (packages/walk/src/samples/shipSamples.ts); a sample left out here is never loaded.
   samples?: () => Readonly<Record<string, readonly (number | string)[]>>;
   sound: BehaviorSound;
 };
