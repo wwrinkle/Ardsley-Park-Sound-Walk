@@ -151,7 +151,7 @@ const melodyEvents = () =>
     pattern: MELODY,
     bars: barNumbers(0, MELODY.length),
     barS: PHRASE_S,
-    clip: 0.95,
+    clip: 0.8,
   });
 
 // While jogging, the bed swells between 0.375 and 1.625 times its level, once every two phrases; walking, it
