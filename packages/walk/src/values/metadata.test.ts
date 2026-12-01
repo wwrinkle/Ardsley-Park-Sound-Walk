@@ -54,12 +54,21 @@ function harness(live: WalkValues = LIVE, start: Overrides = {}) {
   return { rows, row, overrides: () => overrides };
 }
 
-test('the panel has the position, speed, average speed, temperature, wind and precipitation', () => {
+test('the panel has the position, speed, average speed, temperature, humidity, wind and precipitation', () => {
   expect(
     harness()
       .rows()
       .map((r) => r.id),
-  ).toEqual(['position', 'speed', 'avgSpeed', 'temperature', 'windSpeed', 'windDirection', 'precipitation']);
+  ).toEqual([
+    'position',
+    'speed',
+    'avgSpeed',
+    'temperature',
+    'humidity',
+    'windSpeed',
+    'windDirection',
+    'precipitation',
+  ]);
 });
 
 test('an edited value is marked, set in metric, and reverts to live', () => {
@@ -124,4 +133,15 @@ test('weather can be set with no live reading', () => {
   expect(h.row<NumberRow>('temperature')).toMatchObject({ value: null, live: 'no reading' });
   h.row<NumberRow>('temperature').set(5);
   expect(h.row<NumberRow>('temperature').value).toBe(5);
+});
+
+test('humidity is a whole percentage, kept between 0 and 100', () => {
+  const h = harness();
+  expect(h.row<NumberRow>('humidity')).toMatchObject({ value: 80, unit: '%', decimals: 0, live: '80 %' });
+  h.row<NumberRow>('humidity').set(120);
+  expect(h.overrides()['weather:humidityPercent']).toBe(100);
+  h.row<NumberRow>('humidity').set(-5);
+  expect(h.row<NumberRow>('humidity')).toMatchObject({ value: 0, edited: true, live: '80 %' });
+  h.row('humidity').revert();
+  expect(h.row<NumberRow>('humidity')).toMatchObject({ value: 80, edited: false });
 });

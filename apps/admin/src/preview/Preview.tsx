@@ -182,6 +182,15 @@ export function Preview() {
               onChange={(temperatureC) => set({ temperatureC })}
             />
             <Slider
+              label="Humidity"
+              value={c.humidityPercent}
+              min={0}
+              max={100}
+              step={1}
+              unit="%"
+              onChange={(humidityPercent) => set({ humidityPercent })}
+            />
+            <Slider
               label="Wind speed"
               value={c.windSpeedMs}
               min={0}

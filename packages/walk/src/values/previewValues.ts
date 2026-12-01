@@ -8,6 +8,7 @@ export type PreviewControls = {
   // Off: the weather hasn't arrived (or the phone is offline), as a zone must also handle.
   hasWeather: boolean;
   temperatureC: number;
+  humidityPercent: number;
   windSpeedMs: number;
   windDirectionDeg: number;
   cloudCoverPercent: number;
@@ -26,6 +27,7 @@ export const DEFAULT_CONTROLS: PreviewControls = {
   speedMs: 1.3,
   hasWeather: true,
   temperatureC: 15,
+  humidityPercent: 50,
   windSpeedMs: 3,
   windDirectionDeg: 180,
   cloudCoverPercent: 40,
@@ -41,7 +43,7 @@ function previewWeather(c: PreviewControls): Weather {
   return {
     temperatureC: c.temperatureC,
     feelsLikeC: c.temperatureC,
-    humidityPercent: 50,
+    humidityPercent: c.humidityPercent,
     windSpeedMs: c.windSpeedMs,
     windGustMs: c.windSpeedMs,
     windDirectionDeg: c.windDirectionDeg,
