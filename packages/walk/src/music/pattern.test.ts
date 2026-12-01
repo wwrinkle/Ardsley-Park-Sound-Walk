@@ -19,4 +19,13 @@ describe('patternEvents', () => {
     const events = patternEvents({ pattern, bars: [0], barS: 2, scale: 'c4:major', clip: 0.9 });
     expect(events.map((e) => e.holdS)).toEqual([0.9, 0.9]);
   });
+
+  it('takes note names, with no scale', () => {
+    const events = patternEvents({ pattern: [[['Bb4', 0, 1] as const]], bars: [0], barS: 2 });
+    expect(events).toEqual([{ time: 0, midi: 70, holdS: 2 }]);
+  });
+
+  it('needs a scale for degrees', () => {
+    expect(() => patternEvents({ pattern, bars: [0], barS: 2 })).toThrow();
+  });
 });

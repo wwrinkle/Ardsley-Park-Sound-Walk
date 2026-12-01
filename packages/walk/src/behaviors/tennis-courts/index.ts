@@ -2,12 +2,11 @@ import * as Tone from 'tone';
 import { createBrownBed } from '../../noise/brownBed';
 import { barNumbers } from '../../music/bars';
 import { type PatternNote, patternEvents } from '../../music/pattern';
-import { scaleMidi } from '../../music/scale';
-import { barSeconds, tempo, TRANSPORT_BPM } from '../../music/tempo';
+import { noteMidi, scaleMidi } from '../../music/scale';
+import { tempo } from '../../music/tempo';
 import { wave } from '../../music/wave';
-import type { Behavior } from '../types';
+import type { Behavior, ZoneOutput } from '../types';
 import { createBarSwitch } from './barSwitch';
-import { type Blocks, overBlocks } from './blocks';
 import createVoices from './voices';
 
 // Meters per second.
@@ -74,63 +73,77 @@ const ballEvents = () =>
     })),
   );
 
-// Jogging: two bars of rest, then eight of accordion, whose line picks up where it stopped. Its eight phrases are a
-// different length from the bars, so it takes five blocks of ten bars to come back to the start. A phrase is a bar at
-// 264 BPM; the blocks and rests are in the transport's bars.
-const JOG_BPM = 264;
-const PHRASE_S = barSeconds(JOG_BPM);
-const BAR_S = barSeconds(TRANSPORT_BPM);
-const JOG_BLOCKS: Blocks = { lineS: 8 * PHRASE_S, blockS: 10 * BAR_S, restS: 2 * BAR_S, count: 5 };
+// Jogging: the accordion's comp and melody, each looping without a break. A phrase is a bar at 116 BPM.
+const JOG = tempo(210);
+const PHRASE_S = JOG.barS;
 
-const ACCORDION_SCALES = [
-  'G3:aeolian',
-  'G3:aeolian',
-  'D3:phrygian',
-  'D3:phrygian',
-  'Eb3:lydian',
-  'Eb3:lydian',
-  'D3:phrygian',
-  'F3:mixolydian',
-];
-const COMP_THIRDS: readonly (readonly number[])[][] = [
-  [[0], [10, 12], [10, 12]],
-  [[0], [10, 12], [10, 11]],
+// The comp, a phrase each: a bass note, then two chords, a third of the phrase each.
+const COMP: readonly (readonly (readonly string[])[])[] = [
+  [['G3'], ['C5', 'Eb5'], ['C5', 'Eb5']],
+  [['G3'], ['C5', 'Eb5'], ['C5', 'D5']],
+  [['D3'], ['G4', 'Bb4'], ['G4', 'Bb4']],
+  [['D3'], ['G4', 'Bb4'], ['G4', 'A4']],
+  [['Eb3'], ['A4', 'C5'], ['A4', 'C5']],
+  [['Eb3'], ['A4', 'C5'], ['A4', 'Bb4']],
+  [['D3'], ['G4', 'Bb4'], ['G4', 'Bb4']],
+  [['F3'], ['Bb4', 'D5'], ['Bb4', 'C5']],
 ];
 
-// The accordion's Tone.Part events, an eight-phrase line each for the comp and the melody.
+// The comp's Tone.Part events, a phrase per row of COMP.
 const compEvents = () =>
-  ACCORDION_SCALES.flatMap((scale, phrase) =>
-    COMP_THIRDS[phrase % 2].flatMap((degrees, step) =>
-      degrees.map((degree) => ({
+  COMP.flatMap((steps, phrase) =>
+    steps.flatMap((notes, step) =>
+      notes.map((note) => ({
         time: (phrase + step / 3) * PHRASE_S,
-        midi: scaleMidi(scale, degree),
+        midi: noteMidi(note),
         holdS: PHRASE_S / 3,
       })),
     ),
   );
 
-// [degree, start, length], in phrases.
+// [note, start, length], in phrases.
 const MELODY: readonly (readonly PatternNote[])[] = [
-  [[7, 0, 1]],
-  [[7, 0, 1]],
-  [[6, 0, 1]],
+  [['G5', 0, 1]],
+  [['G5', 0, 1]],
+  [['F5', 0, 1]],
   [
-    [6, 0, 2 / 3],
-    [7, 2 / 3, 1 / 3],
+    ['F5', 0, 2 / 3],
+    ['G5', 2 / 3, 1 / 3],
   ],
   [
-    [8, 0, 2 / 3],
-    [9, 2 / 3, 1 / 3],
+    ['A5', 0, 2 / 3],
+    ['Bb5', 2 / 3, 1 / 3],
   ],
-  [[9, 0, 1]],
+  [['Bb5', 0, 1]],
   [
-    [8, 0, 2 / 3],
-    [9, 2 / 3, 1 / 3],
+    ['A5', 0, 2 / 3],
+    ['Bb5', 2 / 3, 1 / 3],
   ],
   [
-    [8, 0, 2 / 3],
-    [7, 2 / 3, 1 / 3],
+    ['A5', 0, 2 / 3],
+    ['G5', 2 / 3, 1 / 3],
   ],
+  // bar 5
+  [['G5', 0, 1]],
+  [['G5', 0, 1]],
+  [
+    ['F5', 0, 2 / 3],
+    ['G5', 2 / 3, 1 / 3],
+  ],
+  [
+    ['F5', 0, 2 / 3],
+    ['G5', 2 / 3, 1 / 3],
+  ],
+  [
+    ['A5', 0, 2 / 3],
+    ['Bb5', 2 / 3, 1 / 3],
+  ],
+  [['Bb5', 0, 1]],
+  [
+    ['A5', 0, 2 / 3],
+    ['Bb5', 2 / 3, 1 / 3],
+  ],
+  [['Bb5', 0, 2 / 3]],
 ];
 
 const melodyEvents = () =>
@@ -138,9 +151,35 @@ const melodyEvents = () =>
     pattern: MELODY,
     bars: barNumbers(0, MELODY.length),
     barS: PHRASE_S,
-    scale: 'G4:aeolian',
     clip: 0.95,
   });
+
+// While jogging, the bed swells between 0.375 and 1.625 times its level, once every two phrases; walking, it
+// stays at its level. The LFO runs throughout, and the switch fades its depth in or out over a beat.
+const JOG_SWELL = { min: 0.375, max: 1.625, periodS: 2 * PHRASE_S, fadeS: JOG.beatS };
+
+// A gain for the bed to play through, swelling while jogging. `line` goes in with the jogging lines.
+function createJogSwell(output: ZoneOutput) {
+  const level = new Tone.Gain(1);
+  level.connect(output);
+  const swell = new Tone.LFO({
+    frequency: 1 / JOG_SWELL.periodS,
+    min: JOG_SWELL.min,
+    max: JOG_SWELL.max,
+    amplitude: 0,
+  });
+  swell.connect(level.gain);
+  swell.start();
+  const depthTo = (depth: number, at: string) => swell.amplitude.linearRampTo(depth, JOG_SWELL.fadeS, at);
+  return {
+    input: level,
+    line: { start: (at: string) => depthTo(1, at), stop: (at: string) => depthTo(0, at), dispose: () => {} },
+    dispose: () => {
+      swell.dispose();
+      level.dispose();
+    },
+  };
+}
 
 // Above a brisk walk, averaged over the last few seconds (no speed, as on web, counts as walking).
 const isJogging = (speed: number | null) => (speed ?? 0) > JOGGING_MS;
@@ -153,7 +192,8 @@ const tennisCourts: Behavior = {
   samples: () => ({ accordion: [...compEvents(), ...melodyEvents()].map((e) => e.midi) }),
   sound: (context, output) => {
     let jogging = isJogging(context.walk.avgSpeedMs);
-    const bed = createBrownBed(output);
+    const jogSwell = createJogSwell(output);
+    const bed = createBrownBed(jogSwell.input);
     const voices = createVoices(output);
     const transport = Tone.getTransport();
     // Each line is its own looping Tone.Part. Only the walking lines or the jogging lines run at a time.
@@ -174,16 +214,20 @@ const tennisCourts: Behavior = {
         callback: (time, e) => voices.ball(e.midi, time),
       }),
     ];
-    const jogLines = [compEvents(), melodyEvents()].map(
-      (line) =>
+    // Each loops over its own phrases, so if they differ in length, they drift against each other.
+    const jogLines = [
+      { events: compEvents(), phrases: COMP.length },
+      { events: melodyEvents(), phrases: MELODY.length },
+    ].map(
+      ({ events, phrases }) =>
         new Tone.Part({
-          events: overBlocks(line, JOG_BLOCKS),
+          events,
           loop: true,
-          loopEnd: JOG_BLOCKS.count * JOG_BLOCKS.blockS,
+          loopEnd: phrases * PHRASE_S,
           callback: (time, e) => voices.accordion(e.midi, e.holdS, time),
         }),
     );
-    const lines = createBarSwitch(walkLines, jogLines, () => jogging);
+    const lines = createBarSwitch(walkLines, [...jogLines, jogSwell.line], () => jogging);
     return {
       update: ({ walk }) => {
         jogging = isJogging(walk.avgSpeedMs);
@@ -192,6 +236,7 @@ const tennisCourts: Behavior = {
         lines.dispose();
         voices.dispose();
         bed.dispose();
+        jogSwell.dispose();
       },
     };
   },

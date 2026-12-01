@@ -31,7 +31,7 @@ export default function createTennisVoices(output: ZoneOutput) {
   const noise = new Tone.ToneAudioBuffer().fromArray(netNoise(Tone.getContext().sampleRate));
 
   const accordionLevel = new Tone.Gain(0.05 * 1.5);
-  const accordionFilter = new Tone.Filter({ type: 'lowpass', frequency: 1345, Q: 1, rolloff: -12 });
+  const accordionFilter = new Tone.Filter({ type: 'lowpass', frequency: 1300, Q: 0.6, rolloff: -24 });
   const accordionSend = new Tone.Gain(0.2);
   accordionLevel.connect(accordionFilter);
   accordionFilter.connect(output);

@@ -4,6 +4,7 @@ class StubNode {
   gain = {};
   frequency = {};
   detune = {};
+  amplitude = { linearRampTo: () => this.amplitude };
   connect() {
     return this;
   }

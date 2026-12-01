@@ -22,4 +22,11 @@ export function scaleMidi(name: string, step: number): number {
   return notes[step - octaves * notes.length] + 12 * octaves;
 }
 
+// The MIDI note of a note name with its octave ('Bb4').
+export function noteMidi(name: string): number {
+  const midi = Note.midi(name);
+  if (midi === null) throw new Error(`Not a note name with an octave: "${name}"`);
+  return midi;
+}
+
 export const midiToHz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
