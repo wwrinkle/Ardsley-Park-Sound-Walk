@@ -1,5 +1,6 @@
 // The admin is a local tool (docs/ARCHITECTURE.md, section 5.2): it runs on Vite's dev server, which also reads and
 // saves walk-data/zone-data.json for it. Publishing is a git commit plus a walker rebuild.
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,8 @@ import react from '@vitejs/plugin-react';
 
 const ZONE_DATA = path.resolve(import.meta.dirname, '../../walk-data/zone-data.json');
 const SAMPLE_PACKS = path.resolve(import.meta.dirname, '../../packages/walk/samples');
+const SHIPPED_SAMPLES = path.resolve(import.meta.dirname, '../../packages/walk/src/samples/sampleFiles.ts');
+const COPY_SAMPLES = path.resolve(import.meta.dirname, '../../packages/walk/scripts/copy-web-assets.js');
 
 // GET /api/zone-data returns the file; PUT replaces it with the body. The admin checks the data against the registered
 // zones and formats it (formatZoneData) before saving, so this only makes sure it is a GeoJSON FeatureCollection.
@@ -153,8 +156,35 @@ function samplePacksEndpoint(): Plugin {
   };
 }
 
+// The shipped samples in public/samples follow packages/walk's list of them (sampleFiles.ts, which
+// `npm run ship-samples -w @sound-walk/walk` writes): copied as the server or a build starts, and again whenever the
+// list changes, then the server restarts, since it doesn't see files that appear in public/ while it runs.
+function shippedSamples(): Plugin {
+  const copy = () => {
+    execFileSync(process.execPath, [COPY_SAMPLES, path.resolve(import.meta.dirname, 'public')]);
+  };
+  return {
+    name: 'sound-walk-shipped-samples',
+    buildStart: copy,
+    configureServer(server) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      server.watcher.add(SHIPPED_SAMPLES);
+      server.watcher.on('change', (file) => {
+        if (path.resolve(file) !== SHIPPED_SAMPLES) return;
+        // ship-samples writes sampleFiles.ts and then sampleFiles.native.ts: act once both are written.
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          copy();
+          server.config.logger.info('Shipped samples changed: copied them to public/samples, restarting.');
+          void server.restart();
+        }, 300);
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), zoneDataEndpoint(), previewZoneEndpoint(), samplePacksEndpoint()],
+  plugins: [react(), zoneDataEndpoint(), previewZoneEndpoint(), samplePacksEndpoint(), shippedSamples()],
   build: {
     rolldownOptions: {
       input: {

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Copies the samples the walk ships into a web app's public/samples/, where src/samples/sampleFiles.ts points: only the files
 // that map lists (the zones' samples, out of the packs in ../samples; src/samples/shipSamples.ts), and the packs' LICENSES.md.
-// Native builds bundle them through Metro instead (src/samples/sampleFiles.native.ts). Run from the app's postinstall so the
-// copies always match the package. Usage: node copy-web-assets.js <app>/public
+// Native builds bundle them through Metro instead (src/samples/sampleFiles.native.ts). Run from each app's postinstall, by
+// `npm run ship-samples` (for the walker), and by the admin's dev server whenever sampleFiles.ts changes (vite.config.ts),
+// so the copies match the package. Usage: node copy-web-assets.js <app>/public
 const fs = require('fs');
 const path = require('path');
 
