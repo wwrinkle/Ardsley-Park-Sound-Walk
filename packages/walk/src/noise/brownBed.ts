@@ -1,4 +1,4 @@
-// The bed of brown noise under benches and the tennis courts. Its texture comes from one 2-second noise loop heard as
+// The bed of brown noise under benches, shade and the tennis courts. Its texture comes from one 2-second noise loop heard as
 // many overlapping copies, a sixteenth of the loop apart, each swelling slowly and dying away over about 3 seconds. The
 // copies reinforce each other 8 times a second, which gives the bed its soft flutter.
 //
