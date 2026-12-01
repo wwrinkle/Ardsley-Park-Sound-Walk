@@ -1,6 +1,7 @@
 // Synthesized hi-hats: shaped noise with a decay curve for each. No samples, so nothing to license.
 import * as Tone from 'tone';
 import { perSampleRate } from '../music/perSampleRate';
+import { bandpass, filtered, lowpass } from './biquad';
 
 export type HatKind = 'closed' | 'open';
 
@@ -44,41 +45,6 @@ export function hatLevelDb(kind: HatKind, ms: number): number {
     if (ms <= t1) return db0 + ((db1 - db0) * (ms - t0)) / (t1 - t0);
   }
   return points[points.length - 1][1];
-}
-
-type Coefficients = readonly [number, number, number, number, number];
-
-const bandpass = (hz: number, q: number, rate: number): Coefficients => {
-  const w = (2 * Math.PI * hz) / rate;
-  const alpha = Math.sin(w) / (2 * q);
-  const a0 = 1 + alpha;
-  return [alpha / a0, 0, -alpha / a0, (-2 * Math.cos(w)) / a0, (1 - alpha) / a0];
-};
-
-const lowpass = (hz: number, q: number, rate: number): Coefficients => {
-  const w = (2 * Math.PI * hz) / rate;
-  const alpha = Math.sin(w) / (2 * q);
-  const cos = Math.cos(w);
-  const a0 = 1 + alpha;
-  return [(1 - cos) / 2 / a0, (1 - cos) / a0, (1 - cos) / 2 / a0, (-2 * cos) / a0, (1 - alpha) / a0];
-};
-
-function filtered(input: Float32Array, [b0, b1, b2, a1, a2]: Coefficients): Float32Array {
-  const out = new Float32Array(input.length);
-  let x1 = 0;
-  let x2 = 0;
-  let y1 = 0;
-  let y2 = 0;
-  for (let i = 0; i < input.length; i++) {
-    const x = input[i];
-    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-    x2 = x1;
-    x1 = x;
-    y2 = y1;
-    y1 = y;
-    out[i] = y;
-  }
-  return out;
 }
 
 export function hatSamples(kind: HatKind, sampleRate: number, random: () => number = Math.random): Float32Array {
