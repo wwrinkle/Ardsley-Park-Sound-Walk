@@ -3,7 +3,7 @@ import { createBrownBed } from '../../noise/brownBed';
 import { barNumbers } from '../../music/bars';
 import { type PatternNote, patternEvents } from '../../music/pattern';
 import { scaleMidi } from '../../music/scale';
-import { barSeconds, TRANSPORT_BPM } from '../../music/tempo';
+import { barSeconds, tempo, TRANSPORT_BPM } from '../../music/tempo';
 import { wave } from '../../music/wave';
 import type { Behavior } from '../types';
 import { createBarSwitch } from './barSwitch';
@@ -13,17 +13,14 @@ import createVoices from './voices';
 // Meters per second.
 const JOGGING_MS = 1.8;
 
-// Walking: the net throughout, and the ball from the third of every ten bars, at about 72.7 BPM (the transport's
-// tempo slowed by 1.65).
-const WALK_BPM = TRANSPORT_BPM / 1.65;
-const WALK_BAR_S = barSeconds(WALK_BPM);
-const WALK_PERIOD_S = 10 * WALK_BAR_S;
+// Walking: the net and the ball throughout, at 72 BPM.
+const WALK = tempo(72);
 
 // Two bars of net as a Tone.Sequence, one element a beat. Each beat splits into sixteenths: a short hit, a hit held
 // through the rest of the beat, and two rests. The last beat's first sixteenth splits again into a flurry of eight,
 // which plays only on half the passes; the other half its first hit plays alone, held the whole sixteenth.
-const NET_BEAT_S = WALK_BAR_S / 4;
-const SIXTEENTH_S = NET_BEAT_S / 4;
+const NET_BEAT_S = WALK.beatS;
+const SIXTEENTH_S = WALK.sixteenthS;
 type NetHit = { holdS: number; flurry?: 'first' | 'rest' };
 const SHORT: NetHit = { holdS: SIXTEENTH_S };
 const LONG: NetHit = { holdS: 3 * SIXTEENTH_S };
@@ -52,26 +49,27 @@ function netPlayer(hit: (holdS: number, time: number) => void) {
 // The net's reverb swells and falls every one and a half bars.
 const netRoom = (bars: number) => 0.5 - 0.3 * wave(bars, 1.5);
 
-// [start in bars, degree]. Two bars, with the last note only on the first three times round.
-const BALL_FIGURE = [
+// The ball: one figure a scale, each in a bar of its own, with the last note only on the first three times round.
+// [start in eighths, degree].
+const BALL_FIGURE_A = [
   [0, 0],
-  [0.5, 4],
-  [0.5, 7],
-  [0.5, 10],
-  [1, 12],
+  [1, 4],
+  [2, 7],
+  [3, 10],
+  [4, 12],
+  [6, 11],
+  [7, 7],
 ] as const;
-const BALL_FIGURE_END = [
-  [3.5, 11],
-  [0.5, 7],
-] as const;
-const BALL_FIGURE_END_LAST = [[4, 11]] as const;
+const BALL_FIGURE_B = BALL_FIGURE_A.slice(0, -1);
 const BALL_SCALES = ['Ab2:lydian', 'Ab2:lydian', 'G2:phrygian', 'D2:locrian'] as const;
+const BALL_SCALE_S = WALK.bars(1);
+const EIGHTH_S = WALK.beatS / 2;
 
-// The ball's Tone.Part events, over the whole walking period.
+// The ball's Tone.Part events, one scale after another.
 const ballEvents = () =>
-  BALL_SCALES.flatMap((scale, phrase) =>
-    [...BALL_FIGURE, ...(phrase < 3 ? BALL_FIGURE_END : BALL_FIGURE_END_LAST)].map(([at, degree]) => ({
-      time: (2 + phrase * 2 + at) * WALK_BAR_S,
+  BALL_SCALES.flatMap((scale, scaleIndex) =>
+    (scaleIndex % 2 === 0 ? BALL_FIGURE_A : BALL_FIGURE_B).map(([at, degree]) => ({
+      time: scaleIndex * BALL_SCALE_S + at * EIGHTH_S,
       midi: scaleMidi(scale, degree),
     })),
   );
@@ -166,13 +164,13 @@ const tennisCourts: Behavior = {
         loop: true,
         // The swell follows the transport, in bars.
         callback: netPlayer((holdS, time) =>
-          voices.net(holdS, netRoom(transport.getSecondsAtTime(time) / WALK_BAR_S), time),
+          voices.net(holdS, netRoom(WALK.barsAt(transport.getSecondsAtTime(time))), time),
         ),
       }),
       new Tone.Part({
         events: ballEvents(),
         loop: true,
-        loopEnd: WALK_PERIOD_S,
+        loopEnd: BALL_SCALES.length * BALL_SCALE_S,
         callback: (time, e) => voices.ball(e.midi, time),
       }),
     ];
