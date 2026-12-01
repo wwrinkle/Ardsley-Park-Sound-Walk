@@ -34,8 +34,6 @@ export const SAMPLE_FILES = {
     b4: '/samples/harpsichord/b4.wav',
     f5: '/samples/harpsichord/f5.wav',
     d6: '/samples/harpsichord/d6.wav',
-    b6: '/samples/harpsichord/b6.wav',
-    c7: '/samples/harpsichord/c7.wav',
   },
   marimba: {
     c4: '/samples/marimba/c4.wav',

@@ -5,15 +5,16 @@ import { rideBuffer } from '../../noise/ride';
 import type { ZoneOutput } from '../types';
 
 const HARPSICHORD_LEVEL = 0.5;
-// The bass, against the melody.
+// The melody and the bass, each against the harpsichord's level.
+const MELODY_LEVEL = 2.5;
 const BASS_LEVEL = 0.65;
 // How much of the harpsichord goes into the room, and how long the room rings, in seconds.
 const ROOM_SEND = 0.5;
 const ROOM_DECAY_S = 4;
 // The brown noise pulses: low-passed, swelling in over 50 ms, settling to 80% over 300 ms, and dying away over 300 ms.
-const BROWN_LEVEL = 1;
+const BROWN_LEVEL = 0.8;
 const BROWN_ENVELOPE = { attack: 0.05, decay: 0.3, sustain: 0.8, release: 0.3 };
-const RIDE_LEVEL = 1;
+const RIDE_LEVEL = 0.5;
 
 // Pan from 0 (left) to 1 (right), as Tone's -1 to 1.
 const toPan = (pan: number) => pan * 2 - 1;
@@ -31,6 +32,7 @@ export default function createLibraryVoices(output: ZoneOutput) {
   harpsichordLevel.connect(harpsichordFilter);
   harpsichordFilter.connect(output);
   harpsichordFilter.chain(harpsichordSend, room);
+  const melodyLevel = new Tone.Gain(MELODY_LEVEL).connect(harpsichordLevel);
   const bassLevel = new Tone.Gain(BASS_LEVEL).connect(harpsichordLevel);
 
   // One brown noise runs throughout; each pulse opens the envelope.
@@ -57,7 +59,7 @@ export default function createLibraryVoices(output: ZoneOutput) {
     },
     // The melody, placed in the stereo field.
     melody(midi: number, holdS: number, time: number, pan: number) {
-      const panner = panned(pan, harpsichordLevel, time + holdS + 0.01);
+      const panner = panned(pan, melodyLevel, time + holdS + 0.01);
       playPitchedSample(voices, 'harpsichord', midi, panner, time, holdS);
     },
     bass(midi: number, holdS: number, time: number) {
@@ -75,6 +77,7 @@ export default function createLibraryVoices(output: ZoneOutput) {
         harpsichordLevel,
         harpsichordFilter,
         harpsichordSend,
+        melodyLevel,
         bassLevel,
         room,
         brownNoise,

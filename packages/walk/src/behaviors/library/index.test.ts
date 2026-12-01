@@ -1,6 +1,19 @@
-import { noteMidi } from '../../music/scale';
+import { noteMidi, scaleMidi } from '../../music/scale';
 import library from './index';
-import { bassEvents, brownHits, MELODY_BARS, melodyStep, ridePan, rideHits, THEME, themeLevel } from './theme';
+import {
+  bassEvents,
+  brownHits,
+  CELL,
+  liftsOf,
+  MELODY_BARS,
+  MELODY_SCALE,
+  melodyStep,
+  ridePan,
+  rideHits,
+  SECTIONS,
+  THEME,
+  themeLevel,
+} from './theme';
 
 // A seeded random, so the bars are the same every run.
 function seeded(seed: number) {
@@ -22,16 +35,43 @@ test('the melody is silent for 4 bars, then plays the cell on every other bar', 
   expect(cell).toEqual(midis('B4', 'A4', 'B4', 'D5', 'B4', 'A4', 'B4', 'D5'));
 });
 
-test('lifts a third, then into a third and an octave, then an octave higher', () => {
-  // random() always 0: every note lifted and kept. Bar 21 is the lift-a-third section's second bar.
-  expect(melodyStep(21 * 8, always)).toEqual(midis('D5'));
-  // Bar 40 starts the chord section on a pickup: A4 lifted to C5 and A5, on the last eighth.
-  expect(melodyStep(40 * 8 + 6, always)).toEqual([]);
-  expect(melodyStep(40 * 8 + 7, always)).toEqual(midis('C5', 'A5'));
-  // The last section moves everything up an octave.
-  expect(melodyStep(60 * 8 + 7, always)).toEqual(midis('C6', 'A6'));
-  // And the arrangement loops.
-  expect(melodyStep((MELODY_BARS + 5) * 8, always)).toEqual(midis('B4'));
+// The first eighth of each section's first cell, which every section but a silent one plays.
+const firstCellSteps = () => {
+  let start = 0;
+  return SECTIONS.map((section) => {
+    const step = (start + 1) * 8;
+    start += section.bars;
+    return { section, step };
+  }).filter(({ section }) => section.play !== 'silent');
+};
+
+// A random that returns these rolls in turn.
+const rolls =
+  (...values: number[]) =>
+  () =>
+    values.shift()!;
+
+test('a lifted note moves up by each of its lift degrees', () => {
+  for (const { section, step } of firstCellSteps()) {
+    const at = (lift: number) => scaleMidi(MELODY_SCALE, CELL[0] + lift + (section.transpose ?? 0));
+    const lifts = liftsOf(section);
+    // random() always 0: the note plays, and is lifted if the section has a lift.
+    expect(melodyStep(step, always)).toEqual(lifts.length > 0 ? lifts.map(at) : [at(0)]);
+    // And the arrangement loops.
+    expect(melodyStep(step + MELODY_BARS * 8, always)).toEqual(melodyStep(step, always));
+  }
+});
+
+test('keep decides whether a note plays, then the lift chance whether it is lifted', () => {
+  for (const { section, step } of firstCellSteps()) {
+    const plain = scaleMidi(MELODY_SCALE, CELL[0] + (section.transpose ?? 0));
+    // A note that doesn't play isn't lifted: one roll, and nothing.
+    expect(melodyStep(step, rolls(section.keep))).toEqual([]);
+    if (liftsOf(section).length === 0) continue;
+    // A note that plays, with a roll above the lift chance (or the wave's top, 0.9): played as it is.
+    const chance = section.liftChance ?? 0.9;
+    if (chance < 1) expect(melodyStep(step, rolls(0, chance))).toEqual([plain]);
+  }
 });
 
 test('lists every note it can play', () => {

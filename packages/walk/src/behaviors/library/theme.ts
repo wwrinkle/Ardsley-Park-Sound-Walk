@@ -25,43 +25,50 @@ export function themeLevel(distanceM: number | null | undefined): number {
 }
 
 // The melody, in G major from G4. The cell is a bar of eighths; the pickup is one eighth at the end of a bar.
-const MELODY_SCALE = 'G4:ionian';
-const CELL = [2, 1, 2, 4, 2, 1, 2, 4];
+export const MELODY_SCALE = 'G4:ionian';
+export const CELL = [2, 1, 2, 4, 2, 1, 2, 4];
 const PICKUP = [null, null, null, null, null, null, null, 1];
 
-type Section = {
+export type Section = {
   bars: number;
   // What the section's even bars play (the odd bars play the cell): nothing or the pickup. A silent section plays
   // neither.
   play: 'silent' | 'rest-cell' | 'pickup-cell';
   // The chance each note plays.
   keep: number;
-  // Now and then, on a slow wave, a note is lifted: a third up ('third'), or into a third and an octave ('chord').
-  lift?: 'third' | 'chord';
+  // Now and then a note that plays is lifted: moved up this many degrees, or, with several, replaced by one note that
+  // many degrees up for each (a chord).
+  lift?: number | readonly number[];
+  // The chance a note that plays is lifted. Without one, it follows a slow wave (liftWave).
+  liftChance?: number;
   // Degrees every note is moved up, after any lift.
   transpose?: number;
 };
 
-const SECTIONS: readonly Section[] = [
+export const SECTIONS: readonly Section[] = [
   { bars: 4, play: 'silent', keep: 0 },
   { bars: 6, play: 'rest-cell', keep: 0.2 },
   { bars: 10, play: 'rest-cell', keep: 0.75 },
-  { bars: 20, play: 'rest-cell', keep: 0.9, lift: 'third' },
-  { bars: 20, play: 'pickup-cell', keep: 0.95, lift: 'chord' },
-  { bars: 10, play: 'pickup-cell', keep: 0.95, lift: 'chord', transpose: 7 },
+  { bars: 20, play: 'rest-cell', keep: 0.9, lift: [0, 2], liftChance: 0.7 },
+  { bars: 20, play: 'pickup-cell', keep: 0.95, lift: [0, 2, 4], liftChance: 0.8 },
+  { bars: 10, play: 'pickup-cell', keep: 0.95, lift: [2, 4, 7], liftChance: 0.85 },
 ];
+// A section's lift as a list of degrees: none without one.
+export const liftsOf = (section: Section): readonly number[] =>
+  section.lift === undefined ? [] : typeof section.lift === 'number' ? [section.lift] : section.lift;
+
 export const MELODY_BARS = SECTIONS.reduce((sum, s) => sum + s.bars, 0);
 
-// The chance of a lift, `eighth` eighths into a section: a wave four bars long between 0.1 and 0.9, held for a
-// quarter bar at a time.
-const liftChance = (eighth: number) => 0.1 + 0.8 * wave(Math.floor(eighth / 2) / 4, 4);
+// The chance of a lift in a section without a liftChance, `eighth` eighths into it: a wave four bars long between 0.1
+// and 0.9, held for a quarter bar at a time.
+const liftWave = (eighth: number) => 0.1 + 0.8 * wave(Math.floor(eighth / 2) / 4, 4);
 
 // Where the melody sits in the stereo field, from 0 (left) to 1 (right), at the melody's eighth `step` on the
 // transport: a wave four bars long, held for a quarter bar at a time.
 export const melodyPan = (step: number) => wave(Math.floor(step / 2) / 4, 4);
 
 // The MIDI notes the melody plays at its eighth `step` on the transport (looping every MELODY_BARS bars): none, one, or
-// two for a chord.
+// several for a chord.
 export function melodyStep(step: number, random: () => number = Math.random): number[] {
   let bar = mod(Math.floor(step / 8), MELODY_BARS);
   const slot = mod(step, 8);
@@ -71,13 +78,12 @@ export function melodyStep(step: number, random: () => number = Math.random): nu
   if (section.play === 'silent') return [];
   const degree = bar % 2 === 1 ? CELL[slot] : section.play === 'pickup-cell' ? PICKUP[slot] : null;
   if (degree === null) return [];
-  let degrees = [degree];
-  if (section.lift && random() < liftChance(bar * 8 + slot)) {
-    degrees = section.lift === 'third' ? [degree + 2] : [degree + 2, degree + 7];
-  }
-  return degrees
-    .filter(() => random() < section.keep)
-    .map((d) => scaleMidi(MELODY_SCALE, d + (section.transpose ?? 0)));
+  if (random() >= section.keep) return [];
+  const lifts = liftsOf(section);
+  const lifted = lifts.length > 0 && random() < (section.liftChance ?? liftWave(bar * 8 + slot));
+  return (lifted ? lifts.map((lift) => degree + lift) : [degree]).map((d) =>
+    scaleMidi(MELODY_SCALE, d + (section.transpose ?? 0)),
+  );
 }
 
 // Every note the melody can play.
@@ -87,8 +93,8 @@ export function melodyNotes(): number[] {
     if (section.play === 'silent') continue;
     const base = section.play === 'pickup-cell' ? [...CELL, 1] : CELL;
     for (const degree of base) {
-      const lifts = !section.lift ? [0] : section.lift === 'third' ? [0, 2] : [0, 2, 7];
-      for (const lift of lifts) notes.add(scaleMidi(MELODY_SCALE, degree + lift + (section.transpose ?? 0)));
+      for (const lift of [0, ...liftsOf(section)])
+        notes.add(scaleMidi(MELODY_SCALE, degree + lift + (section.transpose ?? 0)));
     }
   }
   return [...notes].sort((a, b) => a - b);
