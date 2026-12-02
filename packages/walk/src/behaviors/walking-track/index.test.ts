@@ -13,7 +13,6 @@ import {
   piano1,
   piano3,
   ride1,
-  smoothRandom,
   type TrackEvent,
 } from './parts';
 import { createLapSequence, INTERSTITIAL_BARS, LAP_THEMES, type Section, themePart } from './pattern';
@@ -149,14 +148,6 @@ describe('the parts', () => {
     expect(events).toHaveLength(12);
     const eb5 = Array.from({ length: 7 }, (_, d) => scaleMidi('eb5:minor:pentatonic', d));
     for (const e of events) expect(eb5).toContain(e.midi);
-  });
-
-  test('smoothRandom stays from 0 to 1 and meets itself at the bar lines', () => {
-    for (let t = 0; t < 20; t += 0.05) {
-      expect(smoothRandom(t)).toBeGreaterThanOrEqual(0);
-      expect(smoothRandom(t)).toBeLessThan(1);
-    }
-    expect(smoothRandom(3 - 1e-9)).toBeCloseTo(smoothRandom(3), 6);
   });
 
   test('leadLine2: three lines of 24 notes a bar, the scale changing every 4 bars', () => {

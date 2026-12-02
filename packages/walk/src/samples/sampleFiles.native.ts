@@ -23,6 +23,10 @@ export const SAMPLE_FILES = {
     c6: require('../../samples/celesta/c6.wav'),
     fs6: require('../../samples/celesta/fs6.wav'),
   },
+  dulcimer: {
+    c4: require('../../samples/dulcimer/c4.wav'),
+    g4: require('../../samples/dulcimer/g4.wav'),
+  },
   electric_bass_finger: {
     fs1: require('../../samples/electric_bass_finger/fs1.wav'),
     gs1: require('../../samples/electric_bass_finger/gs1.wav'),
@@ -79,6 +83,12 @@ export const SAMPLE_FILES = {
     as4: require('../../samples/piano/as4.wav'),
     d5: require('../../samples/piano/d5.wav'),
     fs5: require('../../samples/piano/fs5.wav'),
+  },
+  recorder: {
+    c5: require('../../samples/recorder/c5.wav'),
+    d5: require('../../samples/recorder/d5.wav'),
+    e5: require('../../samples/recorder/e5.wav'),
+    fs5: require('../../samples/recorder/fs5.wav'),
   },
   rock_organ: {
     e3: require('../../samples/rock_organ/e3.wav'),

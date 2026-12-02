@@ -23,6 +23,10 @@ export const SAMPLE_FILES = {
     c6: '/samples/celesta/c6.wav',
     fs6: '/samples/celesta/fs6.wav',
   },
+  dulcimer: {
+    c4: '/samples/dulcimer/c4.wav',
+    g4: '/samples/dulcimer/g4.wav',
+  },
   electric_bass_finger: {
     fs1: '/samples/electric_bass_finger/fs1.wav',
     gs1: '/samples/electric_bass_finger/gs1.wav',
@@ -79,6 +83,12 @@ export const SAMPLE_FILES = {
     as4: '/samples/piano/as4.wav',
     d5: '/samples/piano/d5.wav',
     fs5: '/samples/piano/fs5.wav',
+  },
+  recorder: {
+    c5: '/samples/recorder/c5.wav',
+    d5: '/samples/recorder/d5.wav',
+    e5: '/samples/recorder/e5.wav',
+    fs5: '/samples/recorder/fs5.wav',
   },
   rock_organ: {
     e3: '/samples/rock_organ/e3.wav',

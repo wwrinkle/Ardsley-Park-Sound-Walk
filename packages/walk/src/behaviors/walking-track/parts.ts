@@ -7,6 +7,7 @@
 // (noise/): the kick for bd, the closed hat for misc:8, the ride for rd, the open hat for the tambourine (tb), the
 // clap for cp.
 import { scaleMidi } from '../../music/scale';
+import { smoothRandom } from '../../music/smoothRandom';
 
 export type Voice =
   | 'kick'
@@ -164,21 +165,6 @@ export const claps1: Part = (_bar, random) =>
     if (maybe(random)) return [hit('clap', at)];
     return [hit('clap', at), ...[1 / 6, 1 / 4].filter(() => maybe(random)).map((offset) => hit('clap', at + offset))];
   });
-
-// A random value from 0 to 1 for each whole bar, the same every time (a hash of the bar number).
-export function barRandom(bar: number): number {
-  const x = Math.sin(bar * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-// Smooth random from 0 to 1 (the sketch's perlin): a value at every bar line, eased from one to the next. `bar` may be
-// fractional. Like Strudel's perlin, it's the same every time the theme plays.
-export function smoothRandom(bar: number): number {
-  const whole = Math.floor(bar);
-  const t = bar - whole;
-  const eased = t * t * (3 - 2 * t);
-  return barRandom(whole) + (barRandom(whole + 1) - barRandom(whole)) * eased;
-}
 
 // n(perlin.range(0, 6).round().segment(12)).scale(...).sound("gm_lead_6_voice").gain(3).clip(1.7)
 //   .sometimesBy(0.3, () => silence), played on a pan flute in place of the voice lead: twelve notes a bar, a degree from 0 to 6 drifting smoothly, a scale a bar in
