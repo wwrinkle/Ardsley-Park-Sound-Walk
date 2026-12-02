@@ -56,4 +56,14 @@ export const SAMPLE_FILES = {
     ds6: '/samples/percussive_organ/ds6.wav',
     g6: '/samples/percussive_organ/g6.wav',
   },
+  rock_organ: {
+    a4: '/samples/rock_organ/a4.wav',
+    cs5: '/samples/rock_organ/cs5.wav',
+    ds5: '/samples/rock_organ/ds5.wav',
+    g5: '/samples/rock_organ/g5.wav',
+    a5: '/samples/rock_organ/a5.wav',
+  },
+  synth_bass_1: {
+    a2: '/samples/synth_bass_1/a2.wav',
+  },
 };

@@ -24,6 +24,10 @@ export function createVoices() {
   };
 }
 
+// A pitch scoop: the note starts `semitones` flat and slides up to its pitch over `attackS` (Strudel's penv and
+// patt, with panchor 1).
+export type Scoop = { semitones: number; attackS: number };
+
 // Plays a sample once into `destination`: for `holdS` and a quick release, or to its end with null.
 export function playSample(
   voices: ReturnType<typeof createVoices>,
@@ -32,8 +36,13 @@ export function playSample(
   destination: Tone.ToneAudioNode,
   time: number,
   holdS: number | null,
+  scoop?: Scoop,
 ) {
   const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate });
+  if (scoop) {
+    source.playbackRate.setValueAtTime(rate * 2 ** (-scoop.semitones / 12), time);
+    source.playbackRate.linearRampToValueAtTime(rate, time + scoop.attackS);
+  }
   const amp = new Tone.Gain(0);
   source.chain(amp, destination);
   const hold = holdS ?? buffer.duration / rate;
@@ -55,7 +64,8 @@ export function playPitchedSample(
   destination: Tone.ToneAudioNode,
   time: number,
   holdS: number,
+  scoop?: Scoop,
 ) {
   const sample = pitchedSample(bank, midi);
-  if (sample) playSample(voices, sample.buffer, sample.rate, destination, time, holdS);
+  if (sample) playSample(voices, sample.buffer, sample.rate, destination, time, holdS, scoop);
 }

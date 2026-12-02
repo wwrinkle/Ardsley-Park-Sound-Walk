@@ -1,6 +1,7 @@
 // The Library Box theme, ported from a Strudel sketch: a harpsichord melody built over 70 bars from one cell, a
 // harpsichord bass, pulses of brown noise and a ride, at 110 BPM. What plays each step is worked out here; index.ts
 // schedules it and voices.ts plays it.
+import { distanceLevel } from '../../music/distanceLevel';
 import { scaleMidi } from '../../music/scale';
 import { tempo } from '../../music/tempo';
 import { wave } from '../../music/wave';
@@ -12,17 +13,8 @@ const CLIP = 0.98;
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 
-// The theme follows the walker's distance from Library Box: full within FULL_M, fading by equal steps in dB down to
-// FADE_DB at SILENT_M, and silent from there (or without a distance).
-const FULL_M = 5;
-const SILENT_M = 50;
-const FADE_DB = -40;
-
-export function themeLevel(distanceM: number | null | undefined): number {
-  if (typeof distanceM !== 'number' || distanceM >= SILENT_M) return 0;
-  if (distanceM <= FULL_M) return 1;
-  return 10 ** ((FADE_DB * (distanceM - FULL_M)) / (SILENT_M - FULL_M) / 20);
-}
+// The theme follows the walker's distance from Library Box: full within 5 m, silent from 50 m (distanceLevel).
+export const themeLevel = (distanceM: number | null | undefined): number => distanceLevel(distanceM, 5, 50);
 
 // The melody, in G major from G4. The cell is a bar of eighths; the pickup is one eighth at the end of a bar.
 export const MELODY_SCALE = 'G4:ionian';

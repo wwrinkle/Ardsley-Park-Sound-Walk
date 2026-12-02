@@ -38,6 +38,9 @@ INSTRUMENTS = {
     'marimba': '0120_GeneralUserGS_sf2_file',
     'electric_bass_finger': '0330_FluidR3_GM_sf2_file',
     'harpsichord': '0060_FluidR3_GM_sf2_file',
+    # Strudel's gm_rock_organ is JCLive's (license unknown), so FluidR3's instead.
+    'rock_organ': '0180_FluidR3_GM_sf2_file',
+    'synth_bass_1': '0380_FluidR3_GM_sf2_file',
 }
 SECONDS = 3.0
 RATE = 44100

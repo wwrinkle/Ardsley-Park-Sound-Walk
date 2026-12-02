@@ -56,4 +56,14 @@ export const SAMPLE_FILES = {
     ds6: require('../../samples/percussive_organ/ds6.wav'),
     g6: require('../../samples/percussive_organ/g6.wav'),
   },
+  rock_organ: {
+    a4: require('../../samples/rock_organ/a4.wav'),
+    cs5: require('../../samples/rock_organ/cs5.wav'),
+    ds5: require('../../samples/rock_organ/ds5.wav'),
+    g5: require('../../samples/rock_organ/g5.wav'),
+    a5: require('../../samples/rock_organ/a5.wav'),
+  },
+  synth_bass_1: {
+    a2: require('../../samples/synth_bass_1/a2.wav'),
+  },
 };

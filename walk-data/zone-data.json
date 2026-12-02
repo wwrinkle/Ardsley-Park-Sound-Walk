@@ -316,6 +316,11 @@
    "type": "Feature",
    "properties": {"id": "library-box"},
    "geometry": {"type": "Point", "coordinates": [-75.150222, 40.125445]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "center-circle"},
+   "geometry": {"type": "Point", "coordinates": [-75.150161, 40.12626]}
   }
  ]
 }
