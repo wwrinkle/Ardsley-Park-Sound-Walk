@@ -8,7 +8,7 @@ The instrument samples were rendered from General MIDI soundfonts by scripts/sou
 in webaudiofontdata (https://github.com/surikov/webaudiofontdata, MIT, below). The hi-hats, ride, kick and clap are synthesized in code.
 
 - celesta, percussive_organ, electric_bass_finger, harpsichord, rock_organ, synth_bass_1, sitar, bird_tweet, piano,
-  pan_flute, dulcimer, recorder: FluidR3 GM, MIT (below)
+  pan_flute, dulcimer, recorder, electric_bass_pick: FluidR3 GM, MIT (below)
 - accordion, marimba: GeneralUser GS v1.471, GeneralUser GS License v2.0 (below)
 - lap_voice: spoken with Piper text to speech, public domain (below)
 

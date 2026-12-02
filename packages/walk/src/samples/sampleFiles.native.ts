@@ -34,6 +34,10 @@ export const SAMPLE_FILES = {
     c2: require('../../samples/electric_bass_finger/c2.wav'),
     ds2: require('../../samples/electric_bass_finger/ds2.wav'),
   },
+  electric_bass_pick: {
+    g2: require('../../samples/electric_bass_pick/g2.wav'),
+    c3: require('../../samples/electric_bass_pick/c3.wav'),
+  },
   harpsichord: {
     d2: require('../../samples/harpsichord/d2.wav'),
     g2: require('../../samples/harpsichord/g2.wav'),
@@ -91,6 +95,8 @@ export const SAMPLE_FILES = {
     fs5: require('../../samples/recorder/fs5.wav'),
   },
   rock_organ: {
+    gs2: require('../../samples/rock_organ/gs2.wav'),
+    b2: require('../../samples/rock_organ/b2.wav'),
     e3: require('../../samples/rock_organ/e3.wav'),
     a3: require('../../samples/rock_organ/a3.wav'),
     c4: require('../../samples/rock_organ/c4.wav'),
