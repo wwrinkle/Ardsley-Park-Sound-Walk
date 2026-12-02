@@ -65,3 +65,10 @@ export function offsetMeters([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): [east:
 export function distanceMeters(from: LngLat, to: LngLat): number {
   return Math.hypot(...offsetMeters(from, to));
 }
+
+// The compass bearing from one point in the walk to another: degrees clockwise from north, 0 to 360 (0 when they're
+// the same point).
+export function bearingDeg(from: LngLat, to: LngLat): number {
+  const [east, north] = offsetMeters(from, to);
+  return ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+}

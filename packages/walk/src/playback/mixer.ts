@@ -204,6 +204,7 @@ export function activePoints(
         zone: zone.id,
         kind: p.kind,
         distance: values.distances[p.id] ?? null,
+        bearing: values.bearings[p.id] ?? null,
         laps: p.kind === 'lap' ? (values.laps[p.id] ?? null) : null,
       };
     }

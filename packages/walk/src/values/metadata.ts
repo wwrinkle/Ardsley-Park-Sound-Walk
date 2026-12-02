@@ -147,6 +147,23 @@ export function metadataRows(walk: WalkForRows, units: RowUnits): MetadataRow[] 
     },
     quantityRow('speed', 'Speed', 'speed', 'speed', values.speedMs, live.speedMs, 'no GPS speed'),
     quantityRow('avgSpeed', 'Average speed', 'avgSpeed', 'speed', values.avgSpeedMs, live.avgSpeedMs, 'no GPS speed'),
+    {
+      id: 'heading',
+      label: 'Heading',
+      kind: 'number',
+      value: values.headingDeg,
+      unit: '°',
+      decimals: 0,
+      note: values.headingDeg == null ? undefined : compassPoint(values.headingDeg),
+      edited: isEdited('heading'),
+      live:
+        live.headingDeg == null
+          ? 'not walking yet'
+          : `${Math.round(live.headingDeg)}° ${compassPoint(live.headingDeg)}`,
+      canRevert: true,
+      revert: () => setOverride('heading', undefined),
+      set: (v) => setOverride('heading', ((v % 360) + 360) % 360),
+    },
     quantityRow(
       'temperature',
       'Temperature',

@@ -130,6 +130,15 @@ export function Preview() {
                   unit="m"
                   onChange={(v) => preview.setDistance(p.id, v)}
                 />
+                <Slider
+                  label={`${p.name}: direction`}
+                  value={c.bearings[p.id] ?? 0}
+                  min={-180}
+                  max={180}
+                  step={5}
+                  unit="°"
+                  onChange={(v) => preview.setBearing(p.id, v)}
+                />
                 {p.kind === 'lap' ? (
                   <>
                     <Slider

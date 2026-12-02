@@ -9,6 +9,8 @@
 //   speed                       meters per second, the latest fix's
 //   avgSpeed                    meters per second, averaged over the last few seconds of fixes (trackSpeed in
 //                               packages/core/src/speed.ts)
+//   heading                     degrees clockwise from north: the way the walker is walking (trackHeading in
+//                               packages/core/src/heading.ts)
 //   zone:<zone id>              the zone's level, 0 to 1 (0 outside it)
 //   distance:<point id>         meters from the walker to the point
 //   laps:<point id>             completed laps around a lap point
@@ -29,10 +31,16 @@ export type WalkValues = {
   speedMs: number | null;
   // The speed averaged over the last few seconds: what to switch a pattern on.
   avgSpeedMs: number | null;
+  // The way the walker is walking, in degrees clockwise from north: taken over a few meters, and kept while they stand
+  // still. Null until they've walked that far.
+  headingDeg: number | null;
   // By zone id, every zone.
   zones: Record<string, number>;
   // By point id, every point; empty until there is a position.
   distances: Record<string, number>;
+  // By point id, every point: its compass bearing from the walker, in degrees clockwise from north. Empty until there
+  // is a position.
+  bearings: Record<string, number>;
   // By point id, every lap point (0 laps until the walker is counted).
   laps: Record<string, LapValue>;
   weather: Weather | null;
@@ -58,6 +66,7 @@ export type ValueKey =
   | 'position'
   | 'speed'
   | 'avgSpeed'
+  | 'heading'
   | `zone:${string}`
   | `distance:${string}`
   | `laps:${string}`
@@ -96,10 +105,12 @@ export type LiveInputs = {
   position: LngLat | null;
   speedMs: number | null;
   avgSpeedMs: number | null;
+  // At the effective position, like the rest below.
+  headingDeg: number | null;
   zones: Zone[];
   // The rest are at the effective position (the pin, when it's moved).
   levels: { zone: Zone; level: number }[];
-  distances: { point: DistancePoint; meters: number }[];
+  distances: { point: DistancePoint; meters: number; bearingDeg: number }[];
   points: DistancePoint[];
   laps: LapCount[];
   weather: Weather | null;
@@ -109,6 +120,7 @@ export function liveValues({
   position,
   speedMs,
   avgSpeedMs,
+  headingDeg,
   zones,
   levels,
   distances,
@@ -116,10 +128,23 @@ export function liveValues({
   laps,
   weather,
 }: LiveInputs): WalkValues {
-  const values: WalkValues = { position, speedMs, avgSpeedMs, zones: {}, distances: {}, laps: {}, weather };
+  const values: WalkValues = {
+    position,
+    speedMs,
+    avgSpeedMs,
+    headingDeg,
+    zones: {},
+    distances: {},
+    bearings: {},
+    laps: {},
+    weather,
+  };
   for (const zone of zones) values.zones[zone.id] = 0;
   for (const { zone, level } of levels) values.zones[zone.id] = level;
-  for (const { point, meters } of distances) values.distances[point.id] = meters;
+  for (const { point, meters, bearingDeg } of distances) {
+    values.distances[point.id] = meters;
+    values.bearings[point.id] = bearingDeg;
+  }
   for (const point of points) if (point.laps) values.laps[point.id] = NO_LAPS;
   for (const { point, laps: n, progress, counting } of laps) values.laps[point.id] = { laps: n, progress, counting };
   return values;
@@ -140,6 +165,8 @@ export function valueAt(values: WalkValues, key: ValueKey): Value | undefined {
       return values.speedMs ?? undefined;
     case 'avgSpeed':
       return values.avgSpeedMs ?? undefined;
+    case 'heading':
+      return values.headingDeg ?? undefined;
     case 'zone':
       return values.zones[id];
     case 'distance':
@@ -177,6 +204,9 @@ export function applyOverrides(live: WalkValues, overrides: Overrides): WalkValu
         break;
       case 'avgSpeed':
         out.avgSpeedMs = value as number;
+        break;
+      case 'heading':
+        out.headingDeg = value as number;
         break;
       case 'zone':
         out.zones[id] = value as number;

@@ -45,11 +45,12 @@ const live = liveValues({
   position: [-75.15, 40.126],
   speedMs: 1.4,
   avgSpeedMs: 1.2,
+  headingDeg: 90,
   zones: [PARK, FIELDS],
   levels: [{ zone: PARK, level: 0.5 }],
   distances: [
-    { point: SWING, meters: 12 },
-    { point: TRACK, meters: 30 },
+    { point: SWING, meters: 12, bearingDeg: 45 },
+    { point: TRACK, meters: 30, bearingDeg: 200 },
   ],
   points: [SWING, TRACK],
   laps: [{ point: TRACK, laps: 2, progress: 0.25, counting: true }],
@@ -63,6 +64,8 @@ describe('liveValues', () => {
 
   it('has the distances and only lap points in laps', () => {
     expect(live.distances).toEqual({ swing: 12, track: 30 });
+    expect(live.bearings).toEqual({ swing: 45, track: 200 });
+    expect(valueAt(live, 'heading')).toBe(90);
     expect(live.laps).toEqual({ track: { laps: 2, progress: 0.25, counting: true } });
   });
 
@@ -71,6 +74,7 @@ describe('liveValues', () => {
       position: null,
       speedMs: null,
       avgSpeedMs: null,
+      headingDeg: null,
       zones: [PARK],
       levels: [],
       distances: [],

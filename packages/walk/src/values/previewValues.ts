@@ -18,6 +18,9 @@ export type PreviewControls = {
   thunder: boolean;
   // By point id; a point not here is at DEFAULT_DISTANCE_M, or 0 laps.
   distances: Record<string, number>;
+  // By point id: where it is around the walker, in degrees clockwise from straight ahead (the preview's walker heads
+  // north). A point not here is straight ahead.
+  bearings: Record<string, number>;
   laps: Record<string, { laps: number; progress: number }>;
 };
 
@@ -36,6 +39,7 @@ export const DEFAULT_CONTROLS: PreviewControls = {
   fog: false,
   thunder: false,
   distances: {},
+  bearings: {},
   laps: {},
 };
 
@@ -75,9 +79,11 @@ export function previewValues(
   behaviors: readonly Behavior[],
 ): WalkValues {
   const distances: Record<string, number> = {};
+  const bearings: Record<string, number> = {};
   const laps: Record<string, LapValue> = {};
   for (const point of behaviors.flatMap((b) => b.points ?? [])) {
     distances[point.id] = controls.distances[point.id] ?? DEFAULT_DISTANCE_M;
+    bearings[point.id] = controls.bearings[point.id] ?? 0;
     if (point.kind === 'lap') {
       const lap = controls.laps[point.id];
       laps[point.id] = { laps: lap?.laps ?? 0, progress: lap?.progress ?? 0, counting: true };
@@ -87,8 +93,10 @@ export function previewValues(
     position: null,
     speedMs: controls.speedMs,
     avgSpeedMs: controls.speedMs,
+    headingDeg: 0,
     zones: levels,
     distances,
+    bearings,
     laps,
     weather: controls.hasWeather ? previewWeather(controls) : null,
   };

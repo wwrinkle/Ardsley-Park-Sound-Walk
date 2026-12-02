@@ -321,6 +321,36 @@
    "type": "Feature",
    "properties": {"id": "center-circle"},
    "geometry": {"type": "Point", "coordinates": [-75.150161, 40.12626]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "rink-low-e"},
+   "geometry": {"type": "Point", "coordinates": [-75.150041, 40.126488]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "rink-b-a"},
+   "geometry": {"type": "Point", "coordinates": [-75.149929, 40.126424]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "rink-c-b"},
+   "geometry": {"type": "Point", "coordinates": [-75.149947, 40.126585]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "rink-e-f"},
+   "geometry": {"type": "Point", "coordinates": [-75.149834, 40.126521]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "rink-g-g-sharp"},
+   "geometry": {"type": "Point", "coordinates": [-75.149852, 40.126682]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "rink-high-c"},
+   "geometry": {"type": "Point", "coordinates": [-75.14974, 40.126618]}
   }
  ]
 }

@@ -14,8 +14,10 @@ const values = (zones: Record<string, number>): WalkValues => ({
   position: [0, 0],
   speedMs: null,
   avgSpeedMs: null,
+  headingDeg: null,
   zones,
   distances: { bench: 45.4, gate: 12, track: 30, far: 400 },
+  bearings: {},
   laps: { track: { laps: 3, progress: 0.2, counting: true } },
   weather: null,
 });

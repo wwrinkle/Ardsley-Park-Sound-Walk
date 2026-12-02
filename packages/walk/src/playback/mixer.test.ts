@@ -29,8 +29,10 @@ const valuesWith = (zones: Record<string, number>, more: Partial<WalkValues> = {
   position: [0, 0],
   speedMs: null,
   avgSpeedMs: null,
+  headingDeg: null,
   zones,
   distances: {},
+  bearings: {},
   laps: {},
   weather: null,
   ...more,
@@ -330,21 +332,26 @@ describe('createZoneMixer', () => {
     ];
     const values = valuesWith(
       { a: 1, b: 0.5, c: 0 },
-      { distances: { near: 12, track: 40, far: 7 }, laps: { track: { laps: 2, progress: 0.5, counting: true } } },
+      {
+        distances: { near: 12, track: 40, far: 7 },
+        bearings: { near: 90, track: 180, far: 0 },
+        laps: { track: { laps: 2, progress: 0.5, counting: true } },
+      },
     );
     createZoneMixer(audio, withPoints).update([zone('a'), zone('b'), zone('c')], values);
     const expected = {
-      near: { id: 'near', name: 'Near', zone: 'a', kind: 'distance', distance: 12, laps: null },
+      near: { id: 'near', name: 'Near', zone: 'a', kind: 'distance', distance: 12, bearing: 90, laps: null },
       track: {
         id: 'track',
         name: 'Track',
         zone: 'a',
         kind: 'lap',
         distance: 40,
+        bearing: 180,
         laps: { laps: 2, progress: 0.5, counting: true },
       },
       // Not placed: no distance yet. Zone c isn't playing, so its point is left out.
-      gate: { id: 'gate', name: 'Gate', zone: 'b', kind: 'distance', distance: null, laps: null },
+      gate: { id: 'gate', name: 'Gate', zone: 'b', kind: 'distance', distance: null, bearing: null, laps: null },
     };
     expect(seen).toEqual({ a: expected, b: expected });
   });
@@ -360,6 +367,7 @@ describe('createZoneMixer', () => {
           zone: b.id,
           kind: p.kind,
           distance: 10,
+          bearing: 45,
           laps: p.kind === 'lap' ? { laps: 3, progress: 0.2, counting: true } : null,
         };
       }

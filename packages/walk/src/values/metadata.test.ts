@@ -23,8 +23,10 @@ const LIVE: WalkValues = {
   position: [-75.15, 40.126],
   speedMs: 1.5,
   avgSpeedMs: 1.3,
+  headingDeg: null,
   zones: {},
   distances: {},
+  bearings: {},
   laps: {},
   weather: WEATHER,
 };
@@ -63,6 +65,7 @@ test('the panel has the position, speed, average speed, temperature, humidity, w
     'position',
     'speed',
     'avgSpeed',
+    'heading',
     'temperature',
     'humidity',
     'windSpeed',

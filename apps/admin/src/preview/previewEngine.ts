@@ -163,6 +163,9 @@ export const preview = {
   setDistance(id: string, meters: number) {
     preview.setControls({ distances: { ...state.controls.distances, [id]: meters } });
   },
+  setBearing(id: string, degrees: number) {
+    preview.setControls({ bearings: { ...state.controls.bearings, [id]: degrees } });
+  },
   setLap(id: string, lap: { laps: number; progress: number }) {
     preview.setControls({ laps: { ...state.controls.laps, [id]: lap } });
   },

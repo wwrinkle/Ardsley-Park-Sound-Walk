@@ -17,7 +17,15 @@
 // The walker's distance to every placed point is always calculated (pointDistances); a lap point also counts laps
 // (laps.ts). A registered point without a position isn't on the map yet, and has no distance.
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
-import { distanceMeters, distanceToRingMeters, isInsidePolygon, signedArea, type LngLat, type Ring } from './geo';
+import {
+  bearingDeg,
+  distanceMeters,
+  distanceToRingMeters,
+  isInsidePolygon,
+  signedArea,
+  type LngLat,
+  type Ring,
+} from './geo';
 import { parseLapSettings, type LapSettings } from './laps';
 
 // A point registered by a zone: a distance point, or a lap point with its settings (missing ones take LAP_DEFAULTS).
@@ -300,8 +308,16 @@ export function zoneLevels(point: LngLat, zones: Zone[]): { zone: Zone; level: n
 
 // The walker's distance in meters to every distance point, in file order. All are always calculated, including points
 // belonging to zones the walker isn't in; playback decides what to use.
-export function pointDistances(position: LngLat, points: DistancePoint[]): { point: DistancePoint; meters: number }[] {
-  return points.map((point) => ({ point, meters: distanceMeters(position, point.position) }));
+// With the compass bearing to each (bearingDeg, degrees clockwise from north), for a zone that pans its points.
+export function pointDistances(
+  position: LngLat,
+  points: DistancePoint[],
+): { point: DistancePoint; meters: number; bearingDeg: number }[] {
+  return points.map((point) => ({
+    point,
+    meters: distanceMeters(position, point.position),
+    bearingDeg: bearingDeg(position, point.position),
+  }));
 }
 
 // Meters from a point to a zone's nearest edge: positive inside, negative outside (or in a hole).

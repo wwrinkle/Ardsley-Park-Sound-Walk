@@ -18,6 +18,9 @@ export type PointValue = {
   kind: 'distance' | 'lap';
   // Meters from the walker, or null before there is a position or while the point isn't placed.
   distance: number | null;
+  // Its compass bearing from the walker, in degrees clockwise from north, or null like the distance. Against
+  // `walk.headingDeg` it says where the point is around the walker (pointPan, music/direction.ts).
+  bearing: number | null;
   // A lap point's count (completed laps, progress through the next from 0 to 1), or null for a distance point or one
   // that isn't placed.
   laps: LapValue | null;

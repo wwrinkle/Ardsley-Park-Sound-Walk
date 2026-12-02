@@ -245,9 +245,9 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
       the position (`accuracyFeatures`, `linkFeatures`). The dot is the one per-platform piece (a maplibre-gl Marker,
       a ViewAnnotation).
     - **Walk state:** `useWalk()` in `packages/walk` takes the GPS fix and returns the live values zones may act on
-      (`values/walkValues.ts`: the position, the speed and its average, each zone's level, each point's distance, lap counts, the weather), the
+      (`values/walkValues.ts`: the position, the speed and its average, the heading (the way the walker is walking, taken over a few meters: `packages/core/src/heading.ts`), each zone's level, each point's distance and bearing, lap counts, the weather), the
       session's overrides, and the effective values (live with the overrides applied), which playback reads. Every
-      value has a key (`position`, `speed`, `avgSpeed`, `zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`,
+      value has a key (`position`, `speed`, `avgSpeed`, `heading`, `zone:<id>`, `distance:<id>`, `laps:<id>`, `lapProgress:<id>`,
       `weather:<field>`); an override is set or reverted by key, and a present key is an edit, even with a null
       value. The position override is applied first, so the levels, distances, laps and weather follow the pin.
     - **Panel state:** `useMetadata()` in `packages/walk` (`metadata.ts`) turns a walk into the panel's rows (value,
@@ -364,9 +364,9 @@ walk-data/
     namespace and must be unique (`checkRegistered`); renaming an id leaves its position behind.
     Settings such as a root note or a gain are constants in the file: there are no per-zone parameters in the JSON.
   - **What a behavior gets** (`BehaviorContext`): the zone's `level`, the `zone`, **`points`** and **`walk`**, all
-    the walk's values (position, speed and average speed, zone levels, distances, laps, weather). `points` holds the points of **every
+    the walk's values (position, speed and average speed, heading, zone levels, distances, bearings, laps, weather). `points` holds the points of **every
     zone playing now**, its own and the others', by id (`points['track-center']?.laps`), each with `name`, `zone`,
-    `kind`, live `distance` in meters (null until placed) and `laps`, a lap point's `{ laps, progress, counting }` or
+    `kind`, live `distance` in meters (null until placed), `bearing` (degrees clockwise from north; against `walk.headingDeg`, `pointDirection` in `music/direction.ts` pans a point's voice to where it is around the walker) and `laps`, a lap point's `{ laps, progress, counting }` or
     null. A point is there exactly while its zone plays, so another zone's point needs `?.`.
   - **What plays** (2026-11-25): `benches` (a brown-noise bed under sparse FM bells whose scale follows the
     temperature), `tennis-courts` (a noise bed under net and ball lines; accordion lines instead above a brisk walk,
