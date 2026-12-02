@@ -8,7 +8,7 @@ import type { ZoneOutput } from '../types';
 import { DUCK, THEMES } from './pattern';
 
 // The organ themes' level, before each theme's own (the low E's is twice this).
-const ORGAN_LEVEL = 0.35;
+const ORGAN_LEVEL = 0.4;
 // Their room (the sketch's room .5): what goes in, and its decay in seconds.
 const ORGAN_SEND = 0.5;
 const ORGAN_ROOM_DECAY_S = 2;
@@ -18,7 +18,7 @@ const KICK_CUTOFF_HZ = 200;
 const KICK_SEND = 0.6;
 const KICK_ROOM_DECAY_S = 9;
 // The noise: driven, then down to the sketch's postgain .3, low-passed at 1.7 kHz.
-const NOISE_DRIVE = 0.4;
+const NOISE_DRIVE = 0.5;
 const NOISE_POSTGAIN = 0.3;
 const NOISE_CUTOFF_HZ = 1700;
 
