@@ -314,8 +314,13 @@
   },
   {
    "type": "Feature",
-   "properties": {"id": "library-box"},
-   "geometry": {"type": "Point", "coordinates": [-75.150222, 40.125445]}
+   "properties": {"id": "soccer-goal-east"},
+   "geometry": {"type": "Point", "coordinates": [-75.150128, 40.127034]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "soccer-goal-west"},
+   "geometry": {"type": "Point", "coordinates": [-75.151104, 40.126695]}
   },
   {
    "type": "Feature",
@@ -351,6 +356,11 @@
    "type": "Feature",
    "properties": {"id": "rink-high-c"},
    "geometry": {"type": "Point", "coordinates": [-75.14974, 40.126618]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "library-box"},
+   "geometry": {"type": "Point", "coordinates": [-75.150222, 40.125445]}
   }
  ]
 }
