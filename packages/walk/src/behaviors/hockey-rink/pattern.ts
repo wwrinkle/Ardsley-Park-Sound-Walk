@@ -128,11 +128,11 @@ export const organNotes = () => [...new Set(THEMES.flatMap((t) => t.notes.map((n
 
 // Where each theme comes in, in meters from its point: full within FULL_M, falling by FADE_DB to SILENT_M, silent
 // beyond. The rink is about 24 by 40 m with the points 12 m apart across it and 13.4 m along it, so from most of the
-// rink two to four themes are heard. All six would need a spot within SILENT_M of every point, and the nearest there is
-// (the middle) is 14.6 m from the corner points.
+// rink three or more themes are heard, and from the middle (14.6 m from the corner points) all six. On a point, its
+// neighbors 12 and 13.4 m away come through about 10 dB down, the diagonal ones (about 18 m) about 16 dB.
 export const FULL_M = 3;
-export const SILENT_M = 14.5;
-export const FADE_DB = -24;
+export const SILENT_M = 20;
+export const FADE_DB = -18;
 
 // The kick: on every beat. Each one ducks the organs to DUCK.level over DUCK.downS, and lets them back up over
 // DUCK.upS.

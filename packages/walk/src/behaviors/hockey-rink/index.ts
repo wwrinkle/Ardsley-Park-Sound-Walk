@@ -32,7 +32,8 @@ const hockeyRink: Behavior = {
     "The hockey rink. The fields' bed of low-passed white noise, and over the whole rink a kick on every beat, " +
     'lowpassed into a big room, and bursts of driven white noise on the off-beats. At each of six points a rock ' +
     'organ theme in A minor whose tempo swells over sixteen bars, so the themes drift apart and back together. Each ' +
-    'is full within 3 m of its point and fades out by 14.5 m, so you hear two to four at once, never all six, each ' +
+    'is full within 3 m of its point and fades out by 20 m, so you hear its neighbors under it, and all six from the ' +
+    'middle of the rink, each ' +
     'panned to where its point is around you (from the way you are walking), muffled when it is behind you. The kick ' +
     'ducks the organs.',
   points: THEMES.map((t) => ({ id: t.id, name: t.name, kind: 'distance' as const })),
