@@ -11,6 +11,9 @@ export const SAMPLE_FILES = {
     fs5: '/samples/accordion/fs5.wav',
     as5: '/samples/accordion/as5.wav',
   },
+  bird_tweet: {
+    c4: '/samples/bird_tweet/c4.wav',
+  },
   celesta: {
     fs3: '/samples/celesta/fs3.wav',
     c4: '/samples/celesta/c4.wav',
@@ -34,6 +37,11 @@ export const SAMPLE_FILES = {
     b4: '/samples/harpsichord/b4.wav',
     f5: '/samples/harpsichord/f5.wav',
     d6: '/samples/harpsichord/d6.wav',
+  },
+  lap_voice: {
+    lap_1: '/samples/lap_voice/lap_1.wav',
+    lap_2: '/samples/lap_voice/lap_2.wav',
+    lap_3: '/samples/lap_voice/lap_3.wav',
   },
   marimba: {
     c4: '/samples/marimba/c4.wav',
@@ -67,6 +75,10 @@ export const SAMPLE_FILES = {
     ds5: '/samples/rock_organ/ds5.wav',
     g5: '/samples/rock_organ/g5.wav',
     a5: '/samples/rock_organ/a5.wav',
+  },
+  sitar: {
+    e4: '/samples/sitar/e4.wav',
+    c5: '/samples/sitar/c5.wav',
   },
   synth_bass_1: {
     a2: '/samples/synth_bass_1/a2.wav',

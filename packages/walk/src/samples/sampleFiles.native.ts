@@ -11,6 +11,9 @@ export const SAMPLE_FILES = {
     fs5: require('../../samples/accordion/fs5.wav'),
     as5: require('../../samples/accordion/as5.wav'),
   },
+  bird_tweet: {
+    c4: require('../../samples/bird_tweet/c4.wav'),
+  },
   celesta: {
     fs3: require('../../samples/celesta/fs3.wav'),
     c4: require('../../samples/celesta/c4.wav'),
@@ -34,6 +37,11 @@ export const SAMPLE_FILES = {
     b4: require('../../samples/harpsichord/b4.wav'),
     f5: require('../../samples/harpsichord/f5.wav'),
     d6: require('../../samples/harpsichord/d6.wav'),
+  },
+  lap_voice: {
+    lap_1: require('../../samples/lap_voice/lap_1.wav'),
+    lap_2: require('../../samples/lap_voice/lap_2.wav'),
+    lap_3: require('../../samples/lap_voice/lap_3.wav'),
   },
   marimba: {
     c4: require('../../samples/marimba/c4.wav'),
@@ -67,6 +75,10 @@ export const SAMPLE_FILES = {
     ds5: require('../../samples/rock_organ/ds5.wav'),
     g5: require('../../samples/rock_organ/g5.wav'),
     a5: require('../../samples/rock_organ/a5.wav'),
+  },
+  sitar: {
+    e4: require('../../samples/sitar/e4.wav'),
+    c5: require('../../samples/sitar/c5.wav'),
   },
   synth_bass_1: {
     a2: require('../../samples/synth_bass_1/a2.wav'),

@@ -7,8 +7,10 @@ their zones play (packages/walk/src/samples/shipSamples.ts).
 The instrument samples were rendered from General MIDI soundfonts by scripts/soundfont-samples.py, using the presets
 in webaudiofontdata (https://github.com/surikov/webaudiofontdata, MIT, below). The hi-hats, ride, kick and clap are synthesized in code.
 
-- celesta, percussive_organ, electric_bass_finger, harpsichord, rock_organ, synth_bass_1: FluidR3 GM, MIT (below)
+- celesta, percussive_organ, electric_bass_finger, harpsichord, rock_organ, synth_bass_1, sitar, bird_tweet: FluidR3
+  GM, MIT (below)
 - accordion, marimba: GeneralUser GS v1.471, GeneralUser GS License v2.0 (below)
+- lap_voice: spoken with Piper text to speech, public domain (below)
 
 ## FluidR3 GM
 
@@ -84,3 +86,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## lap_voice
+
+The walking track's spoken lap numbers ("Lap 1." to "Lap 3.") are the zone-debug clips of the walker
+(apps/walker/assets/zone-debug, made by scripts/zone-debug-clips.py), resampled to 44.1 kHz. They were generated with
+Piper text to speech (https://github.com/rhasspy/piper) and its en_US-ljspeech-medium voice
+(https://huggingface.co/rhasspy/piper-voices, MIT). That voice was trained from scratch on the LJ Speech dataset
+(https://keithito.com/LJ-Speech-Dataset/), which is in the public domain: no restrictions on use, and no attribution
+required.
