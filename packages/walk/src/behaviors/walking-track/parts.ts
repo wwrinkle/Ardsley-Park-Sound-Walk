@@ -43,8 +43,7 @@ const steps = (count: number) => Array.from({ length: count }, (_, i) => i);
 
 // s("bd:1, [~ bd:2@50]").fast(2): a kick on each half bar, and a second just after it (a fifty-first of the half
 // later), a flam.
-export const kick1: Part = () =>
-  [0, 0.5].flatMap((half) => [hit('kick', half), hit('kick', half + 0.5 / 51)]);
+export const kick1: Part = () => [0, 0.5].flatMap((half) => [hit('kick', half), hit('kick', half + 0.5 / 51)]);
 
 // s("[misc:8*3 | [misc:8 misc:8?0.95]*6]").fast(2): each half bar, either three hats or six, each of the six with a
 // rare (1 in 20) one after it.
@@ -63,7 +62,9 @@ export const hats1: Part = (_bar, random) =>
 export const ride1: Part = (_bar, random) =>
   steps(6).flatMap((i) => {
     const at = i / 6;
-    return maybe(random) ? [hit('ride', at), hit('ride', at + 1 / 12), hit('tambourine', at + 1 / 12)] : [hit('ride', at)];
+    return maybe(random)
+      ? [hit('ride', at), hit('ride', at + 1 / 12), hit('tambourine', at + 1 / 12)]
+      : [hit('ride', at)];
   });
 
 // s("pink").gain(sine.range(0.7, 3).late(.25)): pink noise the length of the bar. Strudel reads the sine at the
@@ -180,7 +181,7 @@ export function smoothRandom(bar: number): number {
 }
 
 // n(perlin.range(0, 6).round().segment(12)).scale(...).sound("gm_lead_6_voice").gain(3).clip(1.7)
-//   .sometimesBy(0.3, () => silence): twelve notes a bar, a degree from 0 to 6 drifting smoothly, a scale a bar in
+//   .sometimesBy(0.3, () => silence), played on a pan flute in place of the voice lead: twelve notes a bar, a degree from 0 to 6 drifting smoothly, a scale a bar in
 // turn: E♭5 minor pentatonic, G♭4 pentatonic, D♭5 pentatonic, B♭4 minor pentatonic. Three in ten are left out, and
 // each holds 1.7 times its length.
 const LEAD1_SCALES = ['eb5:minor:pentatonic', 'gb4:major:pentatonic', 'db5:major:pentatonic', 'bb4:minor:pentatonic'];
@@ -196,8 +197,22 @@ export const leadLine1: Part = (bar, random) =>
 // bars), A♭4 Dorian (8), G♭4 Ionian (8), E♭4 Aeolian (4), F4 Locrian (4). Gain 5, and 2.5 on the three together.
 type Step = readonly (number | readonly number[])[];
 const LEAD2_LINES: readonly (readonly Step[])[] = [
-  [[0, 2, 4], [2, 3], [4, 6], [[1, 2], 2], [4, 6], [2, [2, 3], 4]],
-  [[4, 6], [4, 5], [6, 7], [4, 5], [5, [5, 6]], [4, 5, [4, 6], 7]],
+  [
+    [0, 2, 4],
+    [2, 3],
+    [4, 6],
+    [[1, 2], 2],
+    [4, 6],
+    [2, [2, 3], 4],
+  ],
+  [
+    [4, 6],
+    [4, 5],
+    [6, 7],
+    [4, 5],
+    [5, [5, 6]],
+    [4, 5, [4, 6], 7],
+  ],
   [[8, 15], [9, 13], [8], [9, 11], [9], [11]],
 ];
 const LEAD2_SCALES = [

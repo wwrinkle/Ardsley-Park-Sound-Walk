@@ -20,7 +20,10 @@ import { createLapSequence, INTERSTITIAL_BARS, LAP_THEMES, type Section, themePa
 
 const bars = (sequence: ReturnType<typeof createLapSequence>, count: number): Section[] =>
   Array.from({ length: count }, () => sequence.nextBar());
-const interstitialBars = Array.from({ length: INTERSTITIAL_BARS }, (_, bar): Section => ({ kind: 'interstitial', bar }));
+const interstitialBars = Array.from({ length: INTERSTITIAL_BARS }, (_, bar): Section => ({
+  kind: 'interstitial',
+  bar,
+}));
 const theme = (index: number, from: number, count: number): Section[] =>
   Array.from({ length: count }, (_, i) => ({ kind: 'theme', theme: index, bar: from + i }));
 
@@ -34,25 +37,21 @@ const at = (events: TrackEvent[]) => events.map((e) => e.at);
 const midis = (events: TrackEvent[]) => events.map((e) => e.midi);
 
 describe('the lap sequence', () => {
-  test('entering on the first lap announces it, then plays the first theme from its start', () => {
-    expect(bars(createLapSequence(0), 3)).toEqual([{ kind: 'announce', lap: 1 }, ...theme(0, 0, 2)]);
+  test('entering on the first lap plays the first theme from its start, announced on its downbeat', () => {
+    expect(bars(createLapSequence(0), 3)).toEqual([{ ...theme(0, 0, 1)[0], announce: 1 }, ...theme(0, 1, 2)]);
   });
 
   test('finishing the first and second laps plays the interstitial, then announces the next lap', () => {
     const sequence = createLapSequence(0);
     bars(sequence, 5);
     sequence.setLaps(1);
-    expect(bars(sequence, INTERSTITIAL_BARS + 3)).toEqual([
-      ...interstitialBars,
-      { kind: 'announce', lap: 2 },
-      ...theme(1, 0, 2),
-    ]);
-    sequence.setLaps(2);
     expect(bars(sequence, INTERSTITIAL_BARS + 2)).toEqual([
       ...interstitialBars,
-      { kind: 'announce', lap: 3 },
-      ...theme(2, 0, 1),
+      { ...theme(1, 0, 1)[0], announce: 2 },
+      ...theme(1, 1, 1),
     ]);
+    sequence.setLaps(2);
+    expect(bars(sequence, INTERSTITIAL_BARS + 1)).toEqual([...interstitialBars, { ...theme(2, 0, 1)[0], announce: 3 }]);
   });
 
   test('from the fourth lap the third theme carries on', () => {
@@ -60,7 +59,7 @@ describe('the lap sequence', () => {
     bars(sequence, 4);
     sequence.setLaps(3);
     sequence.setLaps(4);
-    expect(bars(sequence, 2)).toEqual(theme(2, 3, 2));
+    expect(bars(sequence, 2)).toEqual(theme(2, 4, 2));
     // Entering past the third lap: no announcement.
     expect(createLapSequence(5).nextBar()).toEqual({ kind: 'theme', theme: 2, bar: 0 });
   });
@@ -174,5 +173,5 @@ test('the zone ships the lap voice and every note its parts play', () => {
   expect(samples.sitar).toEqual(['Gb4', 'Ab4', 'Bb4', 'Db5'].map(noteMidi));
   expect(samples.bird_tweet).toEqual(samples.sitar);
   expect(samples.piano).toEqual(expect.arrayContaining(['Gb3', 'Bb3', 'Bb4'].map(noteMidi)));
-  expect(samples.lead_voice!.length).toBeGreaterThan(5);
+  expect(samples.pan_flute!.length).toBeGreaterThan(5);
 });

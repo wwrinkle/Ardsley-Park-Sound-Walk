@@ -1,25 +1,14 @@
 // The walking track's music, by lap, from the Strudel sketch in ideas.txt (its parts are in parts.ts). The track
 // center counts the walker's laps; each of the first three laps has its own theme, and from the fourth on the third
-// lap's theme keeps playing. Entering the track, a heavily bit-crushed voice says "Lap one" (the zone debug's voice),
-// then the first theme starts. Finishing the first or second lap stops the theme at the bar, plays the interstitial,
-// then the voice says the new lap's number and its theme starts. Every part starts on a bar, so the announcements are
-// in time.
+// lap's theme keeps playing. Entering the track, the first theme starts and a bit-crushed voice (the zone debug's)
+// says "Lap one" on its first downbeat. Finishing the first or second lap stops the theme at the bar and plays the
+// interstitial; the next theme starts with the voice saying the new lap's number over its first downbeat. Every part
+// starts on a bar, so the announcements are in time, with no gap before the theme.
 //
 // The sketch's tempo is 130 BPM (setcpm(130 / 4), a cycle a bar), against the transport's 120: the track lays its
 // bars out at its own tempo from 0 on the transport.
 import { tempo } from '../../music/tempo';
-import {
-  drums1,
-  hats1,
-  interstitial,
-  noise1,
-  piano1,
-  piano2,
-  section1,
-  section2,
-  stack,
-  type Part,
-} from './parts';
+import { drums1, hats1, interstitial, noise1, piano1, piano2, section1, section2, stack, type Part } from './parts';
 
 export const TEMPO = tempo(130);
 
@@ -64,7 +53,7 @@ export function themePart(theme: LapTheme, bar: number): { part: Part; bar: numb
 // The theme for this many completed laps: the first while walking the first lap, the last from then on.
 export const themeIndex = (laps: number): number => Math.min(Math.max(0, laps), LAP_THEMES.length - 1);
 
-export const INTERSTITIAL_BARS = 4;
+export const INTERSTITIAL_BARS = 2;
 export { interstitial };
 
 // The spoken lap numbers: a kit of "Lap 1." to "Lap 3.", one per theme.
@@ -72,11 +61,10 @@ export const LAP_VOICE = 'lap_voice';
 export const lapClip = (lap: number) => `lap_${lap}`;
 export const lapClips = () => LAP_THEMES.map((_, i) => lapClip(i + 1));
 
-// What a bar plays: a theme's bar (counted from when it started), the interstitial, or a lap's announcement.
+// What a bar plays: a theme's bar (counted from when it started), with the lap to announce on its downbeat if any,
+// or the interstitial.
 export type Section =
-  | { kind: 'theme'; theme: number; bar: number }
-  | { kind: 'interstitial'; bar: number }
-  | { kind: 'announce'; lap: number };
+  { kind: 'theme'; theme: number; bar: number; announce?: number } | { kind: 'interstitial'; bar: number };
 
 // The track's bars, one after another. `nextBar` is asked once a bar, on the transport; `setLaps` whenever the count
 // changes. Starting on the first three laps announces the lap; finishing the first or second plays the interstitial
@@ -84,7 +72,8 @@ export type Section =
 // at the next bar.
 export function createLapSequence(laps: number) {
   let current = laps;
-  let queue: Section[] = laps < LAP_THEMES.length ? [{ kind: 'announce', lap: laps + 1 }] : [];
+  let queue: Section[] = [];
+  let announce: number | null = laps < LAP_THEMES.length ? laps + 1 : null;
   let theme = themeIndex(laps);
   let themeBar = 0;
   return {
@@ -93,12 +82,11 @@ export function createLapSequence(laps: number) {
       const finished = next > current;
       current = next;
       if (finished && next < LAP_THEMES.length) {
-        queue = [
-          ...Array.from({ length: INTERSTITIAL_BARS }, (_, bar): Section => ({ kind: 'interstitial', bar })),
-          { kind: 'announce', lap: next + 1 },
-        ];
+        queue = Array.from({ length: INTERSTITIAL_BARS }, (_, bar): Section => ({ kind: 'interstitial', bar }));
+        announce = next + 1;
       } else if (themeIndex(next) !== theme) {
         queue = [];
+        announce = null;
       }
     },
     nextBar(): Section {
@@ -109,7 +97,12 @@ export function createLapSequence(laps: number) {
         theme = next;
         themeBar = 0;
       }
-      return { kind: 'theme', theme, bar: themeBar++ };
+      const section: Section = { kind: 'theme', theme, bar: themeBar++ };
+      if (announce !== null) {
+        section.announce = announce;
+        announce = null;
+      }
+      return section;
     },
   };
 }

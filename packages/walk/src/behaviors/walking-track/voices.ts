@@ -23,7 +23,7 @@ const LEVELS: Record<Voice, number> = {
   piano: 0.8,
   pianoPad: 0.5,
   bass: 0.25,
-  lead: 0.3,
+  lead: 0.4,
   saw: 0.02,
   bird: 0.8,
   sitar: 0.8,
@@ -32,7 +32,7 @@ const LEVELS: Record<Voice, number> = {
 export const PACKS: Partial<Record<Voice, string>> = {
   piano: 'piano',
   pianoPad: 'piano',
-  lead: 'lead_voice',
+  lead: 'pan_flute',
   bird: 'bird_tweet',
   sitar: 'sitar',
 };
@@ -43,11 +43,16 @@ const PAD_ROOM_DECAY_S = 4;
 // leadLine2's supersaw, low-passed at 1 kHz.
 const SAW_CUTOFF_HZ = 1000;
 const SYNTH_ENVELOPE = { attack: 0.005, decay: 0.1, sustain: 0.7, release: 0.05 };
-// The lap announcements: heavily bit-crushed.
+// The lap announcements: bit-crushed to 6 bits, with a little of the clean voice under it, then made fuller with a
+// stereo chorus and a short room.
 const VOICE_LEVEL = 0.8;
-const VOICE_BITS = 3;
+const VOICE_BITS = 6;
+const VOICE_CRUSH = 0.8;
+const VOICE_CHORUS = { frequency: 1.5, delayTime: 3.5, depth: 0.7, spread: 180, wet: 0.5 };
+const VOICE_SEND = 0.3;
+const VOICE_ROOM_DECAY_S = 1.5;
 
-// The track's instruments: the synthesized drums, pink noise, piano, the triangle bass, the voice lead, the supersaw,
+// The track's instruments: the synthesized drums, pink noise, piano, the triangle bass, the pan flute lead, the supersaw,
 // the bird tweet and sitar, and the bit-crushed lap voice.
 export default function createTrackVoices(output: ZoneOutput) {
   const voices = createVoices();
@@ -81,9 +86,7 @@ export default function createTrackVoices(output: ZoneOutput) {
   const noiseGate = own(new Tone.Gain(0)).connect(inputs.noise);
   own(new Tone.Noise('pink')).connect(noiseGate).start();
 
-  const bass = own(
-    new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: SYNTH_ENVELOPE }),
-  ).connect(inputs.bass);
+  const bass = own(new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: SYNTH_ENVELOPE })).connect(inputs.bass);
   const saw = own(
     new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: 'fatsawtooth', count: 3, spread: 30 },
@@ -92,7 +95,11 @@ export default function createTrackVoices(output: ZoneOutput) {
   ).connect(inputs.saw);
 
   const voiceIn = own(new Tone.Gain(VOICE_LEVEL));
-  voiceIn.chain(own(new Tone.BitCrusher(VOICE_BITS)), output);
+  const crusher = own(new Tone.BitCrusher(VOICE_BITS));
+  crusher.wet.value = VOICE_CRUSH;
+  const chorus = own(new Tone.Chorus(VOICE_CHORUS)).start();
+  voiceIn.chain(crusher, chorus, output);
+  chorus.chain(own(new Tone.Gain(VOICE_SEND)), own(createRoom(VOICE_ROOM_DECAY_S)), output);
 
   // An event's gain, as a gain of its own (none at the sketch's 1), going with the event.
   const destination = (voice: Voice, gain: number, end: number): Tone.ToneAudioNode => {

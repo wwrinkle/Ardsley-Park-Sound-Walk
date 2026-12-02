@@ -43,13 +43,15 @@ export const SAMPLE_FILES = {
     lap_2: '/samples/lap_voice/lap_2.wav',
     lap_3: '/samples/lap_voice/lap_3.wav',
   },
-  lead_voice: {
-    c4: '/samples/lead_voice/c4.wav',
-    c5: '/samples/lead_voice/c5.wav',
-    c6: '/samples/lead_voice/c6.wav',
-  },
   marimba: {
     c4: '/samples/marimba/c4.wav',
+  },
+  pan_flute: {
+    fs4: '/samples/pan_flute/fs4.wav',
+    c5: '/samples/pan_flute/c5.wav',
+    fs5: '/samples/pan_flute/fs5.wav',
+    c6: '/samples/pan_flute/c6.wav',
+    fs6: '/samples/pan_flute/fs6.wav',
   },
   percussive_organ: {
     g2: '/samples/percussive_organ/g2.wav',

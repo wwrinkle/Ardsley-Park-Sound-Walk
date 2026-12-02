@@ -33,10 +33,11 @@ const walkingTrack: Behavior = {
   description:
     'The walking path round the baseball, softball and soccer fields: a ring following the path, with the fields cut ' +
     'out as a hole. The track center counts laps, and each of the first three has its own theme at 130 BPM, in G♭ ' +
-    "major: hats building to drums and piano; then piano, triangle bass and a voice lead; then a busier groove with " +
+    'major: hats building to drums and piano; then piano, triangle bass and a pan flute; then a busier groove with ' +
     "claps, a piano arpeggio and supersaw lines. From the fourth lap on, the third lap's theme keeps playing. " +
-    'Entering, a bit-crushed voice says "Lap one". Finishing the first or second lap stops the theme for a four-bar ' +
-    'interstitial (a kick, and bird tweet and sitar), then the voice says the new lap. Everything starts on the bar.',
+    'Entering, a bit-crushed voice says "Lap one" on the theme\'s first downbeat. Finishing the first or second lap ' +
+    'stops the theme for a two-bar interstitial (a kick, and bird tweet and sitar), then the next theme starts with ' +
+    'the voice saying the new lap. Everything starts on the bar.',
   points: [{ id: TRACK_CENTER, name: 'Track center', kind: 'lap' }],
   samples: trackSamples,
   sound: (context, output) => {
@@ -46,10 +47,7 @@ const walkingTrack: Behavior = {
 
     const bars = new Tone.Loop((time) => {
       const section = sequence.nextBar();
-      if (section.kind === 'announce') {
-        voices.announce(section.lap, time);
-        return;
-      }
+      if (section.kind === 'theme' && section.announce !== undefined) voices.announce(section.announce, time);
       const { part, bar } =
         section.kind === 'interstitial'
           ? { part: interstitial, bar: section.bar }

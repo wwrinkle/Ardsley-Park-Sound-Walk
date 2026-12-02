@@ -43,13 +43,15 @@ export const SAMPLE_FILES = {
     lap_2: require('../../samples/lap_voice/lap_2.wav'),
     lap_3: require('../../samples/lap_voice/lap_3.wav'),
   },
-  lead_voice: {
-    c4: require('../../samples/lead_voice/c4.wav'),
-    c5: require('../../samples/lead_voice/c5.wav'),
-    c6: require('../../samples/lead_voice/c6.wav'),
-  },
   marimba: {
     c4: require('../../samples/marimba/c4.wav'),
+  },
+  pan_flute: {
+    fs4: require('../../samples/pan_flute/fs4.wav'),
+    c5: require('../../samples/pan_flute/c5.wav'),
+    fs5: require('../../samples/pan_flute/fs5.wav'),
+    c6: require('../../samples/pan_flute/c6.wav'),
+    fs6: require('../../samples/pan_flute/fs6.wav'),
   },
   percussive_organ: {
     g2: require('../../samples/percussive_organ/g2.wav'),
