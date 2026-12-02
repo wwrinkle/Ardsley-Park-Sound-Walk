@@ -43,6 +43,11 @@ export const SAMPLE_FILES = {
     lap_2: '/samples/lap_voice/lap_2.wav',
     lap_3: '/samples/lap_voice/lap_3.wav',
   },
+  lead_voice: {
+    c4: '/samples/lead_voice/c4.wav',
+    c5: '/samples/lead_voice/c5.wav',
+    c6: '/samples/lead_voice/c6.wav',
+  },
   marimba: {
     c4: '/samples/marimba/c4.wav',
   },
@@ -63,6 +68,15 @@ export const SAMPLE_FILES = {
     c6: '/samples/percussive_organ/c6.wav',
     ds6: '/samples/percussive_organ/ds6.wav',
     g6: '/samples/percussive_organ/g6.wav',
+  },
+  piano: {
+    fs3: '/samples/piano/fs3.wav',
+    as3: '/samples/piano/as3.wav',
+    d4: '/samples/piano/d4.wav',
+    fs4: '/samples/piano/fs4.wav',
+    as4: '/samples/piano/as4.wav',
+    d5: '/samples/piano/d5.wav',
+    fs5: '/samples/piano/fs5.wav',
   },
   rock_organ: {
     e3: '/samples/rock_organ/e3.wav',

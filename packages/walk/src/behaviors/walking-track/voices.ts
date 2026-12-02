@@ -1,20 +1,54 @@
 import * as Tone from 'tone';
+import { midiToHz } from '../../music/scale';
+import { createRoom } from '../../music/room';
 import { createVoices, playPitchedSample, playSample } from '../../music/voices';
+import { clapBuffer } from '../../noise/clap';
+import { hatBuffer } from '../../noise/hats';
 import { kickBuffer } from '../../noise/kick';
+import { rideBuffer } from '../../noise/ride';
 import { sampleClip } from '../../samples';
 import type { ZoneOutput } from '../types';
-import { INTERSTITIAL_PACKS, LAP_VOICE, lapClip } from './pattern';
+import type { TrackEvent, Voice } from './parts';
+import { LAP_VOICE, lapClip } from './pattern';
 
-// TODO: levels to set by ear.
-const THEME_LEVEL = 0.6;
-const INTERSTITIAL_LEVEL = 0.6;
-const KICK_LEVEL = 0.8;
+// Each voice's level, for an event at the sketch's gain 1. TODO: first guesses, to set by ear (the sketch's gains
+// were for the JD-990's samples and Strudel's soundfonts).
+const LEVELS: Record<Voice, number> = {
+  kick: 0.25,
+  hat: 0.4,
+  ride: 0.3,
+  tambourine: 0.2,
+  clap: 0.4,
+  noise: 0.15,
+  piano: 0.8,
+  pianoPad: 0.5,
+  bass: 0.25,
+  lead: 0.3,
+  saw: 0.02,
+  bird: 0.8,
+  sitar: 0.8,
+};
+// The sampled voices' packs.
+export const PACKS: Partial<Record<Voice, string>> = {
+  piano: 'piano',
+  pianoPad: 'piano',
+  lead: 'lead_voice',
+  bird: 'bird_tweet',
+  sitar: 'sitar',
+};
+// piano3: low-passed at 1.2 kHz, half into a room (room .5, rsize 4).
+const PAD_CUTOFF_HZ = 1200;
+const PAD_SEND = 0.5;
+const PAD_ROOM_DECAY_S = 4;
+// leadLine2's supersaw, low-passed at 1 kHz.
+const SAW_CUTOFF_HZ = 1000;
+const SYNTH_ENVELOPE = { attack: 0.005, decay: 0.1, sustain: 0.7, release: 0.05 };
+// The lap announcements: heavily bit-crushed.
 const VOICE_LEVEL = 0.8;
-// The announcements' bit depth: heavily crushed.
 const VOICE_BITS = 3;
 
-// The track's instruments: whatever the lap themes play, the interstitial's bird tweet, sitar and kick, and the
-// bit-crushed lap voice.
+// The track's instruments: the synthesized drums, pink noise, piano, the triangle bass, the voice lead, the supersaw,
+// the bird tweet and sitar, and the bit-crushed lap voice.
 export default function createTrackVoices(output: ZoneOutput) {
   const voices = createVoices();
   const nodes: { dispose(): unknown }[] = [];
@@ -23,28 +57,88 @@ export default function createTrackVoices(output: ZoneOutput) {
     return node;
   };
 
-  const themeIn = own(new Tone.Gain(THEME_LEVEL)).connect(output);
-  const interstitialIn = own(new Tone.Gain(INTERSTITIAL_LEVEL)).connect(output);
-  const kickIn = own(new Tone.Gain(KICK_LEVEL)).connect(output);
-  const kick = own(kickBuffer());
+  const inputs = Object.fromEntries(
+    (Object.keys(LEVELS) as Voice[]).map((voice) => [voice, own(new Tone.Gain(LEVELS[voice]))]),
+  ) as Record<Voice, Tone.Gain>;
+  for (const voice of Object.keys(inputs) as Voice[]) {
+    if (voice === 'pianoPad' || voice === 'saw') continue;
+    inputs[voice].connect(output);
+  }
+  const padFilter = own(new Tone.Filter({ type: 'lowpass', frequency: PAD_CUTOFF_HZ, rolloff: -12 }));
+  inputs.pianoPad.chain(padFilter, output);
+  padFilter.chain(own(new Tone.Gain(PAD_SEND)), own(createRoom(PAD_ROOM_DECAY_S)), output);
+  inputs.saw.chain(own(new Tone.Filter({ type: 'lowpass', frequency: SAW_CUTOFF_HZ, rolloff: -12 })), output);
+
+  const buffers: Partial<Record<Voice, Tone.ToneAudioBuffer>> = {
+    kick: own(kickBuffer()),
+    hat: own(hatBuffer('closed')),
+    tambourine: own(hatBuffer('open')),
+    ride: own(rideBuffer()),
+    clap: own(clapBuffer()),
+  };
+
+  // One pink noise runs throughout; a noise event opens its gate for the event's length.
+  const noiseGate = own(new Tone.Gain(0)).connect(inputs.noise);
+  own(new Tone.Noise('pink')).connect(noiseGate).start();
+
+  const bass = own(
+    new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: SYNTH_ENVELOPE }),
+  ).connect(inputs.bass);
+  const saw = own(
+    new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'fatsawtooth', count: 3, spread: 30 },
+      envelope: SYNTH_ENVELOPE,
+    }),
+  ).connect(inputs.saw);
+
   const voiceIn = own(new Tone.Gain(VOICE_LEVEL));
   voiceIn.chain(own(new Tone.BitCrusher(VOICE_BITS)), output);
 
+  // An event's gain, as a gain of its own (none at the sketch's 1), going with the event.
+  const destination = (voice: Voice, gain: number, end: number): Tone.ToneAudioNode => {
+    if (gain === 1) return inputs[voice];
+    const level = new Tone.Gain(gain).connect(inputs[voice]);
+    voices.add([level], end);
+    return level;
+  };
+
   return {
-    theme(pack: string, midi: number, holdS: number, time: number) {
-      playPitchedSample(voices, pack, midi, themeIn, time, holdS);
-    },
-    interstitialNote(midi: number, holdS: number, time: number) {
-      for (const pack of INTERSTITIAL_PACKS) playPitchedSample(voices, pack, midi, interstitialIn, time, holdS);
-    },
-    kick(time: number) {
-      playSample(voices, kick, 1, kickIn, time, null);
+    // `barS`: how long the bar is, in seconds; `time`: when it starts.
+    play(event: TrackEvent, barS: number, time: number) {
+      const start = time + event.at * barS;
+      const holdS = event.length * barS;
+      const { voice, gain, midi } = event;
+      if (voice === 'noise') {
+        noiseGate.gain.setValueAtTime(0, start);
+        noiseGate.gain.linearRampToValueAtTime(gain, start + 0.005);
+        noiseGate.gain.setValueAtTime(gain, start + holdS - 0.01);
+        noiseGate.gain.linearRampToValueAtTime(0, start + holdS);
+        return;
+      }
+      if (voice === 'bass' && midi !== undefined) {
+        // Its gains (2 and 2.5) as velocities.
+        bass.triggerAttackRelease(midiToHz(midi), holdS, start, gain / 2.5);
+        return;
+      }
+      if (voice === 'saw' && midi !== undefined) {
+        saw.triggerAttackRelease(midiToHz(midi), holdS, start, Math.min(1, gain / 12.5));
+        return;
+      }
+      const buffer = buffers[voice];
+      if (buffer) {
+        playSample(voices, buffer, 1, destination(voice, gain, start + buffer.duration), start, null);
+        return;
+      }
+      const pack = PACKS[voice];
+      if (pack && midi !== undefined)
+        playPitchedSample(voices, pack, midi, destination(voice, gain, start + holdS), start, holdS);
     },
     announce(lap: number, time: number) {
       const clip = sampleClip(LAP_VOICE, lapClip(lap));
       if (clip) playSample(voices, clip, 1, voiceIn, time, null);
     },
     dispose() {
+      saw.releaseAll();
       voices.dispose();
       for (const node of nodes) node.dispose();
     },

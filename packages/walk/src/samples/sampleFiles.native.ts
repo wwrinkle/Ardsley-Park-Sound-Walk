@@ -43,6 +43,11 @@ export const SAMPLE_FILES = {
     lap_2: require('../../samples/lap_voice/lap_2.wav'),
     lap_3: require('../../samples/lap_voice/lap_3.wav'),
   },
+  lead_voice: {
+    c4: require('../../samples/lead_voice/c4.wav'),
+    c5: require('../../samples/lead_voice/c5.wav'),
+    c6: require('../../samples/lead_voice/c6.wav'),
+  },
   marimba: {
     c4: require('../../samples/marimba/c4.wav'),
   },
@@ -63,6 +68,15 @@ export const SAMPLE_FILES = {
     c6: require('../../samples/percussive_organ/c6.wav'),
     ds6: require('../../samples/percussive_organ/ds6.wav'),
     g6: require('../../samples/percussive_organ/g6.wav'),
+  },
+  piano: {
+    fs3: require('../../samples/piano/fs3.wav'),
+    as3: require('../../samples/piano/as3.wav'),
+    d4: require('../../samples/piano/d4.wav'),
+    fs4: require('../../samples/piano/fs4.wav'),
+    as4: require('../../samples/piano/as4.wav'),
+    d5: require('../../samples/piano/d5.wav'),
+    fs5: require('../../samples/piano/fs5.wav'),
   },
   rock_organ: {
     e3: require('../../samples/rock_organ/e3.wav'),
