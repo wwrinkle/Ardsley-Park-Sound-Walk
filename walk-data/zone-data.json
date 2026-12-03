@@ -314,6 +314,11 @@
   },
   {
    "type": "Feature",
+   "properties": {"id": "baseball-home-plate"},
+   "geometry": {"type": "Point", "coordinates": [-75.150754, 40.127537]}
+  },
+  {
+   "type": "Feature",
    "properties": {"id": "soccer-goal-east"},
    "geometry": {"type": "Point", "coordinates": [-75.150128, 40.127034]}
   },
