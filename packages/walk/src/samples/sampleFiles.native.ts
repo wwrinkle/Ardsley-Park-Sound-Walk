@@ -97,7 +97,9 @@ export const SAMPLE_FILES = {
   rock_organ: {
     gs2: require('../../samples/rock_organ/gs2.wav'),
     b2: require('../../samples/rock_organ/b2.wav'),
+    cs3: require('../../samples/rock_organ/cs3.wav'),
     e3: require('../../samples/rock_organ/e3.wav'),
+    fs3: require('../../samples/rock_organ/fs3.wav'),
     a3: require('../../samples/rock_organ/a3.wav'),
     c4: require('../../samples/rock_organ/c4.wav'),
     ds4: require('../../samples/rock_organ/ds4.wav'),
