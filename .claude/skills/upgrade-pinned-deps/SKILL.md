@@ -58,7 +58,7 @@ dependency. So here:
   satisfy the *installed* rn-web-audio-compat's peer ranges (the check flags an exact-peer mismatch; read its
   package.json for ranges). If rn-web-audio-compat hasn't moved to the new version yet, the upgrade starts there: say
   so and stop. Once it's pushed with the new version: bump apps/walker/package.json (tone in apps/admin too, and
-  docs/ARCHITECTURE.md), then `npm update rn-web-audio-compat`. react-native-worklets also follows the Expo SDK: check
+  docs/ARCHITECTURE.md), then update rn-web-audio-compat (below). react-native-worklets also follows the Expo SDK: check
   Expo SDK / react-native compatibility first (`npx expo install --check` in apps/walker).
 - **Expo SDK upgrades:** `npx expo install expo@~<sdk>` then `npx expo install --fix` in apps/walker, the same react
   version in apps/admin and `@types/react` in the packages, then regenerate the Android project
@@ -66,7 +66,9 @@ dependency. So here:
   afterwards, the lockfile kept a stale hoisted copy: regenerate it (remove `node_modules` everywhere and
   `package-lock.json`, then `npm install`) and recheck `npm run typecheck` (MapLibre's style-spec types must match the
   version maplibre-react-native pins).
-- **rn-web-audio-compat behind HEAD:** `npm update rn-web-audio-compat`. If it has local commits that aren't pushed,
+- **rn-web-audio-compat behind HEAD:** `npm install "rn-web-audio-compat@github:wwrinkle/rn-web-audio-compat" -w apps/walker`
+  (moves the lockfile to HEAD; package.json stays the same). `npm update rn-web-audio-compat` fails with a 404: packages/walk
+  lists it as an optional `*` peer, which npm looks up on the registry. If ../rn-web-audio-compat has unpushed commits,
   the check can't see them: mention `git -C ../rn-web-audio-compat status -sb` if relevant.
 - Tests after any of these: `rm -rf apps/walker/android/app/build/generated/assets/react`, `npm run typecheck`,
   `npm test`, the walker on web (`npx expo start --web --clear`) and on the Pixel (release build, logcat). Never the

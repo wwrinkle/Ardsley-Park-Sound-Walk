@@ -58,7 +58,10 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
   `stress` for the native crash tests).
 - **Entry order:** `./src/audioEnvironment` must be the first import of the walker's entry (`apps/walker/index.ts`).
   On a device it loads `rn-web-audio-compat/globals` and `rn-web-audio-compat/tone` before anything imports `tone`.
-- **Updating the library:** `npm update rn-web-audio-compat` (the lockfile pins a commit), then rebuild the native app.
+- **Updating the library:** `npm install "rn-web-audio-compat@github:wwrinkle/rn-web-audio-compat" -w apps/walker`
+  (the lockfile pins a commit; this moves it to `main`'s HEAD without touching package.json), then rebuild the native
+  app. Not `npm update rn-web-audio-compat`: packages/walk lists it as an optional `*` peer, so npm looks it up on the
+  registry, where it isn't published, and fails with a 404.
   To try a pushed branch, point apps/walker/package.json at `github:wwrinkle/rn-web-audio-compat#<branch>` and
   `npm install`; the plain URL puts it back on `main`.
 - **Pinned/patched upstream versions:** a SessionStart hook (`.claude/hooks/pinned-deps-check.mjs`, config in
