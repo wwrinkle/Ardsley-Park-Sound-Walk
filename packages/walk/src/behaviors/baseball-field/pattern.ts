@@ -1,4 +1,4 @@
-// The baseball field's music, from a Strudel sketch (described here, built from scratch in Tone.js), at 122 BPM (the
+// The baseball field's music, from a Strudel sketch (described here, built from scratch in Tone.js), at 115 BPM (the
 // sketch's 150, slowed), its own tempo against the transport's 120 (music/tempo.ts). The sketch is the harmony at its
 // farthest from home plate; at home plate every line is in F major.
 //
@@ -92,16 +92,31 @@ export function sectionAt(bar: number): { lines: number; bar: number } {
 // key from FAR_M, about 4 m short of the outfield's back edge.
 export const NEAR_M = 4.572;
 export const FAR_M = 60;
-// How far past the middle between two semitones the walker must go before a line moves, so the GPS's wander doesn't
-// flip it back and forth.
+// How far past the middle between two semitones the walker must go before a line moves (KeyWalk).
 export const HYSTERESIS_M = 3;
 
+// How far from a point a line walks its key, and how firmly it holds it: from nearM it starts moving, by farM it
+// has arrived, and it only moves once the walker is hysteresisM past the middle between two semitones, so the GPS's
+// wander doesn't flip it back and forth. The softball field walks its keys the same way, over its own distances.
+export type KeyWalk = { nearM: number; farM: number; hysteresisM: number };
+const KEY_WALK: KeyWalk = { nearM: NEAR_M, farM: FAR_M, hysteresisM: HYSTERESIS_M };
+
+// The most hysteresis, in semitones past the middle.
+const MAX_HYSTERESIS = 0.4;
+
 // How many semitones a line has moved toward its far key (`far`), at `distanceM` from home plate, given where it is
-// now (`current`, or null to start). An unplaced home plate keeps it in F.
-export function keyShift(far: number, distanceM: number | null | undefined, current: number | null = null): number {
+// now (`current`, or null to start). An unplaced home plate keeps it where it starts.
+export function keyShift(
+  far: number,
+  distanceM: number | null | undefined,
+  current: number | null = null,
+  { nearM, farM, hysteresisM }: KeyWalk = KEY_WALK,
+): number {
   if (distanceM == null || far === 0) return 0;
-  const exact = Math.min(Math.max((distanceM - NEAR_M) / (FAR_M - NEAR_M), 0), 1) * far;
-  const margin = 0.5 + (HYSTERESIS_M / (FAR_M - NEAR_M)) * Math.abs(far);
+  const exact = Math.min(Math.max((distanceM - nearM) / (farM - nearM), 0), 1) * far;
+  // Short of the next semitone: where a semitone is narrower than twice hysteresisM (many semitones over a short walk),
+  // a full margin would never let the line take its last step.
+  const margin = 0.5 + Math.min((hysteresisM / (farM - nearM)) * Math.abs(far), MAX_HYSTERESIS);
   // (`|| 0`: not -0, which a line moving down gets at home plate.)
   if (current === null || Math.abs(exact - current) > margin) return Math.round(exact) || 0;
   return current;
@@ -167,9 +182,9 @@ export const organNotes = () =>
 export const hatBeat = (random: () => number = Math.random): number[] =>
   random() < 0.5 ? [0, 1 / 2] : [0, 1 / 2, 3 / 4];
 
-// The hats' low-pass `bars` into the transport: a sine from 1 to 15 kHz and back every 2.5 bars, held for a sixteenth
-// of that at a time.
+// The hats' low-pass `bars` into the transport: a sine from 1 to 15 kHz and back every `sweepBars` (2.5 here), held
+// for a sixteenth of that at a time.
 const HAT_SWEEP_BARS = 2.5;
 const HAT_SWEEP_STEPS = 16;
-export const hatCutoffHz = (bars: number) =>
-  1000 + 14000 * wave(Math.floor((bars / HAT_SWEEP_BARS) * HAT_SWEEP_STEPS + 1e-9) / HAT_SWEEP_STEPS, 1);
+export const hatCutoffHz = (bars: number, sweepBars = HAT_SWEEP_BARS) =>
+  1000 + 14000 * wave(Math.floor((bars / sweepBars) * HAT_SWEEP_STEPS + 1e-9) / HAT_SWEEP_STEPS, 1);

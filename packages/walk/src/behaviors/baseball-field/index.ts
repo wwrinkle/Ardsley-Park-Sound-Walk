@@ -15,7 +15,7 @@ const baseballField: Behavior = {
   name: 'Baseball field',
   description:
     'The baseball field, inside the walking track. A bed of low-passed white noise, its level and pan swaying with the ' +
-    'bar. Over the whole field at 122 BPM, four rock organ lines come in one at a time over a 22-bar arrangement (two ' +
+    'bar. Over the whole field at 115 BPM, four rock organ lines come in one at a time over a 22-bar arrangement (two ' +
     'bars of silence first), three of them drifting slowly ahead of and behind the beat; under them a low-passed kick ' +
     'on every beat and closed hats on the eighths, their low-pass sweeping open and shut. Within 15 ft of home plate ' +
     'every line is in F major; walking out to 60 m, the lines move a semitone at a time, the second down to E♭ major, ' +

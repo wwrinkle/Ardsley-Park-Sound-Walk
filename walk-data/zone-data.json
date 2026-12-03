@@ -319,6 +319,11 @@
   },
   {
    "type": "Feature",
+   "properties": {"id": "softball-home-plate"},
+   "geometry": {"type": "Point", "coordinates": [-75.150562, 40.126265]}
+  },
+  {
+   "type": "Feature",
    "properties": {"id": "soccer-goal-east"},
    "geometry": {"type": "Point", "coordinates": [-75.150128, 40.127034]}
   },
