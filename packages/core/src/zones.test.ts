@@ -19,7 +19,7 @@ const REGISTERED: RegisteredZone[] = ['test', 'outer', 'inner', 'lake'].map((id)
     id === 'test'
       ? [
           { id: 'bench', name: 'Bench', kind: 'distance' as const },
-          { id: 'track', name: 'Track', kind: 'lap' as const, laps: { minRadius: 20 } },
+          { id: 'track', name: 'Track', kind: 'lap' as const, laps: { lengthM: 480 } },
         ]
       : [],
 }));
@@ -174,8 +174,8 @@ describe('formatZoneData', () => {
     const again = parseZoneData(JSON.parse(text));
     expect(again.errors).toEqual([]);
     expect(again.zones).toEqual(zones);
-    expect(again.points.map((p) => [p.id, p.zone, p.laps?.minRadius, p.position])).toEqual([
-      ['track', 'test', 20, CENTER],
+    expect(again.points.map((p) => [p.id, p.zone, p.laps?.lengthM, p.position])).toEqual([
+      ['track', 'test', 480, CENTER],
       ['bench', 'test', undefined, [-75.15, 40.126]],
     ]);
     // One corner per line; names, zones and lap settings left to the registration.
@@ -225,9 +225,9 @@ describe('points', () => {
   it('takes the name, zone and lap settings from the registration', () => {
     const { points, errors, geojson } = parseZoneData(collection(zone({}), point('bench'), point('track')));
     expect(errors).toEqual([]);
-    expect(points.map((p) => [p.id, p.name, p.zone, p.laps?.minRadius ?? null])).toEqual([
+    expect(points.map((p) => [p.id, p.name, p.zone, p.laps?.lengthM ?? null])).toEqual([
       ['bench', 'Bench', 'test', null],
-      ['track', 'Track', 'test', 20],
+      ['track', 'Track', 'test', 480],
     ]);
     expect(geojson.features.map((f) => f.geometry.type)).toEqual(['Polygon', 'Point', 'Point']);
   });
@@ -279,12 +279,12 @@ describe('checkRegistered', () => {
           { id: 'b', name: 'B', kind: 'distance' },
         ],
       },
-      { id: 'b', name: 'B', points: [{ id: 'loop', name: 'Loop', kind: 'lap', laps: { minRadius: -1 } }] },
+      { id: 'b', name: 'B', points: [{ id: 'loop', name: 'Loop', kind: 'lap', laps: { lengthM: -1 } }] },
     ]);
     expect(problems).toEqual([
       'point "Gate" of zone "a": id must be lowercase words joined by hyphens',
       'zone "b": id "b" is registered twice (zones and points share ids)',
-      'point "loop" of zone "b": laps.minRadius must be a number of meters, 0 or more, got -1',
+      'point "loop" of zone "b": laps.lengthM must be a number of meters above 0, got -1',
     ]);
   });
 });

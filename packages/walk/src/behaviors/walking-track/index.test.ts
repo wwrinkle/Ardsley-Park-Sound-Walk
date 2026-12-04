@@ -15,7 +15,14 @@ import {
   ride1,
   type TrackEvent,
 } from './parts';
-import { createLapSequence, INTERSTITIAL_BARS, LAP_THEMES, type Section, themePart } from './pattern';
+import {
+  createLapSequence,
+  createTrackMemory,
+  INTERSTITIAL_BARS,
+  LAP_THEMES,
+  type Section,
+  themePart,
+} from './pattern';
 
 const bars = (sequence: ReturnType<typeof createLapSequence>, count: number): Section[] =>
   Array.from({ length: count }, () => sequence.nextBar());
@@ -61,6 +68,20 @@ describe('the lap sequence', () => {
     expect(bars(sequence, 2)).toEqual(theme(2, 4, 2));
     // Entering past the third lap: no announcement.
     expect(createLapSequence(5).nextBar()).toEqual({ kind: 'theme', theme: 2, bar: 0 });
+  });
+
+  test('coming back onto the track during a lap plays its theme without the announcement or the interstitial', () => {
+    const memory = createTrackMemory();
+    bars(createLapSequence(0, memory), 3);
+    // Off the track and back on, still on the first lap.
+    expect(createLapSequence(0, memory).nextBar()).toEqual({ kind: 'theme', theme: 0, bar: 0 });
+    const sequence = createLapSequence(0, memory);
+    sequence.setLaps(1);
+    expect(bars(sequence, INTERSTITIAL_BARS + 1)).toEqual([...interstitialBars, { ...theme(1, 0, 1)[0], announce: 2 }]);
+    // Back on during the second lap: its start has played.
+    expect(createLapSequence(1, memory).nextBar()).toEqual({ kind: 'theme', theme: 1, bar: 0 });
+    // A lap finished off the track's sound (the count moved on while it wasn't playing) is announced on coming back.
+    expect(createLapSequence(2, memory).nextBar()).toEqual({ kind: 'theme', theme: 2, bar: 0, announce: 3 });
   });
 
   test('a count going down changes the theme at the next bar', () => {

@@ -17,11 +17,6 @@ type Props = {
   onMode: (mode: EditMode) => void;
 };
 
-const DIRECTION_LABELS: Record<LapSettings['direction'], string> = {
-  either: 'Either way',
-  clockwise: 'Clockwise',
-  counterclockwise: 'Counterclockwise',
-};
 const RESET_LABELS: Record<LapSettings['reset'], string> = { never: 'never', zoneExit: 'on leaving the zone' };
 
 export function ZonesPanel({ zoneDraft, values, selection, onSelect, mode, onMode }: Props) {
@@ -256,9 +251,7 @@ function PointCard({
       </div>
       {settings ? (
         <p className="small muted">
-          Counts laps {DIRECTION_LABELS[settings.direction].toLowerCase()} between {settings.minRadius} m and{' '}
-          {settings.maxRadius === null ? 'any distance' : `${settings.maxRadius} m`}; resets{' '}
-          {RESET_LABELS[settings.reset]}.
+          Counts a lap every {settings.lengthM} m walked in the zone; resets {RESET_LABELS[settings.reset]}.
         </p>
       ) : null}
       {placing ? (

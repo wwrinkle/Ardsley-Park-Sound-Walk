@@ -340,17 +340,19 @@ walk-data/
     registered point with no position has no distance. The walker's distance to every placed point is always
     calculated (`pointDistances`). There are no global points: every point belongs to the zone that registers it. How
     a level or distance shapes the sound is up to each behavior (playback, below).
-  - **Lap points:** a point registered with `kind: 'lap'` also counts the walker's laps around it (`trackLaps`,
-    `packages/core/src/laps.ts`), for music that builds up with each lap round a track or loop. A lap is one net
-    turn of the direction from the point to the walker, whatever the loop's shape, so walking back and forth or GPS
-    jitter adds nothing. Settings (`laps` in the registration), all optional: `minRadius` (meters, default 15) and `maxRadius` (default none) bound
-    the loop, and leaving that ring drops the lap in progress; `direction` (`either`, `clockwise`,
-    `counterclockwise`); `reset` (`never`, or `zoneExit` to start again from 0 when the walker leaves the point's
-    zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level.
-    Leaving the zone **pauses** the lap in progress (changed 2026-09-29; it used to drop it): progress is kept and
-    counting picks up on return, but the way round walked outside doesn't count. So cutting a corner through the
-    walking track's hole costs a few degrees, not the lap. Each count gives completed `laps` plus `progress` (0 to 1)
-    through the next.
+  - **Lap points:** a point registered with `kind: 'lap'` also counts the walker's laps (`trackLaps`,
+    `packages/core/src/laps.ts`), for music that builds up with each lap round a track or loop. A lap is a
+    **distance walked** (changed 2026-12-03; it used to be one net turn round the point, which lost the way round
+    walked off the track and suffered from a locked phone's sparse fixes): every meter walked in the point's zone
+    adds to the lap in progress, and a lap completes every `lengthM`. A step counts once the walker is 10 m from where
+    the last one ended (GPS wander standing still adds nothing), and a step over 150 m is a jump, not counted.
+    Settings (`laps` in the registration), all optional: `lengthM` (meters per lap, default 400; the walking track
+    sets 480, its path's length) and `reset` (`never`, or `zoneExit` to start again from 0 when the walker leaves the
+    point's zone). A zone's lap point counts only inside the zone, using the same GPS dead band as the zone's level.
+    Leaving the zone **pauses** the lap in progress: the distance is kept and counting picks up wherever the walker
+    comes back in, but the distance walked outside doesn't count. The counts are the walk's (`useLaps` in
+    `useWalk`), not a zone sound's, so they outlive leaving the zone. Each count gives completed `laps` plus
+    `progress` (0 to 1) through the next.
   - **Behaviors are zones** (decided 2026-09-29). Each behavior is a folder in `packages/walk/src/behaviors/`: its
     `index.ts` holds the patterns (what plays when) and default-exports a `Behavior`, `voices.ts` holds its
     instruments (Tone.js nodes that play a note when told to), and anything else only that zone uses gets a file of

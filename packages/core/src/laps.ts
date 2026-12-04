@@ -1,44 +1,42 @@
-// Lap counting around a distance point: how many times the walker has gone around it, for patterns that build up the
-// more laps are walked (a track round a field, a loop path).
+// Lap counting at a lap point: how many laps the walker has walked, for patterns that build up the more laps are
+// walked (a track round a field, a loop path).
+//
+// A lap is a distance walked, not a turn around the point: every meter walked where the point counts adds to the lap
+// in progress, and a lap completes every `lengthM`. So the walker can leave the track and come back in anywhere (at
+// another place on it, across a corner) and carry on with the same lap, and sparse GPS fixes (a locked phone's) count
+// as fully as frequent ones: only the distance between them matters.
 //
 // A point counts laps when its zone registers it as a lap point, with these settings (every field optional):
-//   minRadius  meters (default 15). Closer to the point than this, the direction to it swings wildly with GPS wander,
-//              and the walker is cutting across the loop, not going round it.
-//   maxRadius  meters, or null (the default) for no limit. Farther than this, the walker isn't on the loop.
-//              Inside minRadius or beyond maxRadius, the lap in progress is dropped and completed laps are kept.
-//   direction  "either" (the default), "clockwise" or "counterclockwise": which way round counts as a lap.
+//   lengthM    meters walked per lap (default 400): the loop's length, measured along its path.
 //   reset      "never" (the default) or "zoneExit", only for a point belonging to a zone: whether leaving the zone
 //              sets its lap count back to 0.
 // A point belonging to a zone counts only while the walker is in that zone. Leaving it pauses the lap in progress:
-// what was walked is kept and counting picks up again on return, but the way round walked outside the zone (a
-// corner cut through a hole in it, a detour) doesn't count. A global point counts everywhere (within maxRadius).
+// what was walked is kept, and counting picks up again on return from wherever the walker comes back in, but the
+// distance walked outside doesn't count. A global point counts everywhere.
 //
-// A lap is one full turn of the direction from the point to the walker, whatever the path's shape: the net angle
-// turned is summed, so wandering back and forth, or GPS jitter, adds nothing until a whole turn has been made.
-import { offsetMeters, type LngLat } from './geo';
+// GPS wanders a few meters even standing still, so a step counts only once the walker is MIN_STEP_M from where the
+// last counted step ended; a step longer than MAX_STEP_M is a jump (a moved pin, a wild fix), not walking.
+import { distanceMeters, type LngLat } from './geo';
 import type { DistancePoint } from './zones';
 
-export const LAP_DIRECTIONS = ['either', 'clockwise', 'counterclockwise'] as const;
 export const LAP_RESETS = ['never', 'zoneExit'] as const;
 
-export type LapDirection = (typeof LAP_DIRECTIONS)[number];
 export type LapReset = (typeof LAP_RESETS)[number];
 
 export type LapSettings = {
-  minRadius: number;
-  maxRadius: number | null;
-  direction: LapDirection;
+  lengthM: number;
   reset: LapReset;
 };
 
-export const LAP_DEFAULTS: LapSettings = { minRadius: 15, maxRadius: null, direction: 'either', reset: 'never' };
+export const LAP_DEFAULTS: LapSettings = { lengthM: 400, reset: 'never' };
 
-// A step turning more than this between two positions is a jump (a tapped pin, a GPS fix after a long gap), not
-// walking: which way round it went can't be told, so it isn't counted. Walking round even a 20 m loop at a fix a
-// second turns a few degrees per fix.
-const MAX_STEP_RADIANS = Math.PI / 2;
+// Steps shorter than this are GPS wander, so the walker has to get this far from the last counted position for a step
+// to count. Along a track's bends a 10 m chord is a fraction of a percent shorter than the path.
+export const MIN_STEP_M = 10;
+// Longer steps are jumps. A locked phone may report a fix only every 30 s or more: at a brisk walk, about 60 m.
+export const MAX_STEP_M = 150;
 
-// Rounding in the summed steps, so a whole turn walked counts as one.
+// Rounding in the summed steps, so a lap walked counts as one.
 const TOLERANCE = 1e-9;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -57,17 +55,9 @@ export function parseLapSettings(raw: unknown, zone: string | null, problems: st
       problems.push(`unknown laps setting "${key}" (known: ${Object.keys(LAP_DEFAULTS).join(', ')})`);
   }
   const settings = { ...LAP_DEFAULTS, ...raw } as LapSettings;
-  const { minRadius, maxRadius, direction, reset } = settings;
-  if (typeof minRadius !== 'number' || !Number.isFinite(minRadius) || minRadius < 0) {
-    problems.push(`laps.minRadius must be a number of meters, 0 or more, got ${JSON.stringify(minRadius)}`);
-  }
-  if (maxRadius !== null && (typeof maxRadius !== 'number' || !Number.isFinite(maxRadius) || maxRadius <= minRadius)) {
-    problems.push(
-      `laps.maxRadius must be null or a number of meters above minRadius, got ${JSON.stringify(maxRadius)}`,
-    );
-  }
-  if (!LAP_DIRECTIONS.includes(direction)) {
-    problems.push(`laps.direction must be one of ${LAP_DIRECTIONS.join(', ')}, got ${JSON.stringify(direction)}`);
+  const { lengthM, reset } = settings;
+  if (typeof lengthM !== 'number' || !Number.isFinite(lengthM) || lengthM <= 0) {
+    problems.push(`laps.lengthM must be a number of meters above 0, got ${JSON.stringify(lengthM)}`);
   }
   if (!LAP_RESETS.includes(reset)) {
     problems.push(`laps.reset must be one of ${LAP_RESETS.join(', ')}, got ${JSON.stringify(reset)}`);
@@ -80,25 +70,24 @@ export function parseLapSettings(raw: unknown, zone: string | null, problems: st
 // One lap point's count so far.
 export type LapState = {
   laps: number;
-  // Net turns of the lap in progress: positive counterclockwise, negative clockwise.
-  turns: number;
-  // Direction from the point to the walker at the last counted position, in radians (counterclockwise from east), or
-  // null when the walker wasn't being counted there (turns is then paused: the next counted position starts afresh
-  // from its own direction).
-  bearing: number | null;
+  // Meters walked of the lap in progress.
+  meters: number;
+  // Where the last counted step ended, or null when the walker wasn't being counted there (the next counted position
+  // starts afresh from itself).
+  anchor: LngLat | null;
 };
 
 export type LapCount = {
   point: DistancePoint;
   // Completed laps.
   laps: number;
-  // How far round the lap in progress is, 0 to 1.
+  // How far through the lap in progress, 0 to 1.
   progress: number;
-  // Whether the walker is where laps are counted (in the zone, between minRadius and maxRadius).
+  // Whether the walker is where laps are counted (in the point's zone).
   counting: boolean;
 };
 
-const START: LapState = { laps: 0, turns: 0, bearing: null };
+const START: LapState = { laps: 0, meters: 0, anchor: null };
 
 // Steps every lap point's count on to a new position, in the manner of trackZoneLevels. `insideZones` holds the ids
 // of the zones the walker is in (trackZoneLevels' `inside`, so zone membership has the same GPS dead band); `state`
@@ -120,8 +109,8 @@ export function trackLaps(
     counts.push({
       point,
       laps: s.laps,
-      progress: progressOf(s.turns, settings.direction),
-      counting: s.bearing !== null,
+      progress: Math.min(1, Math.max(0, s.meters / settings.lengthM)),
+      counting: s.anchor !== null,
     });
   }
   return { counts, state: next };
@@ -130,39 +119,23 @@ export function trackLaps(
 function stepLaps(
   position: LngLat,
   point: DistancePoint,
-  { minRadius, maxRadius, direction, reset }: LapSettings,
+  { lengthM, reset }: LapSettings,
   insideZones: ReadonlySet<string>,
   prev: LapState,
 ): LapState {
   // Out of the zone: paused, keeping the lap in progress (or everything, with reset "zoneExit", starts again).
   if (point.zone !== null && !insideZones.has(point.zone)) {
-    return reset === 'zoneExit' ? START : { laps: prev.laps, turns: prev.turns, bearing: null };
+    return reset === 'zoneExit' ? START : { laps: prev.laps, meters: prev.meters, anchor: null };
   }
-  const [east, north] = offsetMeters(point.position, position);
-  const radius = Math.hypot(east, north);
-  if (radius < minRadius || (maxRadius !== null && radius > maxRadius))
-    return { laps: prev.laps, turns: 0, bearing: null };
-
-  const bearing = Math.atan2(north, east);
-  let { laps, turns } = prev;
-  if (prev.bearing !== null) {
-    // The shorter way round from the last bearing, -π to π.
-    let step = bearing - prev.bearing;
-    step -= 2 * Math.PI * Math.round(step / (2 * Math.PI));
-    if (Math.abs(step) <= MAX_STEP_RADIANS) turns += step / (2 * Math.PI);
-  }
-  // A lap completes at one net turn the counted way. A full turn the wrong way is dropped, so it doesn't have to be
-  // walked back.
-  const sign = direction === 'counterclockwise' ? 1 : direction === 'clockwise' ? -1 : Math.sign(turns);
-  while (sign !== 0 && turns * sign >= 1 - TOLERANCE) {
+  if (prev.anchor === null) return { laps: prev.laps, meters: prev.meters, anchor: position };
+  const step = distanceMeters(prev.anchor, position);
+  if (step < MIN_STEP_M) return prev;
+  if (step > MAX_STEP_M) return { laps: prev.laps, meters: prev.meters, anchor: position };
+  let { laps, meters } = prev;
+  meters += step;
+  while (meters >= lengthM - TOLERANCE) {
     laps++;
-    turns -= sign;
+    meters = Math.max(0, meters - lengthM);
   }
-  while (direction !== 'either' && turns * sign <= -1 + TOLERANCE) turns += sign;
-  return { laps, turns, bearing };
-}
-
-function progressOf(turns: number, direction: LapDirection): number {
-  if (direction === 'either') return Math.abs(turns);
-  return Math.max(0, direction === 'counterclockwise' ? turns : -turns);
+  return { laps, meters, anchor: position };
 }

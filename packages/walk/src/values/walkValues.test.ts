@@ -6,7 +6,7 @@ const point = (id: string, laps = false): DistancePoint => ({
   id,
   name: id,
   zone: null,
-  laps: laps ? { minRadius: 15, maxRadius: null, direction: 'either', reset: 'never' } : null,
+  laps: laps ? { lengthM: 400, reset: 'never' } : null,
   position: [0, 0],
 });
 

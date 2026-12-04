@@ -6,20 +6,16 @@ const CENTER: LngLat = [-75.151, 40.126];
 const METERS_PER_DEGREE_LAT = 110_574;
 const METERS_PER_DEGREE_LNG = 111_320 * Math.cos((CENTER[1] * Math.PI) / 180);
 
-// `meters` from the center at `degrees` counterclockwise from east.
-function around(degrees: number, meters = 50): LngLat {
-  const a = (degrees * Math.PI) / 180;
-  return [
-    CENTER[0] + (meters * Math.cos(a)) / METERS_PER_DEGREE_LNG,
-    CENTER[1] + (meters * Math.sin(a)) / METERS_PER_DEGREE_LAT,
-  ];
+// `east` and `north` meters from the center.
+function at(east: number, north = 0): LngLat {
+  return [CENTER[0] + east / METERS_PER_DEGREE_LNG, CENTER[1] + north / METERS_PER_DEGREE_LAT];
 }
 
-// Positions every 10 degrees from `from` to `to` (either way round).
-function arc(from: number, to: number, meters = 50): LngLat[] {
-  const step = to > from ? 10 : -10;
+// Positions every `every` meters walking north from `from` to `to` meters, `east` meters east of the center.
+function north(from: number, to: number, every = 20, east = 0): LngLat[] {
   const out: LngLat[] = [];
-  for (let d = from; step > 0 ? d <= to : d >= to; d += step) out.push(around(d, meters));
+  const step = to > from ? every : -every;
+  for (let m = from; step > 0 ? m <= to + 1e-9 : m >= to - 1e-9; m += step) out.push(at(east, m));
   return out;
 }
 
@@ -85,7 +81,7 @@ function walk(point: DistancePoint, positions: LngLat[], state: ReadonlyMap<stri
 describe('lap settings', () => {
   it('fills in defaults, and keeps them in the normalized GeoJSON', () => {
     const { point, geojson } = parsePoint({ laps: {} });
-    expect(point!.laps).toEqual({ minRadius: 15, maxRadius: null, direction: 'either', reset: 'never' });
+    expect(point!.laps).toEqual({ lengthM: 400, reset: 'never' });
     expect(geojson.features[1].properties).toMatchObject({ laps: point!.laps });
   });
 
@@ -98,9 +94,7 @@ describe('lap settings', () => {
   it.each([
     [{ laps: true }, 'laps must be an object'],
     [{ laps: { radius: 5 } }, 'unknown laps setting "radius"'],
-    [{ laps: { minRadius: -1 } }, 'laps.minRadius must be a number of meters'],
-    [{ laps: { minRadius: 20, maxRadius: 10 } }, 'laps.maxRadius must be null or a number of meters above minRadius'],
-    [{ laps: { direction: 'left' } }, 'laps.direction must be one of either, clockwise, counterclockwise'],
+    [{ laps: { lengthM: 0 } }, 'laps.lengthM must be a number of meters above 0'],
     [{ laps: { reset: 'always' } }, 'laps.reset must be one of never, zoneExit'],
   ])('rejects %j', (properties, message) => {
     const { point, errors } = parsePoint(properties);
@@ -116,97 +110,66 @@ describe('lap settings', () => {
 });
 
 describe('trackLaps', () => {
-  it('counts a lap per full turn either way round, with the progress of the next', () => {
-    const point = lapPoint({});
-    expect(walk(point, arc(0, 350))).toMatchObject({ laps: 0, counting: true });
-    const one = walk(point, arc(0, 360));
+  it('counts a lap per lengthM walked, with the progress of the next', () => {
+    const point = lapPoint({ lengthM: 40 });
+    expect(walk(point, north(-50, -15))).toMatchObject({ laps: 0, counting: true });
+    const one = walk(point, north(-50, -10));
     expect(one.laps).toBe(1);
     expect(one.progress).toBeCloseTo(0);
-    const twoAndAQuarter = walk(point, arc(0, 810));
-    expect(twoAndAQuarter.laps).toBe(2);
-    expect(twoAndAQuarter.progress).toBeCloseTo(0.25);
-    expect(walk(point, arc(0, -720)).laps).toBe(2);
+    const twoAndAHalf = walk(point, north(-50, 50));
+    expect(twoAndAHalf.laps).toBe(2);
+    expect(twoAndAHalf.progress).toBeCloseTo(0.5);
   });
 
-  it('follows any shape round the point, not a circle', () => {
-    const point = lapPoint({});
-    // A lopsided loop: 30 m out on one side, 120 m on the other.
-    const loop = Array.from({ length: 37 }, (_, i) => around(i * 10, i < 18 ? 30 : 120));
-    expect(walk(point, loop).laps).toBe(1);
+  it('counts sparse fixes as fully as frequent ones', () => {
+    const point = lapPoint({ lengthM: 120 });
+    expect(walk(point, north(-90, 90, 60)).laps).toBe(1);
+    expect(walk(point, north(-90, 90, 60)).progress).toBeCloseTo(0.5);
+    // Every 2 m: only the last few meters, short of a counted step, are missing.
+    expect(walk(point, north(-90, 90, 2)).progress).toBeCloseTo(0.5, 1);
   });
 
-  it('adds nothing for wandering back and forth', () => {
-    const point = lapPoint({});
-    const back = [...arc(0, 300), ...arc(300, 0), ...arc(0, 300)];
-    expect(walk(point, back)).toMatchObject({ laps: 0 });
-    expect(walk(point, back).progress).toBeCloseTo(300 / 360);
-  });
-
-  it('counts only the configured direction, and drops a full wrong-way turn', () => {
-    const counterclockwise = lapPoint({ direction: 'counterclockwise' });
-    expect(walk(counterclockwise, arc(0, -720)).laps).toBe(0);
-    // After two wrong-way turns, one right-way turn is a lap: the wrong way doesn't pile up.
-    expect(walk(counterclockwise, [...arc(0, -720), ...arc(-720, -360)]).laps).toBe(1);
-    expect(walk(lapPoint({ direction: 'clockwise' }), arc(0, -360)).laps).toBe(1);
-  });
-
-  it('drops the lap in progress inside minRadius', () => {
-    const point = lapPoint({ minRadius: 15 });
-    // Half a lap, a cut through the middle back to the start, and the same half again: not a lap.
-    const cut = [...arc(0, 180), around(180, 10), around(0, 10), ...arc(0, 180)];
-    const result = walk(point, cut);
-    expect(result.laps).toBe(0);
-    expect(result.progress).toBeCloseTo(0.5);
-    expect(walk(point, [around(90, 5)]).counting).toBe(false);
+  it('adds nothing for GPS wander while standing still', () => {
+    const wander = Array.from({ length: 200 }, (_, i) => at(((i * 5) % 7) - 3, ((i * 3) % 7) - 3));
+    expect(walk(lapPoint({}), wander)).toMatchObject({ laps: 0, progress: 0, counting: true });
   });
 
   it('ignores jumps', () => {
-    // A tapped pin a third of the way round, then back: not a lap in either direction.
-    expect(walk(lapPoint({}), [around(0), around(120), around(240), around(360)]).laps).toBe(0);
-  });
-
-  it('drops the lap in progress beyond maxRadius and keeps completed laps', () => {
-    const point = lapPoint({ maxRadius: 80 });
-    const result = walk(point, [...arc(0, 540), around(180, 100)]);
-    expect(result).toMatchObject({ laps: 1, progress: 0, counting: false });
+    // A moved pin, 160 m north, then walking on from there.
+    const result = walk(lapPoint({ lengthM: 100 }), [at(0, -90), at(0, 70), ...north(70, 90)]);
+    expect(result.progress).toBeCloseTo(0.2);
   });
 
   describe('a point belonging to a zone', () => {
-    // A lap and a half, out of the zone (200 m west of the point, over 100 m outside) and back.
-    const lapThenLeave = [...arc(0, 540), around(180, 200), around(180, 50)];
+    // 60 m walked, then out of the zone (200 m west of the center, over 100 m outside).
+    const walkThenLeave = [...north(-90, -30), at(-200, 0)];
 
     it('counts only inside the zone', () => {
-      expect(walk(lapPoint({}, 'park'), [around(0, 200), around(90, 200)])).toMatchObject({ laps: 0, counting: false });
+      expect(walk(lapPoint({}, 'park'), north(-90, 90, 20, -200))).toMatchObject({ laps: 0, counting: false });
     });
 
-    it('keeps its laps, and pauses the lap in progress, on leaving the zone by default', () => {
-      const result = walk(lapPoint({}, 'park'), lapThenLeave);
-      expect(result).toMatchObject({ laps: 1, counting: true });
+    it('keeps its laps and the lap in progress on leaving the zone, by default', () => {
+      const result = walk(lapPoint({ lengthM: 40 }, 'park'), walkThenLeave);
+      expect(result).toMatchObject({ laps: 1, counting: false });
       expect(result.progress).toBeCloseTo(0.5, 5);
     });
 
-    it('finishes a paused lap on return', () => {
-      const result = walk(lapPoint({}, 'park'), [...lapThenLeave, ...arc(180, 360)]);
+    it('carries the lap on from wherever the walker comes back in, without the way walked outside', () => {
+      // Back in 60 m east of where they left, then 20 m more: 80 m, two laps of 40.
+      const result = walk(lapPoint({ lengthM: 40 }, 'park'), [...walkThenLeave, ...north(0, 20, 20, 60)]);
       expect(result.laps).toBe(2);
       expect(result.progress).toBeCloseTo(0, 5);
     });
 
-    it("doesn't count the way round walked outside the zone", () => {
-      // Out at 180 degrees, back in at 270: the quarter turn outside is lost, so the lap stands at 3/4, not 1.
-      const result = walk(lapPoint({}, 'park'), [...arc(0, 180), around(180, 200), around(270, 50), ...arc(270, 360)]);
-      expect(result.laps).toBe(0);
-      expect(result.progress).toBeCloseTo(0.75, 5);
-    });
-
     it('starts again from 0 on leaving the zone with reset "zoneExit"', () => {
-      const point = lapPoint({ reset: 'zoneExit' }, 'park');
-      expect(walk(point, lapThenLeave)).toMatchObject({ laps: 0, progress: 0 });
+      const point = lapPoint({ lengthM: 40, reset: 'zoneExit' }, 'park');
+      expect(walk(point, walkThenLeave)).toMatchObject({ laps: 0, progress: 0 });
     });
   });
 
   it('carries the count on through the returned state', () => {
-    const point = lapPoint({});
-    const first = walk(point, arc(0, 540));
-    expect(walk(point, arc(540, 720), first.state).laps).toBe(2);
+    const point = lapPoint({ lengthM: 40 });
+    const first = walk(point, north(-90, -30));
+    expect(walk(point, north(-30, 10), first.state).laps).toBe(2);
   });
 });

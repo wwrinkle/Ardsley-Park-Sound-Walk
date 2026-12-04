@@ -1,10 +1,27 @@
 import * as Tone from 'tone';
 import type { Behavior, BehaviorContext } from '../types';
 import type { Part } from './parts';
-import { createLapSequence, interstitial, LAP_THEMES, LAP_VOICE, lapClips, TEMPO, themePart } from './pattern';
+import {
+  createLapSequence,
+  createTrackMemory,
+  interstitial,
+  LAP_THEMES,
+  LAP_VOICE,
+  lapClips,
+  TEMPO,
+  themePart,
+} from './pattern';
 import createVoices, { PACKS } from './voices';
 
 export const TRACK_CENTER = 'track-center';
+// The path's length round the fields: the zone is a band 8 m either side of it, 536 m round the outside and 426 m
+// round the hole, so about 480 m along the middle. Every 480 m walked on the track is a lap (laps.ts in
+// packages/core), wherever the walker leaves and comes back onto it.
+export const TRACK_LENGTH_M = 480;
+
+// What the track has played, for the whole walk: one per app session, like the lap count it follows (the walk's
+// values, useWalk). It outlives the zone's sound, which is made afresh each time the walker comes onto the track.
+const memory = createTrackMemory();
 
 const lapsOf = ({ points }: BehaviorContext) => points[TRACK_CENTER]?.laps?.laps ?? 0;
 
@@ -32,17 +49,19 @@ const walkingTrack: Behavior = {
   name: 'Walking track',
   description:
     'The walking path round the baseball, softball and soccer fields: a ring following the path, with the fields cut ' +
-    'out as a hole. The track center counts laps, and each of the first three has its own theme at 130 BPM, in G♭ ' +
+    'out as a hole. Every 480 m walked on the track is a lap, kept for the whole walk: leaving the track and coming ' +
+    'back on anywhere carries on the same lap. Each of the first three laps has its own theme at 130 BPM, in G♭ ' +
     'major: hats building to drums and piano; then piano, triangle bass and a pan flute; then a busier groove with ' +
     "claps, a piano arpeggio and supersaw lines. From the fourth lap on, the third lap's theme keeps playing. " +
-    'Entering, a bit-crushed voice says "Lap one" on the theme\'s first downbeat. Finishing the first or second lap ' +
-    'stops the theme for a two-bar interstitial (a kick, and bird tweet and sitar), then the next theme starts with ' +
-    'the voice saying the new lap. Everything starts on the bar.',
-  points: [{ id: TRACK_CENTER, name: 'Track center', kind: 'lap' }],
+    'First entering, a bit-crushed voice says "Lap one" on the theme\'s first downbeat. Finishing the first or ' +
+    'second lap stops the theme for a two-bar interstitial (a kick, and bird tweet and sitar), then the next theme ' +
+    "starts with the voice saying the new lap. Each lap's interstitial and announcement play once: coming back " +
+    'onto the track during a lap plays its theme without them. Everything starts on the bar.',
+  points: [{ id: TRACK_CENTER, name: 'Track center', kind: 'lap', laps: { lengthM: TRACK_LENGTH_M } }],
   samples: trackSamples,
   sound: (context, output) => {
     const voices = createVoices(output);
-    const sequence = createLapSequence(lapsOf(context));
+    const sequence = createLapSequence(lapsOf(context), memory);
     const random = Math.random;
 
     const bars = new Tone.Loop((time) => {

@@ -66,24 +66,41 @@ export const lapClips = () => LAP_THEMES.map((_, i) => lapClip(i + 1));
 export type Section =
   { kind: 'theme'; theme: number; bar: number; announce?: number } | { kind: 'interstitial'; bar: number };
 
+// What the track has played of each lap's start, kept for the whole walk (index.ts holds one), not per zone sound:
+// the zone's sound is made afresh every time the walker comes back onto the track, and a lap's interstitial and
+// announcement play once, however often the walker leaves the track and comes back during it. `heard` is the highest
+// lap whose start has played (0 for none).
+export type TrackMemory = { heard: number };
+export const createTrackMemory = (): TrackMemory => ({ heard: 0 });
+
 // The track's bars, one after another. `nextBar` is asked once a bar, on the transport; `setLaps` whenever the count
-// changes. Starting on the first three laps announces the lap; finishing the first or second plays the interstitial
-// and announces the next. Past the third, the third theme carries on; with the count going down, the theme changes
-// at the next bar.
-export function createLapSequence(laps: number) {
+// changes. Each of the first three laps starts once: the first entry announces it (no interstitial), and finishing
+// the first or second lap on the track plays the interstitial and announces the next. Coming back onto the track
+// during a lap already started plays its theme straight away, without either. Past the third, the third theme
+// carries on. A count going down (only an override does that) changes the theme at the next bar, and forgets the
+// laps past it, so they start again when the count comes back up.
+export function createLapSequence(laps: number, memory: TrackMemory = createTrackMemory()) {
   let current = laps;
   let queue: Section[] = [];
-  let announce: number | null = laps < LAP_THEMES.length ? laps + 1 : null;
+  let announce: number | null = null;
   let theme = themeIndex(laps);
   let themeBar = 0;
+  // Whether the start of lap `lap` (1 for the first) is still to play.
+  const owed = (lap: number) => lap <= LAP_THEMES.length && lap > memory.heard;
+  if (owed(laps + 1)) {
+    announce = laps + 1;
+    memory.heard = laps + 1;
+  }
   return {
     setLaps(next: number) {
       if (next === current) return;
       const finished = next > current;
       current = next;
-      if (finished && next < LAP_THEMES.length) {
+      if (!finished) memory.heard = Math.min(memory.heard, next + 1);
+      if (finished && owed(next + 1)) {
         queue = Array.from({ length: INTERSTITIAL_BARS }, (_, bar): Section => ({ kind: 'interstitial', bar }));
         announce = next + 1;
+        memory.heard = next + 1;
       } else if (themeIndex(next) !== theme) {
         queue = [];
         announce = null;
