@@ -37,12 +37,13 @@ import { mapAssets } from './webAssets';
 type WebStyle = Exclude<MapOptions['style'], string | undefined>;
 
 // Where the web app serves maplibre-gl's worker: scripts/copy-web-assets.js copies it into the app's public/ folder.
-const WORKER_PATH = '/maplibre/maplibre-gl-worker.mjs';
+// Relative to the page, so the app works from a subfolder too (the walker on GitHub Pages).
+const WORKER_PATH = 'maplibre/maplibre-gl-worker.mjs';
 
 let maplibreSetUp = false;
 function setUpMaplibre() {
   if (maplibreSetUp) return;
-  setWorkerUrl(new URL(WORKER_PATH, window.location.href).href);
+  setWorkerUrl(new URL(WORKER_PATH, document.baseURI).href);
   addProtocol('pmtiles', new Protocol().tile);
   maplibreSetUp = true;
 }

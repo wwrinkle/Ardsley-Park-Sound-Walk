@@ -71,11 +71,12 @@ function render(shipped: ShippedSamples, source: (pack: string, file: string) =>
   return lines.concat('};', '').join('\n');
 }
 
-// On web the files are served from the app's public/samples/ (packages/walk/scripts/copy-web-assets.js copies them).
+// On web the files are served from the app's public/samples/ (packages/walk/scripts/copy-web-assets.js copies them). The
+// paths are relative to the page, so the app works from a subfolder too (the walker on GitHub Pages).
 export const renderWebSampleFiles = (shipped: ShippedSamples) =>
   HEADER +
   '// Native builds use sampleFiles.native.ts.\n' +
-  render(shipped, (pack, file) => `'/samples/${pack}/${file}'`);
+  render(shipped, (pack, file) => `'samples/${pack}/${file}'`);
 
 export const renderNativeSampleFiles = (shipped: ShippedSamples) =>
   HEADER +

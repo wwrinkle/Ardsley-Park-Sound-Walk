@@ -16,7 +16,7 @@ if (!publicDir) {
 const packs = path.join(__dirname, '..', 'samples');
 const dest = path.resolve(publicDir, 'samples');
 const map = fs.readFileSync(path.join(__dirname, '..', 'src', 'samples', 'sampleFiles.ts'), 'utf8');
-const files = [...map.matchAll(/'\/samples\/([^']+)'/g)].map((m) => m[1]).concat('LICENSES.md');
+const files = [...map.matchAll(/'samples\/([^']+)'/g)].map((m) => m[1]).concat('LICENSES.md');
 
 fs.rmSync(dest, { recursive: true, force: true });
 for (const file of files) {

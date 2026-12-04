@@ -111,6 +111,12 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
 
 **Web** (the walker through Expo's dev server, checked in headless Chrome):
 
+- **Published** to GitHub Pages (https://wwrinkle.github.io/Ardsley-Park-Sound-Walk/) by `.github/workflows/pages.yml`
+  on every push to `main`. Pages serves it from a subfolder, so the export sets Expo's `baseUrl` from `WEB_BASE_URL`
+  (`apps/walker/app.config.js`), and every file in `public/` (samples, map worker, glyphs, sprites) is loaded
+  relative to the page, never from `/`. Keep new web paths relative. To check a subfolder build locally:
+  `WEB_BASE_URL=/Ardsley-Park-Sound-Walk npx expo export --platform web` and serve `dist/` under that path.
+
 - `cd apps/walker && npx expo start --web`. The running dev server can miss edits under `packages/*` and keep serving
   the old bundle. If a change doesn't show, restart it with `--clear`.
 

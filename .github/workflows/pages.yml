@@ -1,0 +1,54 @@
+name: Web walker (GitHub Pages)
+
+# Exports the web walker and publishes it to GitHub Pages, at https://wwrinkle.github.io/Ardsley-Park-Sound-Walk/.
+# Needs Pages turned on with "GitHub Actions" as its source (Settings > Pages). With a custom domain the site is
+# served from the root: drop WEB_BASE_URL below.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Its postinstall copies the map's worker, fonts and sprites and the shipped samples into apps/walker/public.
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Export the web walker
+        working-directory: apps/walker
+        env:
+          WEB_BASE_URL: /${{ github.event.repository.name }}
+        run: npx expo export --platform web
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/walker/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
