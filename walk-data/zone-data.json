@@ -321,8 +321,28 @@
   },
   {
    "type": "Feature",
-   "properties": {"id": "center-circle"},
+   "properties": {"id": "court-organ"},
    "geometry": {"type": "Point", "coordinates": [-75.150161, 40.12626]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "court-kick"},
+   "geometry": {"type": "Point", "coordinates": [-75.150268, 40.126232]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "court-bass"},
+   "geometry": {"type": "Point", "coordinates": [-75.15017, 40.126174]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "court-claps"},
+   "geometry": {"type": "Point", "coordinates": [-75.150153, 40.126346]}
+  },
+  {
+   "type": "Feature",
+   "properties": {"id": "court-hats"},
+   "geometry": {"type": "Point", "coordinates": [-75.150054, 40.126287]}
   },
   {
    "type": "Feature",

@@ -1,5 +1,6 @@
 import { noteMidi } from '../../music/scale';
-import basketballCourt, { CENTER_CIRCLE, LAYERS, layerLevel } from './index';
+import basketballCourt, { FULL_M, PART_POINTS, partLevel, SILENT_M } from './index';
+import { PARTS } from './voices';
 import { bassBar, bassNotes, bassScoop, hatBar, hatVelocity, kickBar, organBar, organNotes } from './pattern';
 
 const low = () => 0;
@@ -50,17 +51,14 @@ test('the kick is four on the floor, and four or six every fourth bar', () => {
   expect(kickBar(7, low)).toHaveLength(4);
 });
 
-test('the layers come in toward the center circle, the organ last', () => {
-  const order = (Object.keys(LAYERS) as (keyof typeof LAYERS)[]).sort((a, b) => LAYERS[b].silentM - LAYERS[a].silentM);
-  expect(order).toEqual(['hats', 'drums', 'bass', 'organ']);
-  expect(layerLevel('organ', 10)).toBe(0);
-  expect(layerLevel('hats', 10)).toBe(1);
-  for (const layer of order) {
-    expect(layerLevel(layer, 0)).toBe(1);
-    expect(layerLevel(layer, null)).toBe(0);
-  }
+test('a part is full near its point and silent from SILENT_M', () => {
+  expect(partLevel(FULL_M)).toBe(1);
+  expect(partLevel(SILENT_M)).toBe(0);
+  expect(partLevel(null)).toBe(0);
+  // Across the court from a neighbor (10.5 m), it still comes through.
+  expect(partLevel(10.5)).toBeGreaterThan(0.3);
 });
 
-test('the zone registers the center circle', () => {
-  expect(basketballCourt.points?.map((p) => p.id)).toEqual([CENTER_CIRCLE]);
+test('the zone registers a point for each part', () => {
+  expect(basketballCourt.points?.map((p) => p.id)).toEqual(PARTS.map((part) => PART_POINTS[part].id));
 });

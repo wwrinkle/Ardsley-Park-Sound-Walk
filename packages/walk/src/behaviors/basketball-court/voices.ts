@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { behindCutoffHz } from '../../music/direction';
 import { createRoom } from '../../music/room';
 import { createVoices, playPitchedSample, playSample, type Scoop } from '../../music/voices';
 import { clapBuffer } from '../../noise/clap';
@@ -20,43 +21,59 @@ const ROOM_DECAY_S = 2;
 const CLAP_SEND = 0.6;
 const CLAP_ROOM_DECAY_S = 7;
 
-// The lines that fade in, each with its own gain, as the walker nears the center circle (index.ts sets them).
-export type Layer = 'hats' | 'drums' | 'bass' | 'organ';
+// The court's parts, each played from its own point (index.ts).
+export const PARTS = ['organ', 'bass', 'kick', 'claps', 'hats'] as const;
+export type Part = (typeof PARTS)[number];
+
+// One part's way out: its distance level, then where its point is around the walker (muffled from behind, and
+// panned). Its room send is taken after these, so a fading part's reverb fades with it and comes from the same side.
+export type PartChannel = { level: Tone.Gain; filter: Tone.Filter; panner: Tone.Panner };
 
 // The zone's instruments: the rock organ and synth bass (the FluidR3 GM soundfont's), and synthesized hats, kick and
-// clap. Each layer plays through its gain, ahead of the rooms, so a fading layer's reverb fades with it.
+// clap, each part on its own channel.
 export default function createBasketballVoices(output: ZoneOutput) {
   const voices = createVoices();
-  const room = createRoom(ROOM_DECAY_S).connect(output);
-  const clapRoom = createRoom(CLAP_ROOM_DECAY_S).connect(output);
-  const nodes: { dispose(): unknown }[] = [room, clapRoom];
-  const gain = (level: number) => {
-    const node = new Tone.Gain(level);
+  const nodes: { dispose(): unknown }[] = [];
+  const own = <T extends { dispose(): unknown }>(node: T): T => {
     nodes.push(node);
     return node;
   };
+  const room = own(createRoom(ROOM_DECAY_S)).connect(output);
+  const clapRoom = own(createRoom(CLAP_ROOM_DECAY_S)).connect(output);
+  const sends: Partial<Record<Part, [number, Tone.ToneAudioNode]>> = {
+    organ: [ROOM_SEND, room],
+    hats: [ROOM_SEND, room],
+    claps: [CLAP_SEND, clapRoom],
+  };
 
-  const layers: Record<Layer, Tone.Gain> = { hats: gain(0), drums: gain(0), bass: gain(0), organ: gain(0) };
-  for (const layer of Object.values(layers)) layer.connect(output);
-  layers.organ.chain(gain(ROOM_SEND), room);
-  layers.hats.chain(gain(ROOM_SEND), room);
+  const channels = {} as Record<Part, PartChannel>;
+  for (const part of PARTS) {
+    const level = own(new Tone.Gain(0));
+    const filter = own(new Tone.Filter({ type: 'lowpass', frequency: behindCutoffHz(0), rolloff: -12 }));
+    const panner = own(new Tone.Panner(0));
+    level.chain(filter, panner, output);
+    const send = sends[part];
+    if (send) panner.chain(own(new Tone.Gain(send[0])), send[1]);
+    channels[part] = { level, filter, panner };
+  }
 
-  const organLevel = gain(ORGAN_LEVEL).connect(layers.organ);
+  const organLevel = own(new Tone.Gain(ORGAN_LEVEL)).connect(channels.organ.level);
   // The bass ducks under each kick.
-  const duck = gain(1).connect(layers.bass);
-  const bassLevel = gain(BASS_LEVEL).connect(duck);
-  const hatLevel = gain(HAT_LEVEL).connect(layers.hats);
-  const kickLevel = gain(KICK_LEVEL).connect(layers.drums);
-  const clapLevel = gain(CLAP_LEVEL).connect(layers.drums);
-  clapLevel.chain(gain(CLAP_SEND), clapRoom);
+  const duck = own(new Tone.Gain(1)).connect(channels.bass.level);
+  const bassLevel = own(new Tone.Gain(BASS_LEVEL)).connect(duck);
+  const hatLevel = own(new Tone.Gain(HAT_LEVEL)).connect(channels.hats.level);
+  const kickLevel = own(new Tone.Gain(KICK_LEVEL)).connect(channels.kick.level);
+  const clapLevel = own(new Tone.Gain(CLAP_LEVEL)).connect(channels.claps.level);
 
-  const hats: Record<HatKind, Tone.ToneAudioBuffer> = { closed: hatBuffer('closed'), open: hatBuffer('open') };
-  const kick = kickBuffer();
-  const clap = clapBuffer();
-  nodes.push(hats.closed, hats.open, kick, clap);
+  const hats: Record<HatKind, Tone.ToneAudioBuffer> = {
+    closed: own(hatBuffer('closed')),
+    open: own(hatBuffer('open')),
+  };
+  const kick = own(kickBuffer());
+  const clap = own(clapBuffer());
 
   return {
-    layers,
+    channels,
     organ(midi: number, holdS: number, time: number, scoop: Scoop) {
       playPitchedSample(voices, 'rock_organ', midi, organLevel, time, holdS, scoop);
     },
@@ -70,7 +87,10 @@ export default function createBasketballVoices(output: ZoneOutput) {
     },
     kick(time: number) {
       playSample(voices, kick, 1, kickLevel, time, null);
-      // Down in 5 ms (so it doesn't click), and back up over the duck's attack.
+    },
+    // The bass's duck, on every kick, heard or not: down in 5 ms (so it doesn't click), and back up over the duck's
+    // attack.
+    duck(time: number) {
       duck.gain.setValueAtTime(1, time);
       duck.gain.linearRampToValueAtTime(1 - DUCK.depth, time + 0.005);
       duck.gain.linearRampToValueAtTime(1, time + DUCK.attackS);
