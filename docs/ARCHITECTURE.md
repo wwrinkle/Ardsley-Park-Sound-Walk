@@ -487,7 +487,7 @@ packages/walk/   src/: the zones (behaviors/, one folder each) and what they sha
                  Tone.js); samples/ (loading, and which ship); debug/ (zone debug); walkArea. Bundled sample packs in
                  samples/. No RN imports of its own
 walk-data/       the walk's data (section 5.3)
-scripts/         sideloading, park labels, zone-debug clips, soundfont samples, licenses.mjs, preview-zone.mjs
+scripts/         sideloading, park labels, zone-debug clips, soundfont samples, licenses.mjs, preview-zone.mjs, icons.mjs
 ```
 
 The audio library (rn-web-audio-compat) stays a separate repo, consumed as a dependency.

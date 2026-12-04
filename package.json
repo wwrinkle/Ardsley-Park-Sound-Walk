@@ -19,7 +19,8 @@
     "ios:fetch-ipa": "bash scripts/fetch-ipa.sh",
     "sideload:install": "bash scripts/sideload-install.sh",
     "walk-data:park-labels": "node scripts/fetch-park-labels.mjs",
-    "zone": "node scripts/preview-zone.mjs"
+    "zone": "node scripts/preview-zone.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {
     "prettier": "3.10.1"

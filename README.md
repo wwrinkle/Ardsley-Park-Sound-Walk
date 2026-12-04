@@ -115,6 +115,7 @@ Run from the repo root with `npm run <script>`.
 | `ios:fetch-ipa`         | Downloads the unsigned `.ipa` from the latest successful iOS build workflow run on `main` into `build/ipa/`.                  |
 | `sideload:install`      | Opens Impactor to sign the downloaded `.ipa` and install it on a USB-connected iPhone.                                        |
 | `walk-data:park-labels` | Fetches labels for the park's sports fields and playgrounds from OpenStreetMap into `walk-data/park-labels.json`.             |
+| `icons`                 | Regenerates the walker's app icons and web favicon (`apps/walker/assets/`) from the drawing in `scripts/icons.mjs`.           |
 
 ## Docs
 
