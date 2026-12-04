@@ -29,8 +29,8 @@ Tone.js) starts, changes and fades with the GPS position, the walker's speed and
 app is a local web tool for drawing the zones and placing their points; it saves them into `walk-data/`, which is
 bundled into the walker at build time.
 
-On iOS and Android, Tone.js runs on react-native-audio-api, through rn-web-audio-compat, which supplies the Web Audio
-API that React Native lacks. On the web, the browser's own Web Audio API is used and the same zone code plays
+On iOS and Android, Tone.js runs on react-native-audio-api, through rn-web-audio-compat, a library created for this
+project that supplies the Web Audio API React Native lacks. On the web, the browser's own Web Audio API is used and the same zone code plays
 unchanged.
 
 ```mermaid
@@ -83,7 +83,7 @@ The full architecture, the hard rules for audio code and the status of each part
 - [React Native](https://github.com/react/react-native)
 - [Expo](https://github.com/expo/expo)
 - [react-native-audio-api](https://github.com/software-mansion/react-native-audio-api)
-- [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat)
+- [rn-web-audio-compat](https://github.com/wwrinkle/rn-web-audio-compat) (created for this project)
 - [Tone.js](https://github.com/Tonejs/Tone.js)
 - [Tonal](https://github.com/tonaljs/tonal)
 - [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js)
@@ -94,7 +94,7 @@ The full architecture, the hard rules for audio code and the status of each part
 
 #### Note about Strudel
 
-The project was first conceived with [Strudel](https://strudel.cc) as its music layer. Its AGPL license was a problem in one place only: the iOS App Store, whose terms conflict with the AGPL. Out of respect for that license, I moved the app to Tone.js. I still sketch zones' music in Strudel, but the app itself shares no code with it.
+The project was first conceived with [Strudel](https://strudel.cc) as its music layer. Its AGPL license was a problem in one place only: the iOS App Store, whose terms conflict with the AGPL. Out of respect for that license, I moved the app to Tone.js. I still sketch zones' music in Strudel, but the app itself shares no code with it. Go check it out it, it's a lot of fun. Don't put it on the iOS App Store though.
 
 ## Scripts
 
