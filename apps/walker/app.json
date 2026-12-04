@@ -22,8 +22,7 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED"
-      ],
-      "package": "com.anonymous.ardsleyparksoundwalk"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
