@@ -8,6 +8,8 @@ const SOURCE_URL = 'https://github.com/wwrinkle/Ardsley-Park-Sound-Walk';
 const WEB = Platform.OS === 'web';
 
 const SIGN = require('../assets/ardsley-park-sign.jpg');
+// The app icon (scripts/icons.mjs), beside the title.
+const ICON = require('../assets/icon.png');
 
 const LEAD =
   'Put your headphones in, pocket your phone and walk. A bed of noise and distant bells, louder on humid days, gives ' +
@@ -134,9 +136,14 @@ function Hero({ c, children }: { c: Colors; children?: ReactNode }) {
           accessibilityLabel="The Ardsley Park sign: Abington Township, Ardsley Walking Path"
         />
       </View>
-      <Text style={[styles.title, { color: c.fg }]} accessibilityRole="header">
-        Ardsley Park Sound Walk
-      </Text>
+      <View style={styles.titleRow}>
+        {/* Decorative: the title beside it says the same. Sized explicitly, as on web an Image takes the asset's
+            size (1024 px) otherwise. */}
+        <Image source={ICON} style={styles.icon} accessible={false} />
+        <Text style={[styles.title, { color: c.fg }]} accessibilityRole="header">
+          Ardsley Park Sound Walk
+        </Text>
+      </View>
       <Text style={[styles.lead, { color: c.fg }]}>{LEAD}</Text>
       {children}
     </>
@@ -229,7 +236,9 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 640, gap: 18 },
   photo: { width: '100%', aspectRatio: 1400 / 933, borderRadius: 12, overflow: 'hidden' },
   photoImage: { width: '100%', height: '100%' },
-  title: { fontSize: 30, fontWeight: '700', marginTop: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 },
+  icon: { width: 52, height: 52, borderRadius: 12 },
+  title: { flexShrink: 1, fontSize: 30, fontWeight: '700' },
   lead: { fontSize: 19, lineHeight: 28 },
   body: { fontSize: 16, lineHeight: 24 },
   facts: { gap: 10 },
