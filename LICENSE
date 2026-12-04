@@ -32,9 +32,5 @@ The MIT license above covers this repository's code, except for:
   (packages/walk/src/behaviors/index.ts and types.ts) is under MIT.
 - The map data and zone outlines in walk-data/: OpenStreetMap data under the
   Open Database License; see walk-data/LICENSE.md.
-- The photo apps/walker/assets/ardsley-park-sign.jpg: (c) Abington Township,
-  PA, all rights reserved, from the township's Ardsley Park page
-  (https://www.abingtonpa.gov/Facilities/Facility/Details/Ardsley-Park-5).
-  It is not covered by this license or any other in this repository.
 - The instrument samples, voice clips and map icons, each under its own
   license; see docs/SAMPLES.md and the LICENSE.md files next to them.

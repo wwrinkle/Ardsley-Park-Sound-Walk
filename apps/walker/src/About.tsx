@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const SOURCE_URL = 'https://github.com/wwrinkle/Ardsley-Park-Sound-Walk';
 const WEB = Platform.OS === 'web';
 
-const SIGN = require('../assets/ardsley-park-sign.jpg');
 // The app icon (scripts/icons.mjs), beside the title.
 const ICON = require('../assets/icon.png');
 
@@ -126,16 +125,6 @@ function Links({ onLicenses, c }: { onLicenses: () => void; c: Colors }) {
 function Hero({ c, children }: { c: Colors; children?: ReactNode }) {
   return (
     <>
-      {/* The box keeps the photo's shape. On web an Image takes its size from the asset (1400 px wide) unless it's
-          given one, so it fills the box explicitly. */}
-      <View style={styles.photo}>
-        <Image
-          source={SIGN}
-          style={styles.photoImage}
-          resizeMode="cover"
-          accessibilityLabel="The Ardsley Park sign: Abington Township, Ardsley Walking Path"
-        />
-      </View>
       <View style={styles.titleRow}>
         {/* Decorative: the title beside it says the same. Sized explicitly, as on web an Image takes the asset's
             size (1024 px) otherwise. */}
@@ -234,9 +223,7 @@ export function AboutModal({
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 20, alignItems: 'center' },
   column: { width: '100%', maxWidth: 640, gap: 18 },
-  photo: { width: '100%', aspectRatio: 1400 / 933, borderRadius: 12, overflow: 'hidden' },
-  photoImage: { width: '100%', height: '100%' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   icon: { width: 52, height: 52, borderRadius: 12 },
   title: { flexShrink: 1, fontSize: 30, fontWeight: '700' },
   lead: { fontSize: 19, lineHeight: 28 },
