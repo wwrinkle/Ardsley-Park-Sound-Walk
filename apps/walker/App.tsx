@@ -10,8 +10,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { boundsCenter, unitSystemForLocale, type UnitSystem } from '@sound-walk/core';
-import { SoundMap, type MapView } from '@sound-walk/map';
+import { boundsCenter, unitSystemForLocale, type UnitSystem } from '@ardsley-park-sound-walk/core';
+import { SoundMap, type MapView } from '@ardsley-park-sound-walk/map';
 import {
   activePointIds,
   PARK_LABELS,
@@ -27,7 +27,7 @@ import {
   WEATHER_STATION,
   type Overrides,
   type ZoneDebug,
-} from '@sound-walk/walk';
+} from '@ardsley-park-sound-walk/walk';
 import type { FeatureCollection } from 'geojson';
 import zoneData from '../../walk-data/zone-data.json';
 import { audioNeedsGesture } from './src/audioGate';

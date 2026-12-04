@@ -1,7 +1,7 @@
 // The GPS fix in use on native (docs/ARCHITECTURE.md, section 5.1), after shouldUseFix drops poor fixes. Web has no
-// GPS: the fix stays null and the position is the pin (an override in useWalk from @sound-walk/walk).
+// GPS: the fix stays null and the position is the pin (an override in useWalk from @ardsley-park-sound-walk/walk).
 import { useEffect, useRef, useState } from 'react';
-import { shouldUseFix, type Fix } from '@sound-walk/core';
+import { shouldUseFix, type Fix } from '@ardsley-park-sound-walk/core';
 import { HAS_GPS, startGps } from './gps';
 
 export { HAS_GPS };

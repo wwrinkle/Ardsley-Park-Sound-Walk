@@ -65,4 +65,4 @@ for (const scale of [1, 2]) {
   fs.writeFileSync(path.join(SPRITES, `walk${suffix}.spritepng`), png);
   fs.writeFileSync(path.join(SPRITES, `walk${suffix}.json`), JSON.stringify(index) + '\n');
 }
-console.log(`[@sound-walk/map] walk sprite written: ${Object.keys(ICONS).join(', ')}`);
+console.log(`[@ardsley-park-sound-walk/map] walk sprite written: ${Object.keys(ICONS).join(', ')}`);

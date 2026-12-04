@@ -24,4 +24,4 @@ for (const file of files) {
   fs.copyFileSync(path.join(packs, file), path.join(dest, file));
 }
 
-console.log(`[@sound-walk/walk] ${files.length - 1} samples copied to ${dest}`);
+console.log(`[@ardsley-park-sound-walk/walk] ${files.length - 1} samples copied to ${dest}`);

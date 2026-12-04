@@ -1,4 +1,4 @@
-import type { Zone } from '@sound-walk/core';
+import type { Zone } from '@ardsley-park-sound-walk/core';
 import {
   BEHAVIORS,
   type Behavior,

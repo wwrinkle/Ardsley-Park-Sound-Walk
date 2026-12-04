@@ -9,8 +9,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Marker, type GeoJSONSource, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import type { LngLat } from '@sound-walk/core';
-import { BEHAVIORS } from '@sound-walk/walk';
+import type { LngLat } from '@ardsley-park-sound-walk/core';
+import { BEHAVIORS } from '@ardsley-park-sound-walk/walk';
 import type { Draft, DraftZone, ZoneDraft } from './useZoneDraft';
 
 // The zone being edited, by id.

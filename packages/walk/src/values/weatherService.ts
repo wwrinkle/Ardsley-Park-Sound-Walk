@@ -5,7 +5,7 @@
 // It refetches when it's given a position and the last reading is stale, not on a timer: plain timers freeze on Android
 // with the screen locked, but position updates keep coming. One fetch at a time; a failed fetch (offline, say) keeps
 // the last reading and retries sooner. The walk never waits on the weather.
-import { distanceMeters, fetchWeather, type LngLat, type Weather } from '@sound-walk/core';
+import { distanceMeters, fetchWeather, type LngLat, type Weather } from '@ardsley-park-sound-walk/core';
 
 // Open-Meteo updates every 15 minutes; the station reports hourly, plus extra reports when the weather changes.
 export const WEATHER_MAX_AGE_MS = 10 * 60 * 1000;

@@ -35,7 +35,7 @@ export function LicensesModal({ visible, onClose, dark }: { visible: boolean; on
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <Text style={[styles.intro, { color: muted }]}>
-              Sound Walk is built with the sounds, map data and open-source software below.
+              Ardsley Park Sound Walk is built with the sounds, map data and open-source software below.
             </Text>
           }
           renderItem={({ item }) => (

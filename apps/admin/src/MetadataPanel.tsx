@@ -1,10 +1,10 @@
 // The metadata tab (docs/ARCHITECTURE.md, section 5.1): the DOM twin of the walker's MetadataPanel
-// (apps/walker/src/MetadataPanel.tsx), drawn from the same useMetadata rows (@sound-walk/walk), which hold all the logic.
+// (apps/walker/src/MetadataPanel.tsx), drawn from the same useMetadata rows (@ardsley-park-sound-walk/walk), which hold all the logic.
 // Every value is an input; an edited one is tinted with a bar at its left, and offers to revert to the live value,
 // which it shows. Edits last for the session only.
 import { useState } from 'react';
-import type { LngLat } from '@sound-walk/core';
-import type { ChoiceRow, MetadataRow, NumberRow, PositionRow, UnitToggle } from '@sound-walk/walk';
+import type { LngLat } from '@ardsley-park-sound-walk/core';
+import type { ChoiceRow, MetadataRow, NumberRow, PositionRow, UnitToggle } from '@ardsley-park-sound-walk/walk';
 
 export function MetadataPanel({ rows, note }: { rows: MetadataRow[]; note?: string | null }) {
   return (

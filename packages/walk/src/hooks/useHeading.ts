@@ -1,7 +1,7 @@
 // The way the walker is walking (trackHeading in packages/core/src/heading.ts), stepped on with every new position:
 // GPS, or the pin when it's moved. Null until they've walked a few meters; losing the position clears it.
 import { useState } from 'react';
-import { NO_HEADING, trackHeading, type HeadingState, type LngLat } from '@sound-walk/core';
+import { NO_HEADING, trackHeading, type HeadingState, type LngLat } from '@ardsley-park-sound-walk/core';
 
 type Tracked = { position: LngLat | null; state: HeadingState };
 

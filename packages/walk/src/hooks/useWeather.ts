@@ -2,7 +2,7 @@
 // changes. The service owns the reading and the fetching, so nothing here depends on how often the component mounts
 // (StrictMode mounts twice): subscribing and update() are both safe to repeat.
 import { useEffect, useSyncExternalStore } from 'react';
-import type { LngLat } from '@sound-walk/core';
+import type { LngLat } from '@ardsley-park-sound-walk/core';
 import type { WeatherService, WeatherState } from '../values/weatherService';
 
 export function useWeather(service: WeatherService, position: LngLat | null): WeatherState {

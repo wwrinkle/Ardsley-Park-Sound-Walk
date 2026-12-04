@@ -6,7 +6,7 @@ import type {
   StyleSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
-import { insetPolygons, type LngLat, type Ring } from '@sound-walk/core';
+import { insetPolygons, type LngLat, type Ring } from '@ardsley-park-sound-walk/core';
 
 export const OVERLAY_SOURCE = 'walk';
 export const ZONES_SOURCE = 'zones';
@@ -119,7 +119,7 @@ export type MapAssets = {
 export type WalkStyleOptions = {
   tilesUrl: string;
   overlay: FeatureCollection;
-  // Normalized zone data (parseZoneData's geojson from @sound-walk/core): zones with counter-clockwise rings and
+  // Normalized zone data (parseZoneData's geojson from @ardsley-park-sound-walk/core): zones with counter-clockwise rings and
   // softEdge filled in, and distance points.
   zones?: FeatureCollection;
   parkLabels?: FeatureCollection;
@@ -135,7 +135,7 @@ const SOFT_EDGE_STEPS = 6;
 const SOFT_EDGE_BASE_OPACITY = 0.05;
 
 // The soft edges drawn as geometry: each soft-edged zone shrunk by 1/6, 2/6 ... of its soft edge (insetPolygons from
-// @sound-walk/core: the outline moves in and the holes grow), so the shading follows the zone's shape, round its
+// @ardsley-park-sound-walk/core: the outline moves in and the holes grow), so the shading follows the zone's shape, round its
 // holes too, and never leaves it.
 export function softEdgeFeatures(zones: FeatureCollection | undefined): FeatureCollection {
   const features: Feature<MultiPolygon>[] = [];

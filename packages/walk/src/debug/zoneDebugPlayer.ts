@@ -1,5 +1,5 @@
 // Plays the zone debug's events (zoneDebug.ts) on the transport, a half second at a time.
-import type { Zone } from '@sound-walk/core';
+import type { Zone } from '@ardsley-park-sound-walk/core';
 import * as Tone from 'tone';
 import { createVoices, playSample } from '../music/voices';
 import { sampleClip } from '../samples';

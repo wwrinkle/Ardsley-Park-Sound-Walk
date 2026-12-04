@@ -6,13 +6,18 @@
 // would reload the page on every save and stop the music: that's why the mixer takes the behaviors as an argument,
 // and why this imports the walk package's single-module entry points (its package.json `exports`) rather than its
 // index, which loads the walk's own playback and so the behaviors.
-import { parseZoneData, type Zone } from '@sound-walk/core';
-import { BEHAVIORS, type Behavior } from '@sound-walk/walk/behaviors';
-import { createZoneMixer } from '@sound-walk/walk/mixer';
-import { loadSamples } from '@sound-walk/walk/samples';
-import { SAMPLE_FILES } from '@sound-walk/walk/sample-files';
-import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@sound-walk/walk/preview-values';
-import { setOutputMuted, startWalkAudio, toneMixerAudio, walkTransport } from '@sound-walk/walk/tone-audio';
+import { parseZoneData, type Zone } from '@ardsley-park-sound-walk/core';
+import { BEHAVIORS, type Behavior } from '@ardsley-park-sound-walk/walk/behaviors';
+import { createZoneMixer } from '@ardsley-park-sound-walk/walk/mixer';
+import { loadSamples } from '@ardsley-park-sound-walk/walk/samples';
+import { SAMPLE_FILES } from '@ardsley-park-sound-walk/walk/sample-files';
+import { DEFAULT_CONTROLS, previewValues, type PreviewControls } from '@ardsley-park-sound-walk/walk/preview-values';
+import {
+  setOutputMuted,
+  startWalkAudio,
+  toneMixerAudio,
+  walkTransport,
+} from '@ardsley-park-sound-walk/walk/tone-audio';
 
 export type PreviewStatus = 'stopped' | 'starting' | 'playing';
 
@@ -178,7 +183,7 @@ function swapBehaviors(behaviors: readonly Behavior[]) {
 
 if (import.meta.hot) {
   let waitingForSwap = false;
-  import.meta.hot.accept('@sound-walk/walk/behaviors', (module) => {
+  import.meta.hot.accept('@ardsley-park-sound-walk/walk/behaviors', (module) => {
     // No module: it threw as it loaded, which vite:afterUpdate reports.
     if (!module) return;
     waitingForSwap = false;
@@ -194,8 +199,8 @@ if (import.meta.hot) {
     set({ error: 'The saved code failed to load (see the browser console). Still playing the last version.' });
   });
   // Ctrl+Shift+B in VS Code, with this page open (scripts/preview-zone.mjs).
-  import.meta.hot.on('sound-walk:preview-zone', ({ id, zone }: { id: string; zone: string | null }) => {
-    import.meta.hot?.send('sound-walk:preview-ack', { id });
+  import.meta.hot.on('ardsley-park-sound-walk:preview-zone', ({ id, zone }: { id: string; zone: string | null }) => {
+    import.meta.hot?.send('ardsley-park-sound-walk:preview-ack', { id });
     if (zone && state.behaviors.some((b) => b.id === zone)) preview.solo(zone);
   });
 }

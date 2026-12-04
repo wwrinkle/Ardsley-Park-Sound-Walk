@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import { boundsCenter, unitSystemForLocale, type LngLat, type UnitSystem } from '@sound-walk/core';
-import { SoundMap } from '@sound-walk/map';
+import { boundsCenter, unitSystemForLocale, type LngLat, type UnitSystem } from '@ardsley-park-sound-walk/core';
+import { SoundMap } from '@ardsley-park-sound-walk/map';
 import {
   activePointIds,
   PARK_LABELS,
@@ -19,7 +19,7 @@ import {
   WALK_BOUNDS,
   WALK_OVERLAY,
   WEATHER_STATION,
-} from '@sound-walk/walk';
+} from '@ardsley-park-sound-walk/walk';
 import tilesPath from '../../../walk-data/map.pmtiles?url';
 import { LicensesPanel } from './LicensesPanel';
 import { MetadataPanel } from './MetadataPanel';

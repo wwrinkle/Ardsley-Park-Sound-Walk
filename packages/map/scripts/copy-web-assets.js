@@ -39,4 +39,6 @@ for (const [stored, served] of Object.entries(SPRITE_NAMES)) {
   fs.renameSync(path.resolve(publicDir, 'sprites', stored), path.resolve(publicDir, 'sprites', served));
 }
 
-console.log(`[@sound-walk/map] maplibre-gl worker, glyphs and sprites copied to ${path.resolve(publicDir)}`);
+console.log(
+  `[@ardsley-park-sound-walk/map] maplibre-gl worker, glyphs and sprites copied to ${path.resolve(publicDir)}`,
+);

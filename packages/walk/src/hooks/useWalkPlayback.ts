@@ -14,7 +14,7 @@
 // Muting silences the output and nothing else: the transport keeps playing (so the audio session and Android's
 // playback service stay up, and the music is where it should be when unmuted).
 import { useEffect, useSyncExternalStore } from 'react';
-import type { Zone } from '@sound-walk/core';
+import type { Zone } from '@ardsley-park-sound-walk/core';
 import { SAMPLE_FILES } from '../samples/sampleFiles';
 import { walkPlayback } from '../playback/tonePlayback';
 import type { WalkValues } from '../values/walkValues';

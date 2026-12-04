@@ -4,9 +4,9 @@
 // The task must be defined when the bundle loads, before the app mounts, so this module defines it on import.
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import type { Fix } from '@sound-walk/core';
+import type { Fix } from '@ardsley-park-sound-walk/core';
 
-const TASK = 'sound-walk-position';
+const TASK = 'ardsley-park-sound-walk-position';
 
 const listeners = new Set<(fix: Fix) => void>();
 
@@ -43,7 +43,7 @@ export async function startGps(onFix: (fix: Fix) => void): Promise<() => Promise
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
-        notificationTitle: 'Sound Walk',
+        notificationTitle: 'Ardsley Park Sound Walk',
         notificationBody: 'Following your walk',
         killServiceOnDestroy: true,
       },

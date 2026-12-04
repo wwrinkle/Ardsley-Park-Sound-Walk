@@ -74,7 +74,7 @@ voices fine-tuned from it inherit that.
    (`samples: () => ({ marimba: bassEvents().map((e) => e.midi), kit: ['kick', 'gate_creak'] })`). Derive the notes
    from the zone's own events, as the playground and tennis courts do, so they can't drift. Play them with
    `pitchedSample(pack, midi)` or `sampleClip(pack, 'kick')` (`packages/walk/src/samples/index.ts`).
-5. **`npm run ship-samples -w @sound-walk/walk`** writes the maps of the files that ship (`sampleFiles.ts`,
+5. **`npm run ship-samples -w @ardsley-park-sound-walk/walk`** writes the maps of the files that ship (`sampleFiles.ts`,
    `sampleFiles.native.ts`). The rest of the pack stays in the repo but is never bundled or loaded. Its test fails
    while the maps are stale.
 6. **`npm install`** (or `npm run licenses`) refreshes the apps' license lists; `npm test` fails while they are stale.

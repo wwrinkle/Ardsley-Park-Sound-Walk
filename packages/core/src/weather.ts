@@ -100,7 +100,10 @@ export function stationUrl(stationId: string): string {
 }
 
 // The NWS asks for an identifying User-Agent. Browsers don't let pages set it and send their own, which it accepts.
-const NWS_HEADERS = { Accept: 'application/geo+json', 'User-Agent': 'SoundWalk (github.com/wwrinkle/Sound_Walk)' };
+const NWS_HEADERS = {
+  Accept: 'application/geo+json',
+  'User-Agent': 'ArdsleyParkSoundWalk (github.com/wwrinkle/Ardsley-Park-Sound-Walk)',
+};
 
 async function getJson(url: string, fetchFn: typeof fetch, init?: RequestInit): Promise<unknown> {
   const response = await fetchFn(url, init);

@@ -1,7 +1,7 @@
 // The walker's average speed over the last few seconds of fixes (trackSpeed in packages/core/src/speed.ts), stepped
 // on with every new fix. Null until a fix has a speed, and on web, which has no GPS.
 import { useState } from 'react';
-import { NO_SPEED, trackSpeed, type Fix, type SpeedState } from '@sound-walk/core';
+import { NO_SPEED, trackSpeed, type Fix, type SpeedState } from '@ardsley-park-sound-walk/core';
 
 type Tracked = { fix: Fix | null; state: SpeedState };
 

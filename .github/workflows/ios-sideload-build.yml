@@ -65,10 +65,10 @@ jobs:
           APP_PATH=$(find build/Build/Products -maxdepth 2 -name "*.app" | head -n1)
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          zip -r "$GITHUB_WORKSPACE/SoundWalk-unsigned.ipa" Payload
+          zip -r "$GITHUB_WORKSPACE/ArdsleyParkSoundWalk-unsigned.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SoundWalk-unsigned-ipa
-          path: SoundWalk-unsigned.ipa
+          name: ArdsleyParkSoundWalk-unsigned-ipa
+          path: ArdsleyParkSoundWalk-unsigned.ipa
           retention-days: 14

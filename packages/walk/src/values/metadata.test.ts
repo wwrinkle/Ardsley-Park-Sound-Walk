@@ -1,4 +1,4 @@
-import type { UnitSystem, Weather } from '@sound-walk/core';
+import type { UnitSystem, Weather } from '@ardsley-park-sound-walk/core';
 import { metadataRows, type ChoiceRow, type MetadataRow, type NumberRow, type PositionRow } from './metadata';
 import { applyOverrides, isEdited, withOverride, type Overrides, type WalkValues } from './walkValues';
 

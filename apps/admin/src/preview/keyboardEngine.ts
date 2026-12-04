@@ -9,9 +9,9 @@
 // A voice is any function of a zone's voices.ts whose parameters are `midi` and `time`, and optionally `holdS`
 // (read from its source, so this follows the names the voices use). It takes no velocity, and its length is fixed as
 // the note starts, so key releases are ignored: the hold control sets every note's length.
-import { loadSamples, nearestRecording, sampleNoteMidi, type SampleFiles } from '@sound-walk/walk/samples';
-import { SAMPLE_FILES } from '@sound-walk/walk/sample-files';
-import { startWalkAudio } from '@sound-walk/walk/tone-audio';
+import { loadSamples, nearestRecording, sampleNoteMidi, type SampleFiles } from '@ardsley-park-sound-walk/walk/samples';
+import { SAMPLE_FILES } from '@ardsley-park-sound-walk/walk/sample-files';
+import { startWalkAudio } from '@ardsley-park-sound-walk/walk/tone-audio';
 import * as Tone from 'tone';
 
 type ZoneVoices = { dispose(): unknown } & Record<string, unknown>;

@@ -15,7 +15,7 @@ import {
   type PrecipitationType,
   type Quantity,
   type UnitSystem,
-} from '@sound-walk/core';
+} from '@ardsley-park-sound-walk/core';
 import type { Walk } from '../hooks/useWalk';
 
 type RowBase = {

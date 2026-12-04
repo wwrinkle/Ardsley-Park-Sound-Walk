@@ -1,6 +1,6 @@
 // What the rich view's map shows at the walk's points (docs/ARCHITECTURE.md, section 5.1): the distance to each
 // active distance point, on its line, and each lap point's lap count, above it. Shared by the walker and the admin.
-import { formatDistance, type DistancePoint, type UnitSystem } from '@sound-walk/core';
+import { formatDistance, type DistancePoint, type UnitSystem } from '@ardsley-park-sound-walk/core';
 import type { WalkValues } from './walkValues';
 
 // The points lines are drawn to: global points, and the points of the zones playing.

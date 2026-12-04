@@ -2,7 +2,7 @@
 // parsing walk-data/zone-data.json against the registered zones (the behavior files). The walker bundles the zone data;
 // the admin loads it from its dev server, so it can save it.
 import type { FeatureCollection } from 'geojson';
-import { parseZoneData, type Bounds, type ParsedZoneData } from '@sound-walk/core';
+import { parseZoneData, type Bounds, type ParsedZoneData } from '@ardsley-park-sound-walk/core';
 import parkLabels from '../../../walk-data/park-labels.json';
 import { BEHAVIORS } from './behaviors';
 

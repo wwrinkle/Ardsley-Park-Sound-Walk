@@ -16,7 +16,7 @@ const COPY_SAMPLES = path.resolve(import.meta.dirname, '../../packages/walk/scri
 // zones and formats it (formatZoneData) before saving, so this only makes sure it is a GeoJSON FeatureCollection.
 function zoneDataEndpoint(): Plugin {
   return {
-    name: 'sound-walk-zone-data',
+    name: 'ardsley-park-sound-walk-zone-data',
     configureServer(server) {
       server.middlewares.use('/api/zone-data', (req, res) => {
         const reply = (status: number, body: string, type = 'text/plain') => {
@@ -56,13 +56,13 @@ function zoneDataEndpoint(): Plugin {
 }
 
 // POST /api/preview-zone { zone } (scripts/preview-zone.mjs, Ctrl+Shift+B in VS Code) tells an open zone preview page to
-// play that zone, and answers whether a page was there to hear it. GET says this is the Sound Walk server.
+// play that zone, and answers whether a page was there to hear it. GET says this is the Ardsley Park Sound Walk server.
 function previewZoneEndpoint(): Plugin {
   return {
-    name: 'sound-walk-preview-zone',
+    name: 'ardsley-park-sound-walk-preview-zone',
     configureServer(server) {
       const waiting = new Map<string, () => void>();
-      server.ws.on('sound-walk:preview-ack', ({ id }: { id: string }) => waiting.get(id)?.());
+      server.ws.on('ardsley-park-sound-walk:preview-ack', ({ id }: { id: string }) => waiting.get(id)?.());
       server.middlewares.use('/api/preview-zone', (req, res) => {
         const reply = (status: number, body: unknown) => {
           res.statusCode = status;
@@ -70,7 +70,7 @@ function previewZoneEndpoint(): Plugin {
           res.end(JSON.stringify(body));
         };
         if (req.method === 'GET') {
-          reply(200, { soundWalk: true });
+          reply(200, { ardsleyParkSoundWalk: true });
           return;
         }
         if (req.method !== 'POST') {
@@ -100,7 +100,7 @@ function previewZoneEndpoint(): Plugin {
           };
           const timer = setTimeout(() => done(false), 400);
           waiting.set(id, () => done(true));
-          server.ws.send('sound-walk:preview-zone', { id, zone });
+          server.ws.send('ardsley-park-sound-walk:preview-zone', { id, zone });
         });
       });
     },
@@ -115,7 +115,7 @@ const AUDIO_TYPES: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg
 
 function samplePacksEndpoint(): Plugin {
   return {
-    name: 'sound-walk-sample-packs',
+    name: 'ardsley-park-sound-walk-sample-packs',
     configureServer(server) {
       server.middlewares.use('/api/sample-packs', (req, res) => {
         const reply = (status: number, body: string | Buffer, type = 'text/plain') => {
@@ -157,14 +157,14 @@ function samplePacksEndpoint(): Plugin {
 }
 
 // The shipped samples in public/samples follow packages/walk's list of them (sampleFiles.ts, which
-// `npm run ship-samples -w @sound-walk/walk` writes): copied as the server or a build starts, and again whenever the
+// `npm run ship-samples -w @ardsley-park-sound-walk/walk` writes): copied as the server or a build starts, and again whenever the
 // list changes, then the server restarts, since it doesn't see files that appear in public/ while it runs.
 function shippedSamples(): Plugin {
   const copy = () => {
     execFileSync(process.execPath, [COPY_SAMPLES, path.resolve(import.meta.dirname, 'public')]);
   };
   return {
-    name: 'sound-walk-shipped-samples',
+    name: 'ardsley-park-sound-walk-shipped-samples',
     buildStart: copy,
     configureServer(server) {
       let timer: ReturnType<typeof setTimeout> | undefined;

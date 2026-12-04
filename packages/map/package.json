@@ -1,5 +1,5 @@
 {
-  "name": "@sound-walk/map",
+  "name": "@ardsley-park-sound-walk/map",
   "version": "0.0.0",
   "private": true,
   "main": "src/index.ts",
@@ -10,7 +10,7 @@
   "dependencies": {
     "@maplibre/maplibre-gl-style-spec": "26.4.4",
     "@protomaps/basemaps": "^5.7.2",
-    "@sound-walk/core": "*",
+    "@ardsley-park-sound-walk/core": "*",
     "maplibre-gl": "^6.11.2",
     "pmtiles": "^4.5.0"
   },

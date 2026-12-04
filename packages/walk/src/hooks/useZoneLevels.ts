@@ -2,7 +2,7 @@
 // packages/core/src/zones.ts). The pin is exact, so it gets none: moving it across an edge switches the zone right there.
 // Also returns the ids of the zones the walker is in, with the same dead band (for lap counting).
 import { useState } from 'react';
-import { trackZoneLevels, type LngLat, type Zone } from '@sound-walk/core';
+import { trackZoneLevels, type LngLat, type Zone } from '@ardsley-park-sound-walk/core';
 import type { PositionSource } from '../values/walkValues';
 
 // About the wander of a phone's GPS standing still in the open.

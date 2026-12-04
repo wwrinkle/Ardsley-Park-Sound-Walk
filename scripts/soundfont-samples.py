@@ -11,7 +11,7 @@ of time. For each recording ("zone") in the preset:
 
 Writes the whole preset to packages/walk/samples/<name>/<note>.wav, a pack. Only the recordings the zones play ship
 (packages/walk/src/samples/shipSamples.ts): list the notes a zone plays in its behavior's `samples`, then run
-`npm run ship-samples -w @sound-walk/walk` to update the maps samples.ts loads.
+`npm run ship-samples -w @ardsley-park-sound-walk/walk` to update the maps samples.ts loads.
 
 Add an instrument to INSTRUMENTS and re-run it. Needs ffmpeg, numpy and a connection (it downloads the presets). Record
 the soundfont's license in packages/walk/samples/LICENSES.md (docs/SAMPLES.md).
@@ -124,7 +124,7 @@ def main():
             notes.append((midi, note))
         print(f'{name}: {preset}, {len(notes)} recordings at {", ".join(n for _, n in sorted(notes))}')
 
-    print(f'wrote {OUT.relative_to(ROOT)}/; now run npm run ship-samples -w @sound-walk/walk')
+    print(f'wrote {OUT.relative_to(ROOT)}/; now run npm run ship-samples -w @ardsley-park-sound-walk/walk')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 {
-  "name": "sound-walk",
+  "name": "ardsley-park-sound-walk",
   "version": "1.0.0",
   "private": true,
   "workspaces": [
@@ -7,10 +7,10 @@
     "packages/*"
   ],
   "scripts": {
-    "walker": "npm -w @sound-walk/walker run start",
-    "walker:android": "npm -w @sound-walk/walker run android",
-    "walker:web": "npm -w @sound-walk/walker run web",
-    "admin": "npm -w @sound-walk/admin run dev",
+    "walker": "npm -w @ardsley-park-sound-walk/walker run start",
+    "walker:android": "npm -w @ardsley-park-sound-walk/walker run android",
+    "walker:web": "npm -w @ardsley-park-sound-walk/walker run web",
+    "admin": "npm -w @ardsley-park-sound-walk/admin run dev",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present && npm run licenses:check",

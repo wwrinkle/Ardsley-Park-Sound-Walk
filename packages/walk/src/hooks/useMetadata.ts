@@ -1,7 +1,7 @@
 // The metadata panel's rows (metadata.ts) for a walk, with each convertible row's unit choice. Every row starts in
 // `defaultUnits` (the locale's system) and switches on its own.
 import { useCallback, useMemo, useState } from 'react';
-import type { UnitSystem } from '@sound-walk/core';
+import type { UnitSystem } from '@ardsley-park-sound-walk/core';
 import { metadataRows, type MetadataRow } from '../values/metadata';
 import type { Walk } from './useWalk';
 

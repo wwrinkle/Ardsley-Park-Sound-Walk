@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Sound_Walk",
-    "slug": "Sound_Walk",
+    "name": "Ardsley Park Sound Walk",
+    "slug": "ardsley-park-sound-walk",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,7 +23,7 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
-      "package": "com.anonymous.Sound_Walk"
+      "package": "com.anonymous.ardsleyparksoundwalk"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,7 +35,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sound Walk plays music that changes as you walk through the park.",
+          "locationWhenInUsePermission": "Ardsley Park Sound Walk plays music that changes as you walk through the park.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": true

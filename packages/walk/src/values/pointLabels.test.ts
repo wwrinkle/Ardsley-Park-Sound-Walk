@@ -1,4 +1,4 @@
-import { LAP_DEFAULTS, type DistancePoint } from '@sound-walk/core';
+import { LAP_DEFAULTS, type DistancePoint } from '@ardsley-park-sound-walk/core';
 import { activePointIds, pointLabels } from './pointLabels';
 import type { WalkValues } from './walkValues';
 

@@ -4,7 +4,7 @@
 // The position is a value like the others: live from GPS, overridden by moving the pin. Reverting it goes back to GPS.
 // It is applied first, so the zone levels, distances, laps and weather follow the pin.
 import { useCallback, useMemo, useState } from 'react';
-import { pointDistances, type DistancePoint, type Fix, type LngLat, type Zone } from '@sound-walk/core';
+import { pointDistances, type DistancePoint, type Fix, type LngLat, type Zone } from '@ardsley-park-sound-walk/core';
 import { useAvgSpeed } from './useAvgSpeed';
 import { useHeading } from './useHeading';
 import { useLaps } from './useLaps';

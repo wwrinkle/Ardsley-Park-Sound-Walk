@@ -1,5 +1,5 @@
 {
-  "name": "@sound-walk/walk",
+  "name": "@ardsley-park-sound-walk/walk",
   "version": "0.0.0",
   "private": true,
   "main": "src/index.ts",
@@ -20,7 +20,7 @@
     "ship-samples": "SHIP_SAMPLES=1 jest src/samples/shipSamples.test.ts && node scripts/copy-web-assets.js ../../apps/walker/public"
   },
   "dependencies": {
-    "@sound-walk/core": "*",
+    "@ardsley-park-sound-walk/core": "*",
     "@tonaljs/tonal": "^4.10.0"
   },
   "peerDependencies": {

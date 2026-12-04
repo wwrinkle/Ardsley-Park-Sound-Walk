@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { Precipitation, PrecipitationType } from '@sound-walk/core';
+import type { Precipitation, PrecipitationType } from '@ardsley-park-sound-walk/core';
 import { createBrownBed } from '../../noise/brownBed';
 import { scaleMidi } from '../../music/scale';
 import { getTempIndex } from '../../music/weather';

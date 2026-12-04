@@ -2,8 +2,8 @@
 // Zones and points can't be added or removed here, only placed: select a zone to draw or reshape its polygon on the map,
 // set its soft edge, and place and drag its points. Each point's live distance and laps are shown as the behaviors get
 // them (context.points).
-import { LAP_DEFAULTS, type LapSettings } from '@sound-walk/core';
-import { BEHAVIORS, type PointDefinition, type WalkValues } from '@sound-walk/walk';
+import { LAP_DEFAULTS, type LapSettings } from '@ardsley-park-sound-walk/core';
+import { BEHAVIORS, type PointDefinition, type WalkValues } from '@ardsley-park-sound-walk/walk';
 import { parseNumber, useDraft } from './MetadataPanel';
 import type { EditMode, Selection } from './useZoneEditing';
 import type { Draft, DraftZone, ZoneDraft } from './useZoneDraft';

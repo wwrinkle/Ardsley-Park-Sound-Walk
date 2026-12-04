@@ -1,4 +1,4 @@
-import type { DistancePoint, Precipitation, Weather, Zone } from '@sound-walk/core';
+import type { DistancePoint, Precipitation, Weather, Zone } from '@ardsley-park-sound-walk/core';
 import { applyOverrides, isEdited, liveValues, valueAt, withOverride, type Overrides } from './walkValues';
 
 const zone = (id: string): Zone => ({ id, name: id, softEdge: 0, ring: [], holes: [] });

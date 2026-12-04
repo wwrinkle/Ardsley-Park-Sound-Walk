@@ -6,7 +6,7 @@
 // start() and stop() are safe to repeat and to interleave: a stop() while a start is still loading wins, and the
 // start after it (StrictMode's second mount) picks the load up where it is instead of loading again. The scene and
 // the mute are kept, so whatever was asked for last is what plays once the engine is up.
-import type { Zone } from '@sound-walk/core';
+import type { Zone } from '@ardsley-park-sound-walk/core';
 import type { WalkValues } from '../values/walkValues';
 import type { ZoneDebug } from '../debug/zoneDebug';
 

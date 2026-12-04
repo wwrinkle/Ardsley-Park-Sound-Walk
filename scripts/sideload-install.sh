@@ -14,7 +14,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMPACTOR="${IMPACTOR:-$HOME/Impactor-linux-x86_64.appimage}"
-IPA="$REPO_ROOT/build/ipa/SoundWalk-unsigned.ipa"
+IPA="$REPO_ROOT/build/ipa/ArdsleyParkSoundWalk-unsigned.ipa"
 
 if [ ! -x "$IMPACTOR" ]; then
   echo "Impactor not found at $IMPACTOR. Download the Linux AppImage from" >&2

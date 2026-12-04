@@ -6,7 +6,7 @@ set -euo pipefail
 # install via sideload:install. Lands at build/ipa/, gitignored.
 
 DEST_DIR="build/ipa"
-ARTIFACT="SoundWalk-unsigned-ipa"
+ARTIFACT="ArdsleyParkSoundWalk-unsigned-ipa"
 
 RUN_ID=$(gh run list --workflow ios-sideload-build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
 
@@ -18,4 +18,4 @@ fi
 rm -rf "$DEST_DIR"
 gh run download "$RUN_ID" --name "$ARTIFACT" --dir "$DEST_DIR"
 
-echo "Downloaded .ipa from run $RUN_ID to $DEST_DIR/SoundWalk-unsigned.ipa"
+echo "Downloaded .ipa from run $RUN_ID to $DEST_DIR/ArdsleyParkSoundWalk-unsigned.ipa"

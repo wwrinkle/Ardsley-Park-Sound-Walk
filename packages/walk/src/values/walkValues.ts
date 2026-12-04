@@ -16,7 +16,7 @@
 //   laps:<point id>             completed laps around a lap point
 //   lapProgress:<point id>      how far round the lap in progress is, 0 to 1
 //   weather:<field>             one of WEATHER_FIELDS (precipitation takes a Precipitation, or null for dry)
-import type { DistancePoint, LapCount, LngLat, Precipitation, Weather, Zone } from '@sound-walk/core';
+import type { DistancePoint, LapCount, LngLat, Precipitation, Weather, Zone } from '@ardsley-park-sound-walk/core';
 
 export type LapValue = { laps: number; progress: number; counting: boolean };
 

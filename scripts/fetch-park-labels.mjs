@@ -30,7 +30,7 @@ const query =
 const res = await fetch('https://overpass-api.de/api/interpreter', {
   method: 'POST',
   // Overpass refuses requests without an identifying User-Agent.
-  headers: { 'User-Agent': 'SoundWalk-walk-data/1.0 (fetch-park-labels.mjs)' },
+  headers: { 'User-Agent': 'ArdsleyParkSoundWalk-walk-data/1.0 (fetch-park-labels.mjs)' },
   body: new URLSearchParams({ data: query }),
 });
 if (!res.ok) throw new Error(`Overpass: HTTP ${res.status} ${await res.text()}`);

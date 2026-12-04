@@ -5,7 +5,9 @@ import licenses from './licenses.json';
 export function LicensesPanel() {
   return (
     <div className="rows">
-      <p className="small muted">Sound Walk is built with the sounds, map data and open-source software below.</p>
+      <p className="small muted">
+        Ardsley Park Sound Walk is built with the sounds, map data and open-source software below.
+      </p>
       {licenses.assets.map((asset) => (
         <details key={asset.title} className="card">
           <summary className="label">{asset.title}</summary>

@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson';
-import type { Bounds, LngLat } from '@sound-walk/core';
+import type { Bounds, LngLat } from '@ardsley-park-sound-walk/core';
 
 // The walk view shows only the map and the walker; the rich view adds the zones, points and lines to the active points
 // (docs/ARCHITECTURE.md, section 5.1).
@@ -16,7 +16,7 @@ export type SoundMapProps = {
   view: MapView;
   // Outlined over the basemap in the rich view (the walk's box).
   overlay: FeatureCollection;
-  // The walk's zones and distance points, normalized by parseZoneData (@sound-walk/core), drawn in the rich view: zones
+  // The walk's zones and distance points, normalized by parseZoneData (@ardsley-park-sound-walk/core), drawn in the rich view: zones
   // filled, outlined and their soft edges shaded; points marked, lap points as rings.
   zones?: FeatureCollection;
   // Ids of the distance points to draw a line to from the walker, in the rich view.

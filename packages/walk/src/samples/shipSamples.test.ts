@@ -63,7 +63,7 @@ test('sampleFiles.ts and sampleFiles.native.ts ship what the zones play', () => 
     else
       expect({ file, text: fs.readFileSync(target, 'utf8') }).toEqual({
         file,
-        text, // out of date: run `npm run ship-samples -w @sound-walk/walk`
+        text, // out of date: run `npm run ship-samples -w @ardsley-park-sound-walk/walk`
       });
   }
 });

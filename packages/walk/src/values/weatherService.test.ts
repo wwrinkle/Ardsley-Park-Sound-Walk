@@ -1,4 +1,4 @@
-import type { LngLat, Weather } from '@sound-walk/core';
+import type { LngLat, Weather } from '@ardsley-park-sound-walk/core';
 import { createWeatherService, WEATHER_MAX_AGE_MS, WEATHER_RETRY_MS, type WeatherService } from './weatherService';
 
 const HERE: LngLat = [-75.1509, 40.1262];

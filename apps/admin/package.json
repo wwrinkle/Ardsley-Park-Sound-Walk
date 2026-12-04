@@ -1,5 +1,5 @@
 {
-  "name": "@sound-walk/admin",
+  "name": "@ardsley-park-sound-walk/admin",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     "postinstall": "node ../../packages/map/scripts/copy-web-assets.js public && node ../../packages/walk/scripts/copy-web-assets.js public && node ../../scripts/licenses.mjs admin"
   },
   "dependencies": {
-    "@sound-walk/core": "*",
-    "@sound-walk/map": "*",
-    "@sound-walk/walk": "*",
+    "@ardsley-park-sound-walk/core": "*",
+    "@ardsley-park-sound-walk/map": "*",
+    "@ardsley-park-sound-walk/walk": "*",
     "maplibre-gl": "^6.11.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",

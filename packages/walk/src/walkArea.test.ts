@@ -1,4 +1,4 @@
-import { checkRegistered } from '@sound-walk/core';
+import { checkRegistered } from '@ardsley-park-sound-walk/core';
 import zoneData from '../../../walk-data/zone-data.json';
 import { BEHAVIORS } from './behaviors';
 import { parseWalkData } from './walkArea';

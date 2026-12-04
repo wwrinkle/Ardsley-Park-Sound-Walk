@@ -4,7 +4,7 @@
 //
 // The audio itself is behind MixerAudio (toneAudio.ts in the apps, a fake in the tests). No runtime import of the
 // behaviors: the zone preview swaps them as their files are saved (setBehaviors).
-import type { Zone } from '@sound-walk/core';
+import type { Zone } from '@ardsley-park-sound-walk/core';
 import type { Behavior, BehaviorContext, BehaviorSound, PointValue, ZoneOutput, ZoneSound } from '../behaviors/types';
 import type { WalkValues } from '../values/walkValues';
 

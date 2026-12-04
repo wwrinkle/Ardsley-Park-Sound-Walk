@@ -44,7 +44,7 @@ async function serverState() {
   try {
     const response = await fetch(`${BASE}/api/preview-zone`);
     const body = await response.json().catch(() => null);
-    return body?.soundWalk ? 'ours' : 'other';
+    return body?.ardsleyParkSoundWalk ? 'ours' : 'other';
   } catch {
     return 'none';
   }

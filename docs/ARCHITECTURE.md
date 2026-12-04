@@ -1,4 +1,4 @@
-# Sound Walk: architecture
+# Ardsley Park Sound Walk: architecture
 
 How the system is put together **now**, and what is decided for the parts not yet built. This is a description of
 the current state, kept short on purpose. How each limit below was found, with device evidence, is in
@@ -110,7 +110,7 @@ updating rn-web-audio-compat, **rebuild the native app**. It needs a development
 - **Samples** are bundled, never fetched: the walk must play offline. `packages/walk/samples/` holds whole packs
   (`scripts/soundfont-samples.py` renders instruments from General MIDI soundfonts). **Only what the zones play
   ships** (added 2026-11-28): each behavior lists its samples (`samples`, MIDI notes for an instrument, clip names
-  for a kit), and `npm run ship-samples -w @sound-walk/walk` writes `sampleFiles.ts` / `sampleFiles.native.ts` with
+  for a kit), and `npm run ship-samples -w @ardsley-park-sound-walk/walk` writes `sampleFiles.ts` / `sampleFiles.native.ts` with
   just the recordings those reach (`shipSamples.ts`; its test fails while they're stale). `samples.ts` decodes them up
   front (on a device by asset id, on web by URL; the web apps' `public/samples/` copies only those files). Every pack
   must have a known license, recorded in `packages/walk/samples/LICENSES.md`: docs/SAMPLES.md says where to find
@@ -487,7 +487,7 @@ The audio library (rn-web-audio-compat) stays a separate repo, consumed as a dep
 | Platform | Build                                                                                                                                                                                                                                               | Diagnostics                                                                          |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Android  | `npx expo run:android --variant release --no-bundler` in `apps/walker/`, locally on Linux (Pixel 10 over USB, or the headless emulator for correctness only)                                                                                        | `adb logcat`, `adb logcat -b crash`, `adb bugreport` for ANRs                        |
-| iOS      | GitHub Actions unsigned build, then Impactor over USB (`npm run ios:fetch-ipa && npm run sideload:install`). This repo is private, so its builds cost money: ask first. rn-web-audio-compat's `iOS example build` workflow is free (public repo).   | `pymobiledevice3 syslog live --process-name SoundWalk`, `pymobiledevice3 crash pull` |
+| iOS      | GitHub Actions unsigned build, then Impactor over USB (`npm run ios:fetch-ipa && npm run sideload:install`). This repo is private, so its builds cost money: ask first. rn-web-audio-compat's `iOS example build` workflow is free (public repo).   | `pymobiledevice3 syslog live --process-name ArdsleyParkSoundWalk`, `pymobiledevice3 crash pull` |
 | Web      | the walker through Expo's dev server, the admin and the zone preview (`npm run admin`, `npm run zone -- <zone>`)                                                                                                                                    | browser devtools                                                                     |
 
 Here: `npm test` (Jest in each workspace: zone logic, the mixer on a fake audio layer, behavior helpers, zone debug,

@@ -1,10 +1,10 @@
-// The rich view's metadata panel (docs/ARCHITECTURE.md, section 5.1), drawn from useMetadata's rows (@sound-walk/walk),
+// The rich view's metadata panel (docs/ARCHITECTURE.md, section 5.1), drawn from useMetadata's rows (@ardsley-park-sound-walk/walk),
 // which hold all the logic. Every value is an input; an edited one is tinted with a bar at its left, and offers to
 // revert to the live value, which it shows. Edits last for the session only.
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { LngLat } from '@sound-walk/core';
-import type { ChoiceRow, MetadataRow, NumberRow, PositionRow, UnitToggle } from '@sound-walk/walk';
+import type { LngLat } from '@ardsley-park-sound-walk/core';
+import type { ChoiceRow, MetadataRow, NumberRow, PositionRow, UnitToggle } from '@ardsley-park-sound-walk/walk';
 
 type Colors = { fg: string; muted: string; border: string; editedBg: string; accent: string; inputBg: string };
 

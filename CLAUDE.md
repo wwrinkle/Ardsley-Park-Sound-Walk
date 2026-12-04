@@ -1,4 +1,4 @@
-# Sound_Walk: notes for working on this repo
+# Ardsley Park Sound Walk: notes for working on this repo
 
 **Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first:** the current architecture, the hard rules for audio code,
 and the planned apps. This file has what that one doesn't: where the audio code lives, device workflows, and the
@@ -20,9 +20,9 @@ fetch that spans renders, a long-lived connection, an engine) belongs in a plain
 
 ## What this is
 
-The React Native (Expo) rewrite of Soundwalk, a location-reactive generative music walk. The first prototype was
+The React Native (Expo) rewrite of Ardsley Park Sound Walk, a location-reactive generative music walk. The first prototype was
 Capacitor/WKWebView, now the sibling repo `Sound_Walk_capacitor` (GitHub `wwrinkle/Sound_Walk_capacitor`). This repo is
-`wwrinkle/Sound_Walk` (private).
+`wwrinkle/Ardsley-Park-Sound-Walk` (private).
 
 **Layout:** an npm workspaces monorepo (ARCHITECTURE.md section 5.5): `apps/walker` (the Expo app), `apps/admin`
 (Vite), `packages/core`, `packages/map`, `packages/walk`, `walk-data/`. Run `npm install` at the root only; dependencies hoist to the
@@ -67,7 +67,7 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
 - **Pinned/patched upstream versions:** a SessionStart hook (`.claude/hooks/pinned-deps-check.mjs`, config in
   `.claude/pinned-deps.json`) checks every 3 days that they are at npm `latest` (GitHub libraries: remote HEAD) and
   reports what is behind; `/upgrade-pinned-deps` investigates and applies upgrades, asking before each step. The
-  same setup is in Sound_Walk, rn-web-audio-compat and rn-strudel; keep the script identical across the three.
+  same setup is in Ardsley-Park-Sound-Walk, rn-web-audio-compat and rn-strudel; keep the script identical across the three.
 - **Stale JS on Android:** Gradle doesn't notice changes inside `node_modules` or `packages/*`. After updating a
   library or changing a package, `rm -rf apps/walker/android/app/build/generated/assets/react` before building.
 
@@ -91,7 +91,7 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
   Restore the setting afterward with `adb shell settings put global stay_on_while_plugged_in 0`.
 - The headless emulator has no vsync, so `setTimeout` may never fire there.
 - Fake a GPS fix on the emulator with `adb -s emulator-5554 emu geo fix <lng> <lat>` (longitude first). Grant the
-  permission without the dialog: `adb shell pm grant com.anonymous.Sound_Walk android.permission.ACCESS_FINE_LOCATION`.
+  permission without the dialog: `adb shell pm grant com.anonymous.ardsleyparksoundwalk android.permission.ACCESS_FINE_LOCATION`.
 - `apps/walker/android/` is generated. After changing `apps/walker/app.json`, run
   `npx expo prebuild --platform android --no-install` in `apps/walker/`.
 
@@ -101,7 +101,7 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
   repo is private: $10/month budget. Ask before triggering it. The libraries' own `iOS example build` workflows are
   free (public repos), but still ask before starting one.
 - Install: `npm run ios:fetch-ipa && npm run sideload:install`. The second step opens Impactor
-  (`~/Impactor-linux-x86_64.appimage`, override with `IMPACTOR=`), a GUI: the user drags in `build/ipa/SoundWalk-unsigned.ipa`
+  (`~/Impactor-linux-x86_64.appimage`, override with `IMPACTOR=`), a GUI: the user drags in `build/ipa/ArdsleyParkSoundWalk-unsigned.ipa`
   and signs in to Apple there; never handle the Apple ID password or 2FA code. Plug in and unlock the iPhone before
   Impactor starts, or it may not see it. Dadoum/Sideloader no longer works (Apple returns 503 on sign-in, Nov 2026).
 - A free Apple ID allows **3 sideloaded apps**. An uninstalled app's provisioning profiles still count ("maximum number
@@ -126,7 +126,7 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
   voice is any function in a zone's `voices.ts` whose parameters are `midi`, `time` and optionally `holdS`.
 
 **Samples and licenses:** [docs/SAMPLES.md](docs/SAMPLES.md) says where to find samples, which licenses are fine and
-how to add a pack. Only the samples the zones list ship (`npm run ship-samples -w @sound-walk/walk`), and each app
+how to add a pack. Only the samples the zones list ship (`npm run ship-samples -w @ardsley-park-sound-walk/walk`), and each app
 ships a generated list of its licenses (`scripts/licenses.mjs`, run on `npm install`; `npm test` checks both).
 
 **On any platform:**

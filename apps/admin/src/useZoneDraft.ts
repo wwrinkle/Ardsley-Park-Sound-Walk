@@ -3,8 +3,14 @@
 // here. Every edit is parsed again at once (parseWalkData), so the map and playback follow the draft before it's saved.
 // Saving writes walk-data/zone-data.json through the dev server (vite.config.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatZoneData, signedArea, zoneDataFile, type LngLat, type ParsedZoneData } from '@sound-walk/core';
-import { BEHAVIORS, parseWalkData } from '@sound-walk/walk';
+import {
+  formatZoneData,
+  signedArea,
+  zoneDataFile,
+  type LngLat,
+  type ParsedZoneData,
+} from '@ardsley-park-sound-walk/core';
+import { BEHAVIORS, parseWalkData } from '@ardsley-park-sound-walk/walk';
 
 export type DraftZone = {
   id: string;

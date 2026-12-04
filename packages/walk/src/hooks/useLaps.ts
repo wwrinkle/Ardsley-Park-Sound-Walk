@@ -1,7 +1,13 @@
 // The walker's laps around each lap point (trackLaps in packages/core/src/laps.ts), stepped on with every position.
 // `insideZones` is useZoneLevels' `inside`, so a zone's lap points see the same zone edges as its levels.
 import { useState } from 'react';
-import { trackLaps, type DistancePoint, type LapCount, type LapState, type LngLat } from '@sound-walk/core';
+import {
+  trackLaps,
+  type DistancePoint,
+  type LapCount,
+  type LapState,
+  type LngLat,
+} from '@ardsley-park-sound-walk/core';
 
 type Tracked = {
   position: LngLat | null;
