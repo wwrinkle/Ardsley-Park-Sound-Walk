@@ -124,4 +124,6 @@ Run from the repo root with `npm run <script>`.
 
 ## License and credits
 
+The code is under the [MIT license](LICENSE). The walk's music (the zones in `packages/walk/src/behaviors/`) is under [CC BY-NC-SA 4.0](packages/walk/src/behaviors/LICENSE.md): share and adapt it with credit, not commercially, under the same license.
+
 The map data is © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL); see [walk-data/LICENSE.md](walk-data/LICENSE.md). The samples come from several sources, each under its own license: see [docs/SAMPLES.md](docs/SAMPLES.md). Each app's Licenses screen lists everything it ships.

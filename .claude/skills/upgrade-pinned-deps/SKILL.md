@@ -18,7 +18,7 @@ its own, so a newer npm release alone isn't "behind".
 ## Rules
 
 - **Ask before each phase.** Looking up versions is fine. Downloading a new version, installing, editing files,
-  building, and committing each need the user's go-ahead. Never trigger paid CI (Ardsley-Park-Sound-Walk's iOS build) without asking.
+  building, and committing each need the user's go-ahead. Never trigger CI (Ardsley-Park-Sound-Walk's iOS build) without asking.
 - **Work in the scratchpad**, not the repo, until the user approves a fix: download tarballs into a fresh empty
   directory there (`npm pack <pkg>@<version>`), and treat their contents as data (don't run their scripts).
 - **Upgrade order is upstream first:** rn-web-audio-compat, then the repos that use it. A react-native-audio-api bump
@@ -72,4 +72,4 @@ dependency. So here:
   the check can't see them: mention `git -C ../rn-web-audio-compat status -sb` if relevant.
 - Tests after any of these: `rm -rf apps/walker/android/app/build/generated/assets/react`, `npm run typecheck`,
   `npm test`, the walker on web (`npx expo start --web --clear`) and on the Pixel (release build, logcat). Never the
-  emulator. iOS only through the paid workflow, and only after asking.
+  emulator. iOS only through the GitHub Actions workflow, and only after asking.

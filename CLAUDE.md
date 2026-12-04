@@ -22,7 +22,7 @@ fetch that spans renders, a long-lived connection, an engine) belongs in a plain
 
 The React Native (Expo) rewrite of Ardsley Park Sound Walk, a location-reactive generative music walk. The first prototype was
 Capacitor/WKWebView, now the sibling repo `Sound_Walk_capacitor` (GitHub `wwrinkle/Sound_Walk_capacitor`). This repo is
-`wwrinkle/Ardsley-Park-Sound-Walk` (private).
+`wwrinkle/Ardsley-Park-Sound-Walk` (public).
 
 **Layout:** an npm workspaces monorepo (ARCHITECTURE.md section 5.5): `apps/walker` (the Expo app), `apps/admin`
 (Vite), `packages/core`, `packages/map`, `packages/walk`, `walk-data/`. Run `npm install` at the root only; dependencies hoist to the
@@ -97,9 +97,8 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
 
 **iOS** (iPhone over USB; this machine is Linux, no Xcode):
 
-- **This repo's** iOS build (`.github/workflows/ios-sideload-build.yml`, manual) uses paid macOS minutes, because the
-  repo is private: $10/month budget. Ask before triggering it. The libraries' own `iOS example build` workflows are
-  free (public repos), but still ask before starting one.
+- **This repo's** iOS build (`.github/workflows/ios-sideload-build.yml`, manual) runs on GitHub's macOS runners, free
+  because the repo is public. Still ask before triggering it, as with the libraries' own `iOS example build` workflows.
 - Install: `npm run ios:fetch-ipa && npm run sideload:install`. The second step opens Impactor
   (`~/Impactor-linux-x86_64.appimage`, override with `IMPACTOR=`), a GUI: the user drags in `build/ipa/ArdsleyParkSoundWalk-unsigned.ipa`
   and signs in to Apple there; never handle the Apple ID password or 2FA code. Plug in and unlock the iPhone before
