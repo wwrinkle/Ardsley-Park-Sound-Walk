@@ -1,18 +1,19 @@
-// The GPS fix in use on native (docs/ARCHITECTURE.md, section 5.1), after shouldUseFix drops poor fixes. Web has no
-// GPS: the fix stays null and the position is the pin (an override in useWalk from @ardsley-park-sound-walk/walk).
+// The GPS fix in use (docs/ARCHITECTURE.md, section 5.1), after shouldUseFix drops poor fixes, while enabled. Native has
+// it on from the start; web only after "Use my location" (gps.web.ts). Off, the fix stays null and the position is the
+// pin (an override in useWalk from @ardsley-park-sound-walk/walk).
 import { useEffect, useRef, useState } from 'react';
 import { shouldUseFix, type Fix } from '@ardsley-park-sound-walk/core';
-import { HAS_GPS, startGps } from './gps';
+import { CAN_ASK_GPS, HAS_GPS, requestLocation, startGps } from './gps';
 
-export { HAS_GPS };
+export { CAN_ASK_GPS, HAS_GPS, requestLocation };
 
-export function useGps(): { fix: Fix | null; error: string | null } {
+export function useGps(enabled: boolean): { fix: Fix | null; error: string | null } {
   const [fix, setFix] = useState<Fix | null>(null);
   const [error, setError] = useState<string | null>(null);
   const current = useRef<Fix | null>(null);
 
   useEffect(() => {
-    if (!HAS_GPS) return;
+    if (!enabled) return;
     let stop: (() => Promise<void>) | null = null;
     let cancelled = false;
     startGps((next) => {
@@ -33,7 +34,8 @@ export function useGps(): { fix: Fix | null; error: string | null } {
       cancelled = true;
       void stop?.();
     };
-  }, []);
+  }, [enabled]);
 
-  return { fix, error };
+  // Turned off, the last fix and error no longer apply.
+  return enabled ? { fix, error } : { fix: null, error: null };
 }

@@ -24,13 +24,13 @@ import {
 } from '../values/walkValues';
 
 export type WalkOptions = {
-  // The GPS fix in use, or null (no fix yet, or no GPS on web).
+  // The GPS fix in use, or null (no fix yet, or GPS off: web until "Use my location").
   fix: Fix | null;
   zones: Zone[];
   points: DistancePoint[];
   // The National Weather Service station nearest the walk (fetchWeather in packages/core/src/weather.ts).
   weatherStation: string;
-  // Overrides to start the session with. Web has no GPS, so it starts with the pin placed ({ position: [...] }).
+  // Overrides to start the session with. Web starts without GPS, with the pin placed ({ position: [...] }).
   initialOverrides?: Overrides;
 };
 

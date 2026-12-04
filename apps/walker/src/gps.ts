@@ -60,4 +60,11 @@ export async function startGps(onFix: (fix: Fix) => void): Promise<() => Promise
   };
 }
 
+// On from the start; the web walker has it off until asked (gps.web.ts).
 export const HAS_GPS = true;
+export const CAN_ASK_GPS = false;
+
+// Web only: native asks for permission in startGps.
+export async function requestLocation(): Promise<Fix> {
+  throw new Error('requestLocation is web only');
+}

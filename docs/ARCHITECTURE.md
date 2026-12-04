@@ -170,10 +170,14 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
   device differences are listed in rn-web-audio-compat's `docs/FINDINGS.md` (Tone.js section; e.g. `Panner3D`'s
   `'HRTF'` renders as equal-power). Tune zones on the web or in the zone preview (section 5.2), then confirm them on a
   device.
-- **Position:** GPS on native (`useGps()`, `apps/walker/src/useGps.ts`), and the pin. The pin is an override of the
-  position (`useWalk`, below): dragging the dot moves it, "Back to GPS" reverts it. Web has no GPS, so it starts with the
-  pin in the middle of the walk and can't revert. Everything after the position (zone lookup, crossfades, the
-  music's changes) is shared code.
+- **Position:** GPS (`useGps()`, `apps/walker/src/useGps.ts`), and the pin. The pin is an override of the
+  position (`useWalk`, below): dragging the dot moves it, "Back to GPS" reverts it. Native follows GPS from the start.
+  Web starts with the pin in the middle of the walk; "Use my location" on the map (added 2026-12-04,
+  `apps/walker/src/gps.web.ts`) asks for one position (the permission prompt), then follows `watchPosition` and holds
+  a screen wake lock. A refusal leaves the pin where it was. Browsers stop timers and audio when the screen locks or
+  the page is hidden, so on web it works only with the page open; the landing screen and a hint under the map say so,
+  and point to the apps for the walk with the screen locked. Everything after the position (zone lookup, crossfades,
+  the music's changes) is shared code.
   - **GPS** (`apps/walker/src/gps.ts`) runs as an expo-location background task, so fixes keep coming with the screen
     locked: the `location` background mode on iOS, a location foreground service on Android. "While using the app"
     permission is enough on both, because updates start while the app is open. Android also needs

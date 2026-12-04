@@ -4,7 +4,8 @@
 // walk is and how to walk it, and a Start button. Browsers only start audio from a click, so on web that button also
 // starts the audio, and the map loads after it.
 // - Walk view: the map and the walker's dot. The dot follows GPS (solid, with its accuracy circle); dragged,
-//   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
+//   it turns hollow and "Back to GPS" appears. On web the dot starts in the middle of the walk, and "Use my location"
+//   switches it to the browser's location, which follows only while the page is open with the screen on (gps.web.ts).
 // - Rich view: the zones, distance and lap points and lines to the active points on the map, and below it the metadata
 //   panel, whose values can be edited for the session. Tapping the map moves the dot too.
 import { useMemo, useState } from 'react';
@@ -33,7 +34,7 @@ import type { FeatureCollection } from 'geojson';
 import zoneData from '../../walk-data/zone-data.json';
 import { AboutModal, Landing } from './src/About';
 import { audioNeedsGesture } from './src/audioGate';
-import { HAS_GPS, useGps } from './src/useGps';
+import { CAN_ASK_GPS, HAS_GPS, requestLocation, useGps } from './src/useGps';
 import { LicensesModal } from './src/Licenses';
 import { MetadataPanel } from './src/MetadataPanel';
 import { useWalkTiles } from './src/useWalkTiles';
@@ -51,7 +52,7 @@ const ZONE_DEBUG: ZoneDebug | undefined =
       { clips: require('./src/zoneDebugClips').ZONE_DEBUG_CLIPS, points: DISTANCE_POINTS }
     : undefined;
 
-// Web has no GPS: the session starts with the pin in the middle of the walk.
+// Web starts without GPS, with the pin in the middle of the walk.
 const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WALK_BOUNDS) };
 
 const LOCALE_UNITS = unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale);
@@ -99,7 +100,11 @@ function Walker() {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<MapView>('walk');
   const tiles = useWalkTiles();
-  const gps = useGps();
+  // Native follows GPS from the start; web after "Use my location" (locateMe).
+  const [following, setFollowing] = useState(HAS_GPS);
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const gps = useGps(following);
   const walk = useWalk({
     fix: gps.fix,
     zones: ZONES,
@@ -120,17 +125,45 @@ function Walker() {
   const [sheet, setSheet] = useState<'about' | 'licenses' | null>(null);
   const playback = useWalkPlayback(ZONES, values, muted, ZONE_DEBUG);
 
+  // Web: asks for one position first (the permission prompt), and only then lets GPS move the dot, so a refusal
+  // leaves the dot where it was.
+  const locateMe = () => {
+    setLocating(true);
+    setLocateError(null);
+    requestLocation()
+      .then(
+        () => {
+          walk.setOverride('position', undefined);
+          setFollowing(true);
+        },
+        (err: unknown) => setLocateError(`Location: ${String((err as Error)?.message ?? err)}`),
+      )
+      .finally(() => setLocating(false));
+  };
+
+  // Web: back to the dot. A dot the walker dragged stays where it is; one that was following the browser's location
+  // (which can be far from the park, on a desktop) goes back to the middle of the walk.
+  const stopLocating = () => {
+    setFollowing(false);
+    if (!moved) walk.setOverride('position', boundsCenter(WALK_BOUNDS));
+  };
+
   const fg = dark ? '#eee' : '#1a1a1a';
   const bg = dark ? '#111' : '#fff';
   const status = gps.error
     ? `GPS: ${gps.error}`
-    : HAS_GPS && !values.position
+    : following && !values.position
       ? 'Waiting for GPS…'
       : !playback.inWalk
         ? 'Walk into the park to hear the music.'
         : playback.state === 'starting'
           ? 'Starting the music…'
           : null;
+  // A browser stops the music when the screen locks or the page is hidden.
+  const webHint =
+    following && !HAS_GPS && !moved
+      ? 'Keep this page open with the screen on. The iPhone and Android apps, coming soon, keep playing with it locked.'
+      : null;
   return (
     <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -200,18 +233,42 @@ function Walker() {
         >
           <Text style={{ fontSize: 20 }}>{muted ? '🔇' : '🔊'}</Text>
         </Pressable>
-        {moved && live.position ? (
-          <Pressable
-            style={[styles.backToGps, { backgroundColor: bg, borderColor: fg }]}
-            onPress={() => walk.setOverride('position', undefined)}
-          >
-            <Text style={{ color: fg, fontSize: 14 }}>Back to GPS</Text>
-          </Pressable>
-        ) : null}
+        <View style={styles.positionButtons} pointerEvents="box-none">
+          {CAN_ASK_GPS && !following ? (
+            <Pressable
+              style={[styles.positionButton, { backgroundColor: bg, borderColor: fg }]}
+              disabled={locating}
+              onPress={locateMe}
+              accessibilityRole="button"
+            >
+              <Text style={{ color: fg, fontSize: 14 }}>{locating ? 'Finding you…' : 'Use my location'}</Text>
+            </Pressable>
+          ) : null}
+          {moved && live.position ? (
+            <Pressable
+              style={[styles.positionButton, { backgroundColor: bg, borderColor: fg }]}
+              onPress={() => walk.setOverride('position', undefined)}
+              accessibilityRole="button"
+            >
+              <Text style={{ color: fg, fontSize: 14 }}>Back to GPS</Text>
+            </Pressable>
+          ) : null}
+          {following && !HAS_GPS ? (
+            <Pressable
+              style={[styles.positionButton, { backgroundColor: bg, borderColor: fg }]}
+              onPress={stopLocating}
+              accessibilityRole="button"
+            >
+              <Text style={{ color: fg, fontSize: 14 }}>Stop using my location</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-      {status || playback.error ? (
+      {status || webHint || locateError || playback.error ? (
         <View style={styles.bar}>
           {status ? <Text style={[styles.note, { color: fg }]}>{status}</Text> : null}
+          {webHint ? <Text style={[styles.note, { color: fg }]}>{webHint}</Text> : null}
+          {locateError ? <Text style={styles.error}>{locateError}</Text> : null}
           {playback.error ? <Text style={styles.error}>{playback.error}</Text> : null}
         </View>
       ) : null}
@@ -277,10 +334,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backToGps: {
+  // Use my location, Back to GPS, Stop using my location: side by side, centered at the bottom of the map.
+  positionButtons: {
     position: 'absolute',
-    bottom: 16,
-    alignSelf: 'center',
+    // Above the map's attribution, which opens across the bottom on a narrow screen.
+    bottom: 48,
+    // Clear of the mute button at the bottom right.
+    left: 64,
+    right: 64,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  positionButton: {
     borderWidth: 1,
     borderRadius: 18,
     paddingHorizontal: 16,

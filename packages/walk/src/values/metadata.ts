@@ -24,7 +24,7 @@ type RowBase = {
   edited: boolean;
   // The live value, formatted ("63.3 °F", "none", "no GPS"), shown with the revert control.
   live: string;
-  // False when there is no live value to go back to (the position on web, which has no GPS).
+  // False when there is no live value to go back to (the position on web while GPS is off).
   canRevert: boolean;
   revert: () => void;
 };

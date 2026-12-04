@@ -1,5 +1,5 @@
 // The walker's average speed over the last few seconds of fixes (trackSpeed in packages/core/src/speed.ts), stepped
-// on with every new fix. Null until a fix has a speed, and on web, which has no GPS.
+// on with every new fix. Null until a fix has a speed, and while GPS is off (web, until "Use my location").
 import { useState } from 'react';
 import { NO_SPEED, trackSpeed, type Fix, type SpeedState } from '@ardsley-park-sound-walk/core';
 

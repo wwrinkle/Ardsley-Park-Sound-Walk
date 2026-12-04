@@ -25,7 +25,7 @@ export type LapValue = { laps: number; progress: number; counting: boolean };
 export type PositionSource = 'gps' | 'pin';
 
 export type WalkValues = {
-  // Null before GPS has a fix (and always live on web, which has no GPS).
+  // Null before GPS has a fix (and on web while GPS is off).
   position: LngLat | null;
   // The latest fix's speed: instantaneous, and noisy at walking pace.
   speedMs: number | null;
