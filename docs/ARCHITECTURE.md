@@ -117,7 +117,7 @@ updating rn-web-audio-compat, **rebuild the native app**. It needs a development
   samples and which licenses are fine.
 - **Licenses ship with each app** (added 2026-11-28): `scripts/licenses.mjs`, run by each app's postinstall, writes
   `apps/<app>/src/licenses.json` (the asset notices it lists, and every npm package the app runs), which the walker's
-  Licenses screen (ⓘ on the map, or the link on the web Start screen) and the admin's Licenses link show. `npm test`
+  Licenses screen (from About, ⓘ on the map, or the link on the landing screen) and the admin's Licenses link show. `npm test`
   at the root fails while one is stale. A new kind of bundled asset needs its license file added to the script's
   `ASSETS`.
 - **The engine** is a plain service outside React (`tonePlayback.ts` on `playbackService.ts`; section 5.1).
@@ -190,9 +190,15 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     (`useWalkPlayback`, on the plain service `walkPlayback`: `packages/walk/src/playback/playbackService.ts`, `tonePlayback.ts`). Outside every zone nothing plays, and the music
     comes in when the position (GPS or the dragged dot) enters a zone and goes quiet when it leaves. Outside, the
     walker shows "Walk into the park to hear the music." Web does the same. Browsers only start audio from a user
-    gesture, so on web a Start screen (one big ▶ Start button) comes first, and the map loads after it
-    (`audioGate.web.ts`; Firefox's `navigator.getAutoplayPolicy` can skip it). Native has no Start screen. The cost:
+    gesture, so on web the landing screen's ▶ Start button starts the audio, and the map loads after it
+    (`audioGate.web.ts`; Firefox's `navigator.getAutoplayPolicy` can make that unnecessary). The cost:
     the Android playback notification shows, and the audio thread runs, for as long as the walker is open.
+  - **Landing screen and About** (added 2026-12-04, `apps/walker/src/About.tsx`): every platform opens on a landing
+    screen: the park sign photo, what the walk is, the practical facts (where, what to bring, no route, privacy) and
+    a ▶ Start button, which opens the walker. On web it is the project's landing page and has the whole text; its
+    callout says the full walk (screen locked, phone in a pocket) is in the apps, and that the browser needs the
+    page kept open. Native shows a shorter version and asks for
+    location only after Start. ⓘ on the map opens About, which has all of it and links to the Licenses screen.
   - **Mute** (added 2026-09-29): a 🔊 / 🔇 button at the bottom right of the map, in every view and in the admin.
     It mutes Tone's destination and nothing else: the transport keeps playing, so the audio session and the
     Android playback service stay up and the music is where it should be when unmuted. For the session only.

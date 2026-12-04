@@ -1,7 +1,8 @@
 // The walker (docs/ARCHITECTURE.md, section 5.1): the walk's map in one of two views. The walk plays by itself: every
 // playing zone's behavior, mixed (createZoneMixer), through Tone.js and rn-web-audio-compat. Playback starts when the
-// walker opens, silent until the dot is in a zone (useWalkPlayback). Browsers only start audio from a click, so on web a Start
-// screen comes first, and the map loads after it.
+// walker opens, silent until the dot is in a zone (useWalkPlayback). A landing screen comes first (src/About.tsx): what the
+// walk is and how to walk it, and a Start button. Browsers only start audio from a click, so on web that button also
+// starts the audio, and the map loads after it.
 // - Walk view: the map and the walker's dot. The dot follows GPS (solid, with its accuracy circle); dragged,
 //   it turns hollow and "Back to GPS" appears. Web has no GPS, so there the dot starts in the middle of the walk.
 // - Rich view: the zones, distance and lap points and lines to the active points on the map, and below it the metadata
@@ -30,6 +31,7 @@ import {
 } from '@ardsley-park-sound-walk/walk';
 import type { FeatureCollection } from 'geojson';
 import zoneData from '../../walk-data/zone-data.json';
+import { AboutModal, Landing } from './src/About';
 import { audioNeedsGesture } from './src/audioGate';
 import { HAS_GPS, useGps } from './src/useGps';
 import { LicensesModal } from './src/Licenses';
@@ -55,20 +57,24 @@ const INITIAL_OVERRIDES: Overrides = HAS_GPS ? {} : { position: boundsCenter(WAL
 const LOCALE_UNITS = unitSystemForLocale(Intl.DateTimeFormat().resolvedOptions().locale);
 
 export default function App() {
-  const [started, setStarted] = useState(() => !audioNeedsGesture());
+  const [started, setStarted] = useState(false);
   return (
     <SafeAreaProvider>{started ? <Walker /> : <StartScreen onStarted={() => setStarted(true)} />}</SafeAreaProvider>
   );
 }
 
-// One big Start button. Creating the audio engine inside the click lets the browser start its AudioContext.
+// The landing screen. Where audio needs a gesture (web), Start creates the audio engine inside the click, which lets
+// the browser start its AudioContext; on native it only opens the walker, which starts the audio itself.
 function StartScreen({ onStarted }: { onStarted: () => void }) {
   const dark = useColorScheme() === 'dark';
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLicenses, setShowLicenses] = useState(false);
-  const fg = dark ? '#eee' : '#1a1a1a';
   const start = () => {
+    if (!audioNeedsGesture()) {
+      onStarted();
+      return;
+    }
     setStarting(true);
     setError(null);
     startWalkAudio().then(onStarted, (err: unknown) => {
@@ -77,22 +83,9 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
     });
   };
   return (
-    <View style={[styles.container, styles.start, { backgroundColor: dark ? '#111' : '#fff' }]}>
+    <View style={[styles.container, { backgroundColor: dark ? '#111' : '#fff' }]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <Pressable
-        style={[styles.startButton, { borderColor: fg }]}
-        disabled={starting}
-        onPress={start}
-        accessibilityRole="button"
-        accessibilityLabel="Start"
-      >
-        <Text style={[styles.startIcon, { color: fg }]}>▶</Text>
-        <Text style={[styles.startLabel, { color: fg }]}>{starting ? 'Starting…' : 'Start'}</Text>
-      </Pressable>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Pressable style={styles.licensesLink} onPress={() => setShowLicenses(true)} accessibilityRole="button">
-        <Text style={{ color: '#9ca3af', fontSize: 13 }}>Licenses</Text>
-      </Pressable>
+      <Landing dark={dark} starting={starting} error={error} onStart={start} onLicenses={() => setShowLicenses(true)} />
       <LicensesModal visible={showLicenses} onClose={() => setShowLicenses(false)} dark={dark} />
     </View>
   );
@@ -123,7 +116,8 @@ function Walker() {
   const labels = useMemo(() => pointLabels(DISTANCE_POINTS, values, distanceUnits), [values, distanceUnits]);
   // Silences the output only; the walk keeps playing underneath. For this session.
   const [muted, setMuted] = useState(false);
-  const [showLicenses, setShowLicenses] = useState(false);
+  // ⓘ opens About, whose Licenses link swaps it for the licenses.
+  const [sheet, setSheet] = useState<'about' | 'licenses' | null>(null);
   const playback = useWalkPlayback(ZONES, values, muted, ZONE_DEBUG);
 
   const fg = dark ? '#eee' : '#1a1a1a';
@@ -163,9 +157,9 @@ function Walker() {
         )}
         <Pressable
           style={[styles.info, { backgroundColor: bg, borderColor: fg }]}
-          onPress={() => setShowLicenses(true)}
+          onPress={() => setSheet('about')}
           accessibilityRole="button"
-          accessibilityLabel="Licenses"
+          accessibilityLabel="About"
         >
           <Text style={{ color: fg, fontSize: 16 }}>ⓘ</Text>
         </Pressable>
@@ -232,7 +226,13 @@ function Walker() {
           />
         </View>
       ) : null}
-      <LicensesModal visible={showLicenses} onClose={() => setShowLicenses(false)} dark={dark} />
+      <AboutModal
+        visible={sheet === 'about'}
+        dark={dark}
+        onClose={() => setSheet(null)}
+        onLicenses={() => setSheet('licenses')}
+      />
+      <LicensesModal visible={sheet === 'licenses'} onClose={() => setSheet(null)} dark={dark} />
     </View>
   );
 }
@@ -289,18 +289,5 @@ const styles = StyleSheet.create({
   bar: { alignItems: 'center', padding: 12, gap: 6 },
   panel: { flex: 1 },
   note: { fontSize: 13, textAlign: 'center' },
-  start: { alignItems: 'center', justifyContent: 'center', gap: 16 },
-  startButton: {
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  startIcon: { fontSize: 56, marginLeft: 8 },
-  startLabel: { fontSize: 24, fontWeight: '600' },
   error: { color: '#dc2626', fontSize: 13, textAlign: 'center' },
-  licensesLink: { position: 'absolute', bottom: 32, padding: 8 },
 });
