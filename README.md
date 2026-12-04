@@ -94,7 +94,7 @@ The full architecture, the hard rules for audio code and the status of each part
 
 #### Note about Strudel
 
-The project was first conceived with [Strudel](https://strudel.cc) as its music layer. Its AGPL license was a problem in one place only: the iOS App Store, whose terms conflict with the AGPL. Out of respect for that license, I moved the app to Tone.js. I still sketch zones' music in Strudel, but the app itself shares no code with it. Go check it out it, it's a lot of fun. Don't put it on the iOS App Store though.
+The project was first conceived with [Strudel](https://strudel.cc) as its music layer. Its AGPL license was a problem in one place only: the iOS App Store, whose terms conflict with the AGPL. Out of respect for that license, I moved the app to Tone.js. I still sketch zones' music in Strudel, but the app itself shares no code with it. Go check it out, it's a lot of fun. Don't put it on the iOS App Store though.
 
 ## Scripts
 
