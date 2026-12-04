@@ -370,8 +370,8 @@ walk-data/
     zone playing now**, its own and the others', by id (`points['track-center']?.laps`), each with `name`, `zone`,
     `kind`, live `distance` in meters (null until placed), `bearing` (degrees clockwise from north; against `walk.headingDeg`, `pointDirection` in `music/direction.ts` pans a point's voice to where it is around the walker) and `laps`, a lap point's `{ laps, progress, counting }` or
     null. A point is there exactly while its zone plays, so another zone's point needs `?.`.
-  - **What plays** (2026-11-25): `benches` (a brown-noise bed under sparse FM bells whose scale follows the
-    temperature), `tennis-courts` (a noise bed under net and ball lines; accordion lines instead above a brisk walk,
+  - **What plays** (2026-11-25): `benches` (since 2026-12-03 exactly what `shade` plays: a brown-noise bed under FM
+    bells set by the weather), `tennis-courts` (a noise bed under net and ball lines; accordion lines instead above a brisk walk,
     1.8 m/s average), `playground` (filtered noise under a 24-cycle arrangement in G: marimba, bass, hats, celesta and
     organ) and `around-playground` (the playground's noise bed alone). Every other zone is `silent`
     (`music/silent.ts`). Ideas for the rest are in `behaviors/ideas.txt`.

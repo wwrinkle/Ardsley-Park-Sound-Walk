@@ -5,7 +5,7 @@ import { scaleMidi } from '../../music/scale';
 import { getTempIndex } from '../../music/weather';
 import type { Behavior } from '../types';
 import type { WalkValues } from '../../values/walkValues';
-import createBells from '../benches/voices';
+import createBells from './voices';
 
 // The roots climb a whole-tone scale from F2, from coldest to hottest.
 const ROOTS = ['f2', 'g2', 'a2', 'b2', 'c#3', 'd#3'];
@@ -68,8 +68,8 @@ const shade: Behavior = {
   description:
     "From the library's northeast side along the park's southeast edge, out to the basketball court and hockey " +
     'rink, and past the rink up to the woods and across the walking track, to its inner edge. Its west corner keeps ' +
-    "5 m clear of the footpath from the library's circle. Benches' noise bed and FM bells, all set by the weather: " +
-    'the temperature picks a root (a whole-tone climb from F2), precipitation its scale (snow harmonic major, dry ' +
+    "5 m clear of the footpath from the library's circle. A brown noise bed and FM bells (Benches plays the same), " +
+    'all set by the weather: the temperature picks a root (a whole-tone climb from F2), precipitation its scale (snow harmonic major, dry ' +
     'major, rain harmonic minor), played from degree -3; the wind sets the tempo (60 to 200 BPM) and the humidity ' +
     'how many beats ring rather than rest. No bells until the weather arrives.',
   sound: (context, output) => {
