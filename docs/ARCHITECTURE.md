@@ -221,6 +221,15 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     playing zones and lap counts whenever they change, to read against what was heard. The Strudel version was
     checked on web and in an Android release build on the emulator (two laps fed as GPS fixes: "Lap 0", "Lap 1",
     "Lap 2"); the Tone.js port keeps the same schedule and is unit-tested, not yet run on a device.
+  - **Recording** (added 2026-12-07): a walker built with `EXPO_PUBLIC_RECORDING=1` records its own mix to a WAV
+    file, to line up with a video of the walk (a screen recording stops when the screen locks).
+    `apps/walker/src/outputRecording.native.ts`, a plain service, feeds Tone's destination (what the speaker plays)
+    into rn-web-audio-compat's native output recorder. It starts when the app opens, so each launch is a new file, and
+    the file is a valid WAV at every moment: quitting or killing the app keeps it. The landing screen's Start plays a
+    clap (a 60 ms noise burst, through the speaker and into the file) and marks where it starts in `<name>.txt`, an
+    Audacity label track. A REC button under ⓘ opens the Recordings panel: stop or start, share (share sheet) or
+    delete. Files are in the app's documents folder (`recordings/`). Checked on the Pixel: kills keep the file,
+    recording continues with the screen off, and the clap starts within 1 ms of its marker. Not yet on an iPhone.
   - **Walk view** (the default): the map and the walker's dot. Nothing about how the sound is
     made: no zones, distance points or numbers. The dot shows its source: following GPS it is solid blue with an
     accuracy circle. Once dragged it is hollow, without the circle, and a "Back to GPS" button appears, so it's clear

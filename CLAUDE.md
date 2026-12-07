@@ -87,6 +87,11 @@ docs of rn-web-audio-compat and (for the Strudel years) rn-strudel.
   The script runs it as a capped systemd user service (4 GB, 4 of 12 CPU threads, low priority, the host GPU for
   rendering), stops idle Gradle daemons first, and won't start during a build. `~/.gradle/gradle.properties` makes
   idle Gradle daemons exit after 15 minutes. Prefer the Pixel when it's connected.
+- **Recording build** (ARCHITECTURE.md section 5.1, "Recording"): `EXPO_PUBLIC_RECORDING=1` before the Gradle build;
+  clear the Metro cache when switching to or from it, as with zone debug. A release build isn't debuggable, so the
+  files only come off through the app's share sheet; to pull them with `adb exec-out run-as <app id> cat
+  files/recordings/<file>`, add `debuggable true` to the release block of the generated `android/app/build.gradle`
+  for that build.
 - The app stalls behind the lock screen during automated runs, so use `adb shell svc power stayon usb` while testing.
   Restore the setting afterward with `adb shell settings put global stay_on_while_plugged_in 0`.
 - The headless emulator has no vsync, so `setTimeout` may never fire there.

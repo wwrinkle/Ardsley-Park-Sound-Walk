@@ -37,6 +37,8 @@ import { audioNeedsGesture } from './src/audioGate';
 import { CAN_ASK_GPS, HAS_GPS, requestLocation, useGps } from './src/useGps';
 import { LicensesModal } from './src/Licenses';
 import { MetadataPanel } from './src/MetadataPanel';
+import { markStartTapped } from './src/outputRecording';
+import { RecordButton, RecordingsModal } from './src/Recordings';
 import { useWalkTiles } from './src/useWalkTiles';
 
 // The zones and distance points, bundled: the admin edits walk-data/zone-data.json, and a rebuild publishes it.
@@ -72,6 +74,8 @@ function StartScreen({ onStarted }: { onStarted: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [showLicenses, setShowLicenses] = useState(false);
   const start = () => {
+    // A recording build (EXPO_PUBLIC_RECORDING=1): a clap, marked in the recording, to line it up with a video.
+    markStartTapped();
     if (!audioNeedsGesture()) {
       onStarted();
       return;
@@ -122,7 +126,7 @@ function Walker() {
   // Silences the output only; the walk keeps playing underneath. For this session.
   const [muted, setMuted] = useState(false);
   // ⓘ opens About, whose Licenses link swaps it for the licenses.
-  const [sheet, setSheet] = useState<'about' | 'licenses' | null>(null);
+  const [sheet, setSheet] = useState<'about' | 'licenses' | 'recordings' | null>(null);
   const playback = useWalkPlayback(ZONES, values, muted, ZONE_DEBUG);
 
   // Web: asks for one position first (the permission prompt), and only then lets GPS move the dot, so a refusal
@@ -196,6 +200,9 @@ function Walker() {
         >
           <Text style={{ color: fg, fontSize: 16 }}>ⓘ</Text>
         </Pressable>
+        <View style={styles.record}>
+          <RecordButton bg={bg} fg={fg} onPress={() => setSheet('recordings')} />
+        </View>
         <View style={styles.viewToggle}>
           {(['walk', 'rich'] as const).map((v) => (
             <Pressable
@@ -290,6 +297,7 @@ function Walker() {
         onLicenses={() => setSheet('licenses')}
       />
       <LicensesModal visible={sheet === 'licenses'} onClose={() => setSheet(null)} dark={dark} />
+      <RecordingsModal visible={sheet === 'recordings'} onClose={() => setSheet(null)} dark={dark} />
     </View>
   );
 }
@@ -308,6 +316,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // A recording build's REC button, under ⓘ.
+  record: { position: 'absolute', top: 56, left: 12 },
   viewToggle: { position: 'absolute', top: 12, right: 12, flexDirection: 'row' },
   segment: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
   // Above the map's attribution button.
