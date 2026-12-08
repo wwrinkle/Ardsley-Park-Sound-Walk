@@ -22,7 +22,7 @@ const LEAD =
 const STATEMENT =
   'Ardsley Park Sound Walk is a generative composition across a 10-acre park in Montgomery County, PA. Walking plays ' +
   'the music: themes come into focus as you move, and your pace and the weather shape what you hear. Jazz musicians ' +
-  'can read the same piece of music every night and play a completely different performance. Here, the thematic ' +
+  'can read the same piece of music every night and give a completely different performance. Here, the thematic ' +
   'material and rules are the composition, the park and the walker are the performers.';
 
 type Fact = { label: string; text: string };
