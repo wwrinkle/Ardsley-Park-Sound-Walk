@@ -198,8 +198,13 @@ zones by itself (section 5.3, playback). The demo harness it replaced moved into
     (`audioGate.web.ts`; Firefox's `navigator.getAutoplayPolicy` can make that unnecessary). The cost:
     the Android playback notification shows, and the audio thread runs, for as long as the walker is open.
   - **Landing screen and About** (added 2026-12-04, `apps/walker/src/About.tsx`): every platform opens on a landing
-    screen: the app icon and title, what the walk is, the practical facts (where, what to bring, no route, privacy) and
-    a ▶ Start button, which opens the walker. On web it is the project's landing page and has the whole text; its
+    screen: the app icon and title, a photo at the park sign (a still from the walk's video), what the walk is, the
+    practical facts (where, what to bring, no route, privacy) and a ▶ Start button, which opens the walker. Under
+    Start, a 2½-minute video of a walk (added 2026-12-07, `apps/walker/src/DemoVideo*.tsx`, the files in
+    `public/video/`). On web it plays in the page: `preload="none"` and a poster, so only the poster downloads until
+    play is pressed, and it pauses on Start and when the landing screen unmounts; a link under it goes to the same
+    video on YouTube (a Short). The apps link to YouTube instead of playing it: a video player would take over the
+    audio session the walk's audio runs on. On web it is the project's landing page and has the whole text; its
     callout says the full walk (screen locked, phone in a pocket) is in the apps, and that the browser needs the
     page kept open. Native shows a shorter version and asks for
     location only after Start. ⓘ on the map opens About, which has all of it and links to the Licenses screen.

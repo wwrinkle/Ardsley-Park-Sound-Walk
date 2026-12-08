@@ -4,9 +4,13 @@ import type { ReactNode } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DemoVideo } from './DemoVideo';
+
 const SOURCE_URL = 'https://github.com/wwrinkle/Ardsley-Park-Sound-Walk';
 const WEB = Platform.OS === 'web';
 
+// A still from the walk's video (public/video/): Willie Wrinkle at the park sign, cropped square.
+const SIGN = require('../assets/ardsley-park-sign.jpg');
 // The app icon (scripts/icons.mjs), beside the title.
 const ICON = require('../assets/icon.png');
 
@@ -133,6 +137,16 @@ function Hero({ c, children }: { c: Colors; children?: ReactNode }) {
           Ardsley Park Sound Walk
         </Text>
       </View>
+      {/* Under the title. The box keeps the photo's shape. On web an Image takes its size from the asset (1080 px) unless it's given
+          one, so it fills the box explicitly. */}
+      <View style={styles.photo}>
+        <Image
+          source={SIGN}
+          style={styles.photoImage}
+          resizeMode="cover"
+          accessibilityLabel="Willie Wrinkle beside the Ardsley Park sign: Abington Township, Ardsley Walking Path"
+        />
+      </View>
       <Text style={[styles.lead, { color: c.fg }]}>{LEAD}</Text>
       {children}
     </>
@@ -174,6 +188,8 @@ export function Landing({
           </Pressable>
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </Hero>
+        {/* Stopped once Start is pressed, so it never plays over the walk. */}
+        <DemoVideo stopped={starting} captionColor={c.muted} />
         <Callout c={c} />
         <Facts facts={LANDING_FACTS} c={c} />
         {WEB ? <Text style={[styles.body, { color: c.fg }]}>{STATEMENT}</Text> : null}
@@ -223,6 +239,8 @@ export function AboutModal({
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 20, alignItems: 'center' },
   column: { width: '100%', maxWidth: 640, gap: 18 },
+  photo: { width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: 1, borderRadius: 12, overflow: 'hidden' },
+  photoImage: { width: '100%', height: '100%' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   icon: { width: 52, height: 52, borderRadius: 12 },
   title: { flexShrink: 1, fontSize: 30, fontWeight: '700' },
